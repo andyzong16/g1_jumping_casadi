@@ -25,8 +25,8 @@ class ConstraintType(Enum):
 class Constraint(ABC):
     """Abstract base class for constraints."""
     
-    def __init__(self, name: str, is_equality: bool = True, lb: float = None, ub: float = None,
-                 parameters: Dict = None):
+    def __init__(self, name: str, is_equality: bool = True, lb: np.array = None, ub: np.array = None,
+                 index_key: Dict = None, parameters: Dict = None):
         """Initialize constraint with name and parameters."""
         self.name = name
         self.parameters = parameters or {}
@@ -38,6 +38,8 @@ class Constraint(ABC):
         self._validate_bounds()
         
         self.constraint_type = self._get_constraint_type()
+
+        self.index_key = index_key
 
     def _validate_bounds(self):
         """Validate and set bounds properly."""
@@ -99,10 +101,10 @@ class Constraint(ABC):
 class DynamicsConstraint(Constraint):
     """Dynamics constraint class with signature (x_k, u, x_k+1, S)."""
     
-    def __init__(self, name: str, is_equality: bool = True, lb: float = None, ub: float = None,
-                 parameters: Dict = None):
+    def __init__(self, name: str, is_equality: bool = True, lb: np.array = None, ub: np.array = None,
+                 index_key: Dict = None, parameters: Dict = None):
         """Initialize dynamics constraint."""
-        super().__init__(name, is_equality, lb, ub, parameters)
+        super().__init__(name, is_equality, lb, ub, index_key, parameters)
     
     def _get_constraint_type(self) -> ConstraintType:
         """Return dynamics constraint type."""
@@ -122,30 +124,30 @@ class DynamicsConstraint(Constraint):
 class StateConstraint(Constraint):
     """State constraint class with signature (x, u, S)."""
     
-    def __init__(self, name: str, is_equality: bool = True, lb: float = None, ub: float = None,
-                 parameters: Dict = None):
+    def __init__(self, name: str, is_equality: bool = True, lb: np.array = None, ub: np.array = None,
+                 index_key: Dict = None, parameters: Dict = None):
         """Initialize state constraint."""
-        super().__init__(name, is_equality, lb, ub, parameters)
+        super().__init__(name, is_equality, lb, ub, index_key, parameters)
     
     def _get_constraint_type(self) -> ConstraintType:
         """Return state constraint type."""
         return ConstraintType.STATE
     
     @abstractmethod
-    def constraint_function(self, x, u, S):
+    def constraint_function(self, x, S):
         """Constraint function for state constraint."""
         # Abstract method that needs to be implemented by subclasses
         pass
     
-    def evaluate(self, x, u, S):
+    def evaluate(self, x, S):
         """Evaluate state constraint: function(x, u, S)."""
-        return self.constraint_function(x, u, S)
+        return self.constraint_function(x, S)
 
 
 class InputConstraint(Constraint):
     """Input constraint class with signature (u)."""
     
-    def __init__(self, name: str, is_equality: bool = True, lb: float = None, ub: float = None,
+    def __init__(self, name: str, is_equality: bool = True, lb: np.array = None, ub: np.array = None,
                  parameters: Dict = None):
         """Initialize input constraint."""
         super().__init__(name, is_equality, lb, ub, parameters)

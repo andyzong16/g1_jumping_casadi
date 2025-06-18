@@ -1,3 +1,5 @@
+from typing import Dict
+
 import casadi as ca
 import pinocchio as pin
 
@@ -8,12 +10,13 @@ from src import Robot
 class HolonomicConstraint(StateConstraint):
     """Holonomic constraint."""
 
-    def __init__(self, name: str, robot: Robot, frame: str):
+    def __init__(self, name: str, robot: Robot, frame: str, index_key: Dict):
         """Initialize the holonomic constraint."""
         super().__init__(name=name,
                          is_equality=True,
                          lb=0,
-                         ub=0,)
+                         ub=0,
+                         index_key=index_key)
 
         self.frame = frame
         self.robot = robot
@@ -42,8 +45,8 @@ class HolonomicConstraint(StateConstraint):
         self.constraint = ca.Function(self.name + "_holonomic_constraint", [q, v], [frame_vel.linear],
                                       ["q", "v"], ["frame_vel"])
 
-    def constraint_function(self, x, u, S):
+    def constraint_function(self, x, S):
         """Call the constraint function."""
-        q = x[:self.robot.model.nq]
-        v = x[self.robot.model.nq:]
+        q = x[self.index_key["q"][0]:self.index_key["q"][1]]
+        v = x[self.index_key["v"][0]:self.index_key["v"][1]]
         return self.constraint(q, v)
