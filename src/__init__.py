@@ -7,7 +7,7 @@ from .dynamics import HybridDynamics
 from .optimizer import TrajectoryOptimizer
 from .pinocchio_casadi import PinocchioCasadi, SimpleRobotCasadi
 from .utils import Logger, RobotVisualizer, TrajectoryLogger
-from .constraints import (
+from src.constraints.constraints import (
     ConstraintType, Constraint, 
     DynamicsConstraint, StateConstraint, InputConstraint
 )
