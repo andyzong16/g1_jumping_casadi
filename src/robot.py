@@ -112,22 +112,24 @@ class Robot:
         q = ca.SX.sym("q", nq)
         v = ca.SX.sym("v", nv)
         u = ca.SX.sym("u", self.nj_act)
-        dq_ = ca.SX.sym("dq_", nv)
+        # dq_ = ca.SX.sym("dq_", nv)
 
-        self.u_node = u
-        self.q_node = q
-        self.v_node = v
-        self.dq_ = dq_
+        # self.u_node = u
+        # self.q_node = q
+        # self.v_node = v
+        # self.dq_ = dq_
 
-        B = np.concatenate((np.zeros((self.FLOATING_VEL, self.nj_act)), np.eye(self.nj_act)))
-        tau = B @ u
+        B = np.concatenate((np.zeros((self.nv - self.nj_act, self.nj_act)), np.eye(self.nj_act)))
+        print(f"B shape: {B.shape}")
+        tau =  0 * B @ u
         a = cpin.aba(self.cmodel, self.cdata, q, v, tau)
-        self.acc = a
-        self.acc_func = ca.Function("acc", [q, v, u], [a], ["q", "v", "u"], ["a"])
+        # self.acc = a
+        # self.acc_func = ca.Function("acc", [q, v, u], [a], ["q", "v", "u"], ["a"])
 
         # Now make the discrete dynamics
         dt = ca.SX.sym("dt", 1)
         qkp1 = cpin.integrate(self.cmodel, q, v*dt)
-        vkp1 = v + a*dt
-        self.discrete_dynamics = ca.Function("disc_dyn", [q, v, u, dt], [qkp1, vkp1], ["q", "v", "u", "dt"],
-                                             ["qkp1", "vkp1"])
+        vkp1 = v + a #*dt
+        xkp1 = ca.vertcat(qkp1, vkp1)
+        self.discrete_dynamics = ca.Function("disc_dyn", [q, v, u, dt], [xkp1], ["q", "v", "u", "dt"],
+                                             ["xkp1"])

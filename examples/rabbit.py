@@ -4,7 +4,7 @@ from src.optimizer import TrajectoryOptimizer
 import pinocchio as pin
 
 ## Create the robot from the URDF
-rabbit = Robot(urdf_path="/home/zolkin/AmberLab/traj_opt/rabbit.urdf")
+rabbit = Robot(urdf_path="/home/zolkin/AmberLab/traj_opt/rabbit.urdf", planar=True)
 
 ## Solve the optimization
 # Create optimizer

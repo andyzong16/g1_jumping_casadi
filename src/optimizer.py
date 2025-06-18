@@ -39,7 +39,7 @@ class TrajectoryOptimizer:
         self.add_initial_condition(x0, X, U)
 
         # Dynamics constraints
-        # self.add_dynamics(X, U, opti_dt)
+        self.add_dynamics(X, U, opti_dt)
         
         # Input constraints
 
@@ -66,8 +66,7 @@ class TrajectoryOptimizer:
         """Add the (discrete) dynamics constraints."""
         for i in range(self.N):
             self.opti.subject_to(
-                X[:self.robot.nq, i + 1], X[self.robot.nq:, i + 1] ==
-                                          self.robot.discrete_dynamics(X[:self.robot.nq, i], X[self.robot.nq:, i], U[:, i], dt)
+                X[:, i + 1] == self.robot.discrete_dynamics(X[:self.robot.nq, i], X[self.robot.nq:, i], U[:, i], dt)
             )
 
     def add_initial_condition(self, x0, X, U):
