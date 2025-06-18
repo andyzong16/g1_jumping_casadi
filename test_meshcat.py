@@ -20,8 +20,8 @@ Run this script after setting up port forwarding.
 import pinocchio as pin
 from pinocchio.visualize import MeshcatVisualizer
 
-urdf_path = "rabbit.urdf"
-mesh_dir = "."  # Change this if your meshes are in a subdirectory
+urdf_path = "/home/amy/gitrepo/traj_opt/rsc/amber.urdf"
+mesh_dir = "/home/amy/gitrepo/traj_opt/rsc"  # Point to rsc directory, not mesh subdirectory
 
 # Load all models from URDF
 model, collision_model, visual_model = pin.buildModelsFromUrdf(urdf_path, mesh_dir)
