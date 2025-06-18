@@ -3,21 +3,11 @@ import numpy as np
 from src.robot import Robot
 from src.optimizer import TrajectoryOptimizer
 import pinocchio as pin
-from src.hybrid_systems import Domain, Edge, HybridSystem
-from src.constraints.holonomic import HolonomicConstraint
-from src.constraints.torque_bounds import TorqueLimitConstraint
+from src.hybrid_systems.single_support import create_single_support_domain
+from src.hybrid_systems.hybrid_systems import HybridSystem
+
 repo_root = os.environ.get("AMBER_TRAJ_OPT")
 
-def create_single_support_domain(robot, num_nodes: int = 20) -> Domain:
-    """Create a single support domain."""
-    # holonomic_constraint = HolonomicConstraint(name="holonomic", robot=robot, frame="ankle_left")
-    torque_limit_constraint = TorqueLimitConstraint(name="torque_limit", lb=-1*np.ones(amber.nv), ub=np.ones(amber.nv))
-    # constraints.append(holonomic_constraint)
-    # constraints.append(torque_limit_constraint)
-    domain = Domain(name="single_support", num_nodes=num_nodes, robot=robot, contact_frames=["ankle_left"])
-    # domain.add_constraint(holonomic_constraint, [0])
-    domain.add_constraint(torque_limit_constraint, "all")
-    return domain
 
 
 if repo_root is not None:

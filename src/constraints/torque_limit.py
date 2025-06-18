@@ -15,7 +15,7 @@ class TorqueLimitConstraint(InputConstraint):
                          ub=ub,
                          index_key=index_key)
 
-    def evaluate_constraint(self, u):
+    def constraint_function(self, u):
         """Return the input to be bounded."""
 
         return u[self.index_key["tau"][0]:self.index_key["tau"][1]]

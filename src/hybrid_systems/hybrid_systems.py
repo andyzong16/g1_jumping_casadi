@@ -4,7 +4,7 @@ import re
 from src.constraints.constraints import (
     Constraint, ConstraintType
 )
-from .robot import Robot
+from ..robot import Robot
 
 @dataclass
 class Domain:
@@ -22,10 +22,10 @@ class Domain:
     def __post_init__(self):
         """Initialize the variable index dictionary after object creation."""
         try:
-            self.variable_idx_dict = self.generate_variable_idx_dict()
+            self.index_key = self.generate_variable_idx_dict()
         except Exception as e:
             print(f"Warning: Could not generate variable index dictionary: {e}")
-            self.variable_idx_dict = {}
+            self.index_key = {}
 
     def generate_variable_idx_dict(self):
         """Generate a dictionary of variable indices for the domain."""
@@ -34,18 +34,18 @@ class Domain:
         # store the start and end+1 index of each variable in the variable_idx_dict; 
         # so you can access the variable via x[variable_idx_dict["q"][0]:
         # variable_idx_dict["q"][1]]
-        variable_idx_dict = {}
-        variable_idx_dict["q"] = (0, self.robot.nq)
-        variable_idx_dict["v"] = (self.robot.nq, self.robot.nq + self.robot.nv)
-        variable_idx_dict["u"] = (self.robot.nq + self.robot.nv, 
+        index_key = {}
+        index_key["q"] = (0, self.robot.nq)
+        index_key["v"] = (self.robot.nq, self.robot.nq + self.robot.nv)
+        index_key["u"] = (self.robot.nq + self.robot.nv, 
                                  self.robot.nq + self.robot.nv + 
                                  self.robot.nj_act)
         for frame_name in self.contact_frames:
-            variable_idx_dict[frame_name] = (self.robot.nq + self.robot.nv + 
+            index_key[frame_name] = (self.robot.nq + self.robot.nv + 
                                             self.robot.nj_act, 
                                             self.robot.nq + self.robot.nv + 
                                             self.robot.nj_act + 3)
-        return variable_idx_dict
+        return index_key
 
     def print_variable_idx_dict(self):
         """Print a pretty table showing the variable index dictionary."""
@@ -53,7 +53,7 @@ class Domain:
             print("Error: Domain does not have a robot attribute.")
             return
         
-        if not hasattr(self, 'variable_idx_dict') or not self.variable_idx_dict:
+        if not hasattr(self, 'index_key') or not self.index_key:
             print("Error: Variable index dictionary not initialized.")
             return
         
@@ -67,7 +67,7 @@ class Domain:
         print("-" * 70)
         
         # Print each variable
-        for var_name, (start_idx, end_idx) in self.variable_idx_dict.items():
+        for var_name, (start_idx, end_idx) in self.index_key.items():
             size = end_idx - start_idx
             description = self._get_variable_description(var_name)
             print(f"{var_name:<15} {start_idx:<12} {end_idx:<12} "
@@ -75,8 +75,8 @@ class Domain:
         
         print("-" * 70)
         total_size = sum(end - start for start, end in 
-                        self.variable_idx_dict.values())
-        print(f"Total Variables: {len(self.variable_idx_dict)}")
+                        self.index_key.values())
+        print(f"Total Variables: {len(self.index_key)}")
         print(f"Total Size: {total_size}")
         print(f"{'='*70}\n")
     

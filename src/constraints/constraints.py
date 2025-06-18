@@ -148,9 +148,9 @@ class InputConstraint(Constraint):
     """Input constraint class with signature (u)."""
     
     def __init__(self, name: str, is_equality: bool = True, lb: np.array = None, ub: np.array = None,
-                 parameters: Dict = None):
+                 index_key: Dict = None, parameters: Dict = None):
         """Initialize input constraint."""
-        super().__init__(name, is_equality, lb, ub, parameters)
+        super().__init__(name, is_equality, lb, ub, index_key, parameters)
     
     def _get_constraint_type(self) -> ConstraintType:
         """Return input constraint type."""
