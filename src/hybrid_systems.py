@@ -4,19 +4,96 @@ import re
 from src.constraints.constraints import (
     Constraint, ConstraintType
 )
-
+from .robot import Robot
 
 @dataclass
 class Domain:
     """Domain class representing a continuous dynamics phase."""
     name: str
     num_nodes: int
+    robot: Robot
     constraints: List[Constraint] = field(default_factory=list)
     parameters: Dict = field(default_factory=dict)
+    contact_frames: List[str] = field(default_factory=list)
     active_node_constraints: Dict[int, List[Constraint]] = field(
         default_factory=dict
     )
+
+    def __post_init__(self):
+        """Initialize the variable index dictionary after object creation."""
+        try:
+            self.variable_idx_dict = self.generate_variable_idx_dict()
+        except Exception as e:
+            print(f"Warning: Could not generate variable index dictionary: {e}")
+            self.variable_idx_dict = {}
+
+    def generate_variable_idx_dict(self):
+        """Generate a dictionary of variable indices for the domain."""
+        # grab the size of q,v, u, if there's contact frame then "frame_name_1", 
+        # "frame_name_2", etc.
+        # store the start and end+1 index of each variable in the variable_idx_dict; 
+        # so you can access the variable via x[variable_idx_dict["q"][0]:
+        # variable_idx_dict["q"][1]]
+        variable_idx_dict = {}
+        variable_idx_dict["q"] = (0, self.robot.nq)
+        variable_idx_dict["v"] = (self.robot.nq, self.robot.nq + self.robot.nv)
+        variable_idx_dict["u"] = (self.robot.nq + self.robot.nv, 
+                                 self.robot.nq + self.robot.nv + 
+                                 self.robot.nj_act)
+        for frame_name in self.contact_frames:
+            variable_idx_dict[frame_name] = (self.robot.nq + self.robot.nv + 
+                                            self.robot.nj_act, 
+                                            self.robot.nq + self.robot.nv + 
+                                            self.robot.nj_act + 3)
+        return variable_idx_dict
+
+    def print_variable_idx_dict(self):
+        """Print a pretty table showing the variable index dictionary."""
+        if not hasattr(self, 'robot'):
+            print("Error: Domain does not have a robot attribute.")
+            return
+        
+        if not hasattr(self, 'variable_idx_dict') or not self.variable_idx_dict:
+            print("Error: Variable index dictionary not initialized.")
+            return
+        
+        print(f"\n{'='*70}")
+        print(f"Variable Index Dictionary for Domain: {self.name}")
+        print(f"{'='*70}")
+        
+        # Create table header
+        print(f"{'Variable':<15} {'Start Index':<12} {'End Index':<12} "
+              f"{'Size':<8} {'Description':<20}")
+        print("-" * 70)
+        
+        # Print each variable
+        for var_name, (start_idx, end_idx) in self.variable_idx_dict.items():
+            size = end_idx - start_idx
+            description = self._get_variable_description(var_name)
+            print(f"{var_name:<15} {start_idx:<12} {end_idx:<12} "
+                  f"{size:<8} {description:<20}")
+        
+        print("-" * 70)
+        total_size = sum(end - start for start, end in 
+                        self.variable_idx_dict.values())
+        print(f"Total Variables: {len(self.variable_idx_dict)}")
+        print(f"Total Size: {total_size}")
+        print(f"{'='*70}\n")
     
+    def _get_variable_description(self, var_name: str) -> str:
+        """Get a description for a variable name."""
+        descriptions = {
+            "q": "Position",
+            "v": "Velocity", 
+            "u": "Control Input"
+        }
+        if var_name in descriptions:
+            return descriptions[var_name]
+        elif var_name in self.contact_frames:
+            return "Contact Frame"
+        else:
+            return "Unknown"
+
     def add_constraint(self, constraint: Constraint,
                        node_indices: Union[List[int], None, str] = None):
         """Add a constraint to this domain.

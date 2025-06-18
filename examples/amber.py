@@ -10,12 +10,11 @@ repo_root = os.environ.get("AMBER_TRAJ_OPT")
 
 def create_single_support_domain(robot, num_nodes: int = 20) -> Domain:
     """Create a single support domain."""
-    constraints = []
     # holonomic_constraint = HolonomicConstraint(name="holonomic", robot=robot, frame="ankle_left")
     torque_limit_constraint = TorqueLimitConstraint(name="torque_limit", lb=-1*np.ones(amber.nv), ub=np.ones(amber.nv))
     # constraints.append(holonomic_constraint)
-    constraints.append(torque_limit_constraint)
-    domain = Domain(name="single_support", num_nodes=num_nodes)
+    # constraints.append(torque_limit_constraint)
+    domain = Domain(name="single_support", num_nodes=num_nodes, robot=robot, contact_frames=["ankle_left"])
     # domain.add_constraint(holonomic_constraint, [0])
     domain.add_constraint(torque_limit_constraint, "all")
     return domain
@@ -37,6 +36,7 @@ amber = Robot(urdf_path=repo_root + "/rsc/amber.urdf", mesh_dir=repo_root + "/rs
 # Create domains
 single_support_domain = create_single_support_domain(amber, num_nodes=10)
 single_support_domain.print_constraints_table()
+single_support_domain.print_variable_idx_dict()
 # impact_edge = create_impact_edge("single_support", "double_support")
 
 # Create hybrid system
