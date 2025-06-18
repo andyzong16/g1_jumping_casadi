@@ -44,7 +44,7 @@ class Constraint(ABC):
         if self.is_equality:
             # For equality constraints, bounds should be the same
             if self.lower_bound is not None and self.upper_bound is not None:
-                if self.lower_bound != self.upper_bound:
+                if not np.array_equal(self.lower_bound, self.upper_bound):
                     raise ValueError(f"Equality constraint '{self.name}' must have equal lower and upper bounds")
             elif self.lower_bound is not None:
                 # If only lower bound is provided, set upper bound to same value
@@ -62,8 +62,9 @@ class Constraint(ABC):
                 raise ValueError(f"Inequality constraint '{self.name}' must have at least one bound specified")
             
             if self.lower_bound is not None and self.upper_bound is not None:
-                if self.lower_bound > self.upper_bound:
-                    raise ValueError(f"Lower bound ({self.lower_bound}) cannot be greater than upper bound ({self.upper_bound}) for constraint '{self.name}'")
+                # Use numpy comparison for array-like objects
+                if np.any(self.lower_bound > self.upper_bound):
+                    raise ValueError(f"Lower bound cannot be greater than upper bound for constraint '{self.name}'")
     
     def check_bounds(self, value):
         """Check if a value satisfies the constraint bounds."""
