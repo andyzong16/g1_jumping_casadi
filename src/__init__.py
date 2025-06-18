@@ -7,6 +7,15 @@ from .dynamics import HybridDynamics
 from .optimizer import TrajectoryOptimizer
 from .pinocchio_casadi import PinocchioCasadi, SimpleRobotCasadi
 from .utils import Logger, RobotVisualizer, TrajectoryLogger
+from .constraints import (
+    ConstraintType, Constraint, 
+    DynamicsConstraint, StateConstraint, InputConstraint
+)
+from .hybrid_systems import (
+    Domain, Edge, HybridSystem,
+    create_single_support_domain,
+    create_impact_edge
+)
 
 __all__ = [
     'Robot', 
@@ -16,5 +25,15 @@ __all__ = [
     'SimpleRobotCasadi',
     'Logger',
     'RobotVisualizer', 
-    'TrajectoryLogger'
+    'TrajectoryLogger',
+    'Domain',
+    'Edge', 
+    'Constraint',
+    'DynamicsConstraint',
+    'StateConstraint',
+    'InputConstraint',
+    'ConstraintType',
+    'HybridSystem',
+    'create_single_support_domain',
+    'create_impact_edge'
 ] 
