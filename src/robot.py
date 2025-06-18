@@ -9,7 +9,9 @@ from pinocchio.visualize import MeshcatVisualizer
 class Robot:
     """Robot model class for trajectory optimization using Pinocchio CasADi."""
     FLOATING_VEL = 6
+    FLOATING_POS = 7
     PLANAR_FLOATING_VEL = 3
+    PLANAR_FLOATING_POS = 4
 
     def __init__(self, urdf_path, mesh_dir, planar=False, timestep=0.05, add_planar_floating_base=True):
         # Initialize Pinocchio model
@@ -65,6 +67,7 @@ class Robot:
         q = ca.SX.sym("q", nq)
         v = ca.SX.sym("v", nv)
         u = ca.SX.sym("u", self.nj_act)
+        # F = ca.SX.sym("F", )
 
         B = np.concatenate((np.zeros((self.nv - self.nj_act, self.nj_act)), np.eye(self.nj_act)))
         print(f"B shape: {B.shape}")
