@@ -48,68 +48,15 @@ class Robot:
         self.cmodel = cpin.Model(self.model)
         self.cdata = self.cmodel.createData()
 
+        self.acc_func = None
+        self.discrete_dynamics = None
+
         self.create_dynamics()
 
-    def forward_kinematics(self, q, link_idx, offset=np.zeros(3)):
-        """Compute forward kinematics for a given link using Pinocchio CasADi."""
-        if isinstance(q, ca.SX) or isinstance(q, ca.MX):
-            # Use CasADi function from PinocchioCasadi
-            fk_result = self.pinocchio_casadi.get_forward_kinematics(q, link_idx)
-            return fk_result.translation + offset
-        else:
-            # For numpy, use Pinocchio directly
-            pin.computeForwardKinematics(self.model, self.pinocchio_casadi.cdata, q)
-            if link_idx < len(self.model.frames):
-                frame_id = link_idx
-                frame_placement = self.pinocchio_casadi.cdata.oMf[frame_id]
-                return frame_placement.translation + offset
-            else:
-                return np.zeros(3)
-        
-    def jacobian(self, q, link_idx, offset=np.zeros(3)):
-        """Compute the geometric Jacobian for a given link using Pinocchio CasADi."""
-        if isinstance(q, ca.SX) or isinstance(q, ca.MX):
-            # Use CasADi function from PinocchioCasadi
-            return self.pinocchio_casadi.get_jacobian(q, link_idx)
-        else:
-            # For numpy, use Pinocchio
-            pin.computeJointJacobians(self.model, self.pinocchio_casadi.cdata, q)
-            if link_idx < len(self.model.frames):
-                frame_id = link_idx
-                pin.updateFramePlacements(self.model, self.pinocchio_casadi.cdata)
-                J = pin.computeFrameJacobian(self.model, self.pinocchio_casadi.cdata, 
-                                           q, frame_id, pin.ReferenceFrame.WORLD)
-                return J
-            else:
-                return np.zeros((6, self.nq))
-        
-    def mass_matrix(self, q):
-        """Compute the mass matrix using Pinocchio CasADi."""
-        if isinstance(q, ca.SX) or isinstance(q, ca.MX):
-            # Use CasADi function from PinocchioCasadi
-            return self.pinocchio_casadi.get_mass_matrix(q)
-        else:
-            # For numpy, use Pinocchio
-            return pin.crba(self.model, self.pinocchio_casadi.cdata, q)
-        
-    def coriolis_matrix(self, q, v):
-        """Compute the Coriolis matrix using Pinocchio CasADi."""
-        if isinstance(q, ca.SX) or isinstance(q, ca.MX):
-            # Use CasADi function from PinocchioCasadi
-            return self.pinocchio_casadi.get_coriolis_matrix(q, v)
-        else:
-            # For numpy, use Pinocchio
-            return pin.computeCoriolisMatrix(self.model, self.pinocchio_casadi.cdata, q, v)
-        
-    def gravity_vector(self, q):
-        """Compute the gravity vector using Pinocchio CasADi."""
-        if isinstance(q, ca.SX) or isinstance(q, ca.MX):
-            # Use CasADi function from PinocchioCasadi
-            return self.pinocchio_casadi.get_gravity_vector(q)
-        else:
-            # For numpy, use Pinocchio
-            return pin.computeGeneralizedGravity(self.model, self.pinocchio_casadi.cdata, q)
-            
+    def get_frame_id(self, frame: str) -> int:
+        """Get the pinocchio frame id given the name of the frame."""
+        return self.model.getFrameId(frame)
+
     def create_dynamics(self):
         """Create the acceleration expression and acceleration function."""
         nq = self.model.nq
