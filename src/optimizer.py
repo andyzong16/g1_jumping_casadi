@@ -28,7 +28,8 @@ class TrajectoryOptimizer:
         # TODO: Can I keep this as a matrix?
         X = self.opti.variable(self.robot.nq + self.robot.nv, self.N + 1)
         U = self.opti.variable(self.robot.nj_act, self.N)
-
+        opti_dt = self.opti.parameter()
+        self.opti.set_value(opti_dt, self.dt)
 
         # --------------------------------- #
         # ---------- Constraints ---------- #
@@ -38,7 +39,7 @@ class TrajectoryOptimizer:
         self.add_initial_condition(x0, X, U)
 
         # Dynamics constraints
-        self.add_dynamics(X, U)
+        # self.add_dynamics(X, U, opti_dt)
         
         # Input constraints
 
@@ -61,11 +62,12 @@ class TrajectoryOptimizer:
         self.X = X
         self.U = U
 
-    def add_dynamics(self, X, U):
+    def add_dynamics(self, X, U, dt):
         """Add the (discrete) dynamics constraints."""
         for i in range(self.N):
             self.opti.subject_to(
-                X[:, i + 1] == self.robot.discrete_dynamics(X[:, i], U[:, i], self.dt)
+                X[:self.robot.nq, i + 1], X[self.robot.nq:, i + 1] ==
+                                          self.robot.discrete_dynamics(X[:self.robot.nq, i], X[self.robot.nq:, i], U[:, i], dt)
             )
 
     def add_initial_condition(self, x0, X, U):
@@ -83,21 +85,28 @@ class TrajectoryOptimizer:
         self.opti.solver('ipopt', p_opts, s_opts)
         
         # Solve the problem
-        try:
-            sol = self.opti.solve()
-            print(f"============ Optimization Complete! ============"
-                  f"Total iterations: {sol.stats.iter_count}.")
-            return {
+        sol = self.opti.solve()
+        return {
                 'x': sol.value(self.X),
-                'u': sol.value(self.U),
+                # 'u': sol.value(self.U),
                 'success': True,
                 'cost': sol.value(self.opti.f)
             }
-        except Exception as e:
-            print(f"Optimization failed: {e}")
-            return {
-                'x': self.opti.debug.value(self.X),
-                'u': self.opti.debug.value(self.U),
-                'success': False,
-                'cost': float('inf')
-            } 
+        # try:
+        #     sol = self.opti.solve()
+        #     print(f"============ Optimization Complete! ============"
+        #           f"Total iterations: {sol.stats.iter_count}.")
+        #     return {
+        #         'x': sol.value(self.X),
+        #         'u': sol.value(self.U),
+        #         'success': True,
+        #         'cost': sol.value(self.opti.f)
+        #     }
+        # except Exception as e:
+        #     print(f"Optimization failed: {e}")
+            # return {
+            #     'x': self.opti.debug.value(self.X),
+            #     'u': self.opti.debug.value(self.U),
+            #     'success': False,
+            #     'cost': float('inf')
+            # }

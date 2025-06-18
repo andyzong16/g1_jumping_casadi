@@ -1,98 +1,49 @@
 import numpy as np
 import casadi as ca
 import pinocchio as pin
-from .pinocchio_casadi import PinocchioCasadi
+import pinocchio.casadi as cpin
+
 
 class Robot:
     """Robot model class for trajectory optimization using Pinocchio CasADi."""
-    
-    def __init__(self, urdf_path=None, timestep=0.05, add_planar_floating_base=True):
+    FLOATING_VEL = 6
+    PLANAR_FLOATING_VEL = 3
+
+    def __init__(self, urdf_path, planar=False, timestep=0.05, add_planar_floating_base=True):
         # Initialize Pinocchio model
-        if urdf_path is None:
-            # Create a simple 5-DOF robot model
-            self.model = self._create_simple_model()
-        else:
-            # Load model from URDF
-            self.model = pin.buildModelFromUrdf(urdf_path)
-            
-            # Add planar floating base if requested
-            if add_planar_floating_base:
-                self.model = self._add_planar_floating_base(self.model)
-        
+        self.model = pin.buildModelFromUrdf(urdf_path)
+        self.data = self.model.createData()
+
         # Update robot parameters based on loaded model
         self.nq = self.model.nq
         self.nv = self.model.nv
-        
+
+        # Note that for now we are only working with Euler angles.
+        # TODO: Deal with planar joints being mis-matched
+        # assert self.model.nq == self.model.nv
+
+        self.planar = planar
+
         # Calculate number of actuated joints
-        # The URDF already contains the planar floating base joint
-        # So we need to count the actual actuated joints from the model
-        # For the Rabbit model: 4 actuated joints (LeftHip, LeftKnee, RightHip, RightKnee)
-        # The planar_base joint is unactuated
-        if add_planar_floating_base:
-            # Count actuated joints by looking at joint types
-            # Planar joints are unactuated, revolute joints are actuated
-            self.nj_act = 0
-            for joint_id in range(1, self.model.njoints):  # Skip universe joint
-                joint = self.model.joints[joint_id]
-                if hasattr(joint, 'shortname'):
-                    shortname = joint.shortname()
-                    if shortname in ['JointModelRX', 'JointModelRY', 'JointModelRZ']:
-                        self.nj_act += 1
+        if self.planar:
+            self.nj_act = self.nv - self.PLANAR_FLOATING_VEL
         else:
-            # Same logic - count actuated joints
-            self.nj_act = 0
-            for joint_id in range(1, self.model.njoints):  # Skip universe joint
-                joint = self.model.joints[joint_id]
-                if hasattr(joint, 'shortname'):
-                    shortname = joint.shortname()
-                    if shortname in ['JointModelRX', 'JointModelRY', 'JointModelRZ']:
-                        self.nj_act += 1
+            self.nj_act = self.nv - self.FLOATING_VEL
         
         # Get joint limits from model
-        self.joint_bounds_lower = np.array([-np.pi/2] * self.nj_act)
-        self.joint_bounds_upper = np.array([np.pi/2] * self.nj_act)
-        self.joint_vel_bounds = np.array([10.0] * self.nj_act)
+        self.joint_bounds_lower = self.model.lowerPositionLimit
+        self.joint_bounds_upper = self.model.upperPositionLimit
+        self.joint_vel_bounds = np.array([10.0] * self.nv)
         
         # Torque limits
-        self.torque_lims = np.array([100.0] * self.nj_act)
-        
-        # Link lengths (default values, can be updated based on model)
-        self.thigh_length = 0.3
-        self.calf_length = 0.3
-        
-        # Foot parameters
-        self.foot_r = np.array([0.0, 0.0])  # Foot radius
-        
-        # Swing leg parameters
-        self.swing = 3  # Index of swing leg
-        
+        self.torque_lims = self.model.effortLimit
+
         # Create Pinocchio CasADi wrapper
-        self.pinocchio_casadi = PinocchioCasadi(self.model, timestep=timestep, 
-                                               nj_act=self.nj_act)
-        
-    def _add_planar_floating_base(self, model):
-        """Add planar floating base to the model."""
-        # For now, just return the original model
-        # The URDF should already have the floating base defined
-        return model
-        
-    def _create_simple_model(self):
-        """Create a simple 5-DOF robot model for testing."""
-        model = pin.Model()
-        
-        # Add joints (assuming a simple chain)
-        joint_placement = pin.SE3.Identity()
-        
-        # Add 5 revolute joints
-        for i in range(5):
-            joint_placement = joint_placement * pin.SE3.Random()
-            model.addJoint(i, pin.JointModelRZ(), joint_placement, f"joint_{i}")
-            
-        # Add a dummy body at the end
-        model.appendBodyToJoint(4, pin.Inertia.Random(), pin.SE3.Identity())
-        
-        return model
-        
+        self.cmodel = cpin.Model(self.model)
+        self.cdata = self.cmodel.createData()
+
+        self.create_dynamics()
+
     def forward_kinematics(self, q, link_idx, offset=np.zeros(3)):
         """Compute forward kinematics for a given link using Pinocchio CasADi."""
         if isinstance(q, ca.SX) or isinstance(q, ca.MX):
@@ -153,6 +104,30 @@ class Robot:
             # For numpy, use Pinocchio
             return pin.computeGeneralizedGravity(self.model, self.pinocchio_casadi.cdata, q)
             
-    def forward_dynamics(self, x, u):
-        """Compute forward dynamics using Pinocchio CasADi."""
-        return self.pinocchio_casadi.forward(x, u) 
+    def create_dynamics(self):
+        """Create the acceleration expression and acceleration function."""
+        nq = self.model.nq
+        nv = self.model.nv
+
+        q = ca.SX.sym("q", nq)
+        v = ca.SX.sym("v", nv)
+        u = ca.SX.sym("u", self.nj_act)
+        dq_ = ca.SX.sym("dq_", nv)
+
+        self.u_node = u
+        self.q_node = q
+        self.v_node = v
+        self.dq_ = dq_
+
+        B = np.concatenate((np.zeros((self.FLOATING_VEL, self.nj_act)), np.eye(self.nj_act)))
+        tau = B @ u
+        a = cpin.aba(self.cmodel, self.cdata, q, v, tau)
+        self.acc = a
+        self.acc_func = ca.Function("acc", [q, v, u], [a], ["q", "v", "u"], ["a"])
+
+        # Now make the discrete dynamics
+        dt = ca.SX.sym("dt", 1)
+        qkp1 = cpin.integrate(self.cmodel, q, v*dt)
+        vkp1 = v + a*dt
+        self.discrete_dynamics = ca.Function("disc_dyn", [q, v, u, dt], [qkp1, vkp1], ["q", "v", "u", "dt"],
+                                             ["qkp1", "vkp1"])
