@@ -19,9 +19,17 @@ Run this script after setting up port forwarding.
 
 import pinocchio as pin
 from pinocchio.visualize import MeshcatVisualizer
+import os
 
-urdf_path = "/home/amy/gitrepo/traj_opt/rsc/amber.urdf"
-mesh_dir = "/home/amy/gitrepo/traj_opt/rsc"  # Point to rsc directory, not mesh subdirectory
+repo_root = os.environ.get("AMBER_TRAJ_OPT")
+
+if repo_root is not None:
+    print("AMBER_TRAJ_OPT =", repo_root)
+    urdf_path = repo_root + "/rsc/amber.urdf"
+    mesh_dir = repo_root + "/rsc"  # Point to rsc directory, not mesh subdirectory
+else:
+    print("AMBER_TRAJ_OPT is not set")
+    raise SystemExit
 
 # Load all models from URDF
 model, collision_model, visual_model = pin.buildModelsFromUrdf(urdf_path, mesh_dir)

@@ -87,25 +87,6 @@ class TrajectoryOptimizer:
         sol = self.opti.solve()
         return {
                 'x': sol.value(self.X),
-                # 'u': sol.value(self.U),
-                'success': True,
+                'u': sol.value(self.U),
                 'cost': sol.value(self.opti.f)
             }
-        # try:
-        #     sol = self.opti.solve()
-        #     print(f"============ Optimization Complete! ============"
-        #           f"Total iterations: {sol.stats.iter_count}.")
-        #     return {
-        #         'x': sol.value(self.X),
-        #         'u': sol.value(self.U),
-        #         'success': True,
-        #         'cost': sol.value(self.opti.f)
-        #     }
-        # except Exception as e:
-        #     print(f"Optimization failed: {e}")
-            # return {
-            #     'x': self.opti.debug.value(self.X),
-            #     'u': self.opti.debug.value(self.U),
-            #     'success': False,
-            #     'cost': float('inf')
-            # }

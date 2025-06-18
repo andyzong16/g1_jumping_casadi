@@ -2,6 +2,12 @@
 
 A Python-based trajectory optimization framework for hybrid zero dynamics using CasADi.
 
+## Setup
+Set the environment variable:
+```
+export AMBER_TRAJ_OPT=/path/to/repo/root
+```
+
 ## Features
 
 - Trajectory optimization for hybrid systems
