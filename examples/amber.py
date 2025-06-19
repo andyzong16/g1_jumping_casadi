@@ -87,7 +87,7 @@ opti = TrajectoryOptimizer(robot=amber)
 
 # amber.display_configuration(x0[:8])
 
-sol, cost = opti.solve(x0, xf, hybrid_system)
+sol, cost = opti.solve(hybrid_system)
 
 # Print results
 print(f"cost: {cost}")

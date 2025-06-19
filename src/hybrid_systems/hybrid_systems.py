@@ -24,6 +24,7 @@ class Domain:
     active_node_costs: Dict[int, List[Cost]] = field(
         default_factory=dict
     )
+    x_guess: np.array = None
 
     def __post_init__(self):
         """Initialize the variable index dictionary after object creation."""
