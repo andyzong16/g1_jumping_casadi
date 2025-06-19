@@ -36,6 +36,7 @@ class DynamicsConstraint(Constraint):
             print("No contact frames found in the dynamics parameters.")
         else:
             self.contacts = True
+            print(f"Contact frames: {self.parameters['contact_frames']}")
 
         self.create_constraint()
 

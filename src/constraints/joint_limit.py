@@ -1,17 +1,17 @@
 from typing import Dict
-from src import StateConstraint, Robot
-
+from src.constraints.constraints import StateConstraint
+from src.robot import Robot
 
 class JointLimitConstraints(StateConstraint):
     """Joint limits."""
 
     def __init__(self, name: str, robot: Robot, index_key: Dict):
         """Initialize the joint limits."""
-        base_size = robot.PLANAR_FLOATING_VEL if robot.planar else robot.FLOATING_VEL
+        base_size = robot.PLANAR_FLOATING_POS if robot.planar else robot.FLOATING_POS
         super().__init__(name=name,
                          is_equality=False,
-                         lb=robot.model.lowerPosition[base_size:],
-                         ub=robot.model.upperPosition[base_size:],
+                         lb=robot.model.lowerPositionLimit[base_size:],
+                         ub=robot.model.upperPositionLimit[base_size:],
                          index_key=index_key)
 
         self.robot = robot

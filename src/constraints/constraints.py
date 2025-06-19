@@ -39,6 +39,15 @@ class Constraint(ABC):
 
         self.index_key = index_key
 
+
+    def _update_lower_bound(self, lb):
+        self.lower_bound = lb
+        self._validate_bounds()
+
+    def _update_upper_bound(self, ub):
+        self.upper_bound = ub
+        self._validate_bounds()
+        
     def _validate_bounds(self):
         """Validate and set bounds properly."""
         if self.is_equality:
