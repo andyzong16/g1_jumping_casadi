@@ -24,19 +24,18 @@ class TrajectoryOptimizer:
     def setup_problem(self, x0, xf, hybrid_system):
         """Setup the optimization problem."""
         FORCE_DOF = 3
-
-        # Setup the size
-
-        # Decision variables
-        # TODO: Can I keep this as a matrix?
         nstates = self.robot.nq + self.robot.nv
 
         domain_node_ranges = hybrid_system.get_domain_node_ranges()
+
+        cost = 0
 
         # Iterate through the domains
         for name, domain in hybrid_system.domains.items():
             start, stop = domain_node_ranges[name]
             N = stop - start
+
+            # Decision variables
             self.variables[name] = (self.opti.variable(nstates, N + 1),
                                     self.opti.variable(self.robot.nj_act + FORCE_DOF*len(domain.contact_frames), N),
                                     self.opti.variable(domain.aux_index))
@@ -79,19 +78,10 @@ class TrajectoryOptimizer:
                     else:
                         raise NotImplementedError
 
-        # --------------------------------- #
-        # ------------- Cost -------------- #
-        # --------------------------------- #
-        cost = 0
-        # Iterate through the domains and add their costs
-        for name, domain in hybrid_system.domains.items():
-            start, stop = domain_node_ranges[name]
-            X = self.variables[name][0]
-            U = self.variables[name][1]
-            S = self.variables[name][2]
-
-            # Add costs for each node in this domain
-            for i in range(start, stop):
+                # --------------------------------- #
+                # ------------- Cost -------------- #
+                # --------------------------------- #
+                # Add costs for each node in this domain
                 costs = domain.get_costs_for_node(i)
                 for cost_term in costs:
                     cost += cost_term.evaluate(X[:, i], U[:, i], S)

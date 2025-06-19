@@ -17,8 +17,6 @@ export AMBER_TRAJ_OPT=/path/to/repo/root
 
 ## Installation
 
-### Option 1: Using Conda (Recommended)
-
 1. Clone the repository:
 ```bash
 git clone https://github.com/yourusername/TrajOpt.git
