@@ -50,10 +50,10 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
 
 
 
-def create_edge(from_domain: Domain, to_domain: Domain, guard_condition: Callable = None, relabel_matrix: np.ndarray = None) -> Edge:
+def create_edge(from_domain: Domain, to_domain: Domain, relabel_matrix: np.ndarray = None) -> Edge:
     """Create an edge between two domains."""
 
     impact_constraint = DiscreteMap(name="impact", robot=from_domain.robot, frame=to_domain.contact_frames[0], relabel_matrix=relabel_matrix, index_key=from_domain.index_key)
-    edge =  Edge(name="single_support_to_double_support", from_domain=from_domain, to_domain=to_domain, relabel_matrix=relabel_matrix)
+    edge =  Edge(name="impact", from_domain=from_domain, to_domain=to_domain, relabel_matrix=relabel_matrix)
     edge.add_constraint(impact_constraint)
     return edge

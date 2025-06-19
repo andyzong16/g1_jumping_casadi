@@ -222,7 +222,7 @@ class HybridSystem:
     
     def __init__(self):
         self.domains: Dict[str, Domain] = {}
-        self.edges: List[Edge] = []
+        self.edges: Dict[str, Edge] = {}
         # Order of domains in trajectory
         self.domain_sequence: List[str] = []
         
@@ -231,12 +231,8 @@ class HybridSystem:
         self.domains[domain.name] = domain
     
     def add_edge(self, edge: Edge):
-        """Add an edge connecting domains."""
-        if edge.from_domain not in self.domains:
-            raise ValueError(f"From domain '{edge.from_domain}' not found")
-        if edge.to_domain not in self.domains:
-            raise ValueError(f"To domain '{edge.to_domain}' not found")
-        self.edges.append(edge)
+        """Add an edge to the hybrid system."""
+        self.edges[edge.name] = edge
     
     def set_domain_sequence(self, sequence: List[str]):
         """Set the sequence of domains for the trajectory."""
@@ -304,4 +300,41 @@ class HybridSystem:
                 domain.get_constraints_by_name_pattern(pattern)
             )
         return constraints
+
+    def print_domain_and_edges(self):
+        """Display the hybrid system structure in a readable format."""
+        print(f"\n{'='*60}")
+        print("Hybrid System Structure")
+        print(f"{'='*60}")
+        
+        # Print domains
+        print("\nDomains:")
+        print(f"{'Name':<20} {'Nodes':<10} {'Contact Frames':<30}")
+        print("-" * 60)
+        for name, domain in self.domains.items():
+            frames_str = ', '.join(domain.contact_frames)
+            if len(frames_str) > 28:
+                frames_str = frames_str[:25] + "..."
+            print(f"{name:<20} {domain.num_nodes:<10} {frames_str:<30}")
+        
+        # Print edges
+        if self.edges:
+            print(f"\n{'Edges:'}")
+            print(f"{'Name':<20} {'Transition':<40}")
+            print("-" * 60)
+            for name, edge in self.edges.items():
+                if hasattr(edge, 'from_domain') and hasattr(edge, 'to_domain'):
+                    transition = f"{edge.from_domain.name} → {edge.to_domain.name}"
+                    print(f"{name:<20} {transition:<40}")
+        
+        # Print domain sequence
+        print(f"\n{'Domain Sequence:'}")
+        print("-" * 60)
+        if self.domain_sequence:
+            sequence = " → ".join(self.domain_sequence)
+            print(sequence)
+        else:
+            print("No sequence defined")
+        
+        print(f"{'='*60}\n")
 

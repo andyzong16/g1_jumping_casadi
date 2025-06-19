@@ -4,7 +4,7 @@ from src.robot import Robot
 from src.optimizer import TrajectoryOptimizer
 from src.trajectory_manager import TrajectoryManager
 import pinocchio as pin
-from src.hybrid_systems.single_support import create_single_support_domain
+from src.hybrid_systems.single_support import create_single_support_domain, create_edge
 from src.hybrid_systems.hybrid_systems import HybridSystem
 
 repo_root = os.environ.get("AMBER_TRAJ_OPT")
@@ -52,11 +52,18 @@ single_support_domain = create_single_support_domain(amber, x0, num_nodes=N, sta
 single_support_domain.print_variable_idx_dict()
 single_support_domain.print_constraints_table()
 
+R = relabel_joint_matrix_5link()
+impact = create_edge(single_support_domain, single_support_domain, relabel_matrix=R)
+
 # edge = crea
 # Create hybrid system
 hybrid_system = HybridSystem()
 hybrid_system.add_domain(single_support_domain)
 hybrid_system.set_domain_sequence(["single_support"])
+hybrid_system.add_edge(impact)
+# Print hybrid system structure
+print("\nHybrid System Configuration:")
+hybrid_system.print_domain_and_edges()
 
 # Create optimizer
 opti = TrajectoryOptimizer(robot=amber)
