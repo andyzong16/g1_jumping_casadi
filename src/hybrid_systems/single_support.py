@@ -1,8 +1,9 @@
 import numpy as np
-from typing import List
+from typing import List, Callable
 
 from src.hybrid_systems.hybrid_systems import Domain, Edge, HybridSystem
 from src.constraints.holonomic import HolonomicConstraint
+from src.constraints.impact import DiscreteMap
 from src.constraints.torque_limit import TorqueLimitConstraint
 from src.constraints.velocity_limit import VelocityLimitConstraint
 
@@ -28,3 +29,13 @@ def create_single_support_domain(robot, num_nodes: int = 20, stance_contact_fram
 #         domain.add_constraint(unilateral_constraint, "all")
 
     return domain
+
+
+
+def create_edge(from_domain: Domain, to_domain: Domain, guard_condition: Callable = None, relabel_matrix: np.ndarray = None) -> Edge:
+    """Create an edge between two domains."""
+
+    impact_constraint = DiscreteMap(name="impact", robot=from_domain.robot, frame=to_domain.contact_frames[0], relabel_matrix=relabel_matrix, index_key=from_domain.index_key)
+    edge =  Edge(name="single_support_to_double_support", from_domain=from_domain, to_domain=to_domain, relabel_matrix=relabel_matrix)
+    edge.add_constraint(impact_constraint)
+    return edge

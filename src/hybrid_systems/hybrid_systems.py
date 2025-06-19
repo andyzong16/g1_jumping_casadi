@@ -1,10 +1,11 @@
 from typing import Dict, List, Optional, Tuple, Callable, Union
 from dataclasses import dataclass, field
 import re
+import numpy as np
 from src.constraints.constraints import (
     Constraint, ConstraintType
 )
-from ..robot import Robot
+from src.robot import Robot
 
 @dataclass
 class Domain:
@@ -195,11 +196,18 @@ class Domain:
 class Edge:
     """Represents a discrete transition between domains."""
     name: str
-    from_domain: str
-    to_domain: str
-    transition_function: Callable
+    from_domain: Domain
+    to_domain: Domain
+    constraints: List[Constraint] = field(default_factory=list)
     guard_condition: Optional[Callable] = None
     parameters: Dict = field(default_factory=dict)
+    relabel_matrix: Optional[np.ndarray] = None
+    # this should have a relabel matrix, a 
+
+    def add_constraint(self, constraint: Constraint):
+        """Add a constraint to this domain."""
+        self.constraints.append(constraint)
+    
 
 
 class HybridSystem:

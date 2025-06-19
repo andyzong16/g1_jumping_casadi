@@ -83,6 +83,8 @@ class Robot:
         self.discrete_dynamics = ca.Function("disc_dyn", [q, v, u, dt], [xkp1], ["q", "v", "u", "dt"],
                                              ["xkp1"])
 
+
+    
     def display_configuration(self, q):
         """Use meshcat to display a configuration."""
         self.viz.display(q)
