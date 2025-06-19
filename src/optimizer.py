@@ -21,7 +21,7 @@ class TrajectoryOptimizer:
 
         self.variables: dict[str, Tuple] = {}
 
-    def setup_problem(self, x0, xf, hybrid_system):
+    def setup_problem(self, hybrid_system):
         """Setup the optimization problem."""
         FORCE_DOF = 3
         nstates = self.robot.nq + self.robot.nv
@@ -43,6 +43,16 @@ class TrajectoryOptimizer:
             X = self.variables[name][0]
             U = self.variables[name][1]
             S = self.variables[name][2]
+
+            # Set the initial guess for the states
+            if domain.x_guess is not None:
+                if domain.x_guess.ndim > 1:
+                    self.opti.set_initial(X, domain.x_guess)
+                elif domain.x_guess.ndim == 1:
+                    for i in range(N + 1):
+                        self.opti.set_initial(X[:, i], domain.x_guess)
+                else:
+                    raise ValueError("Invalid x_guess shape!")
 
             # Iterate through the nodes for this domain
             for i in range(*domain_node_ranges[name]):
@@ -88,9 +98,9 @@ class TrajectoryOptimizer:
             
         self.opti.minimize(cost)
 
-    def solve(self, x0, xf, hybrid_system):
+    def solve(self, hybrid_system):
         """Solve the optimization problem."""
-        self.setup_problem(x0, xf, hybrid_system)
+        self.setup_problem(hybrid_system)
             
         # Set solver options for better numerical stability
         p_opts = {"expand": True}       # TODO: What does this do?

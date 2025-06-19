@@ -69,7 +69,7 @@ hybrid_system.print_domain_and_edges()
 opti = TrajectoryOptimizer(robot=amber)
 
 
-sol, cost = opti.solve(x0, xf, hybrid_system)
+sol, cost = opti.solve(hybrid_system)
 
 # Print results
 print(f"cost: {cost}")
@@ -101,9 +101,10 @@ domain_info = {
 }
 
 # Export and visualize
-traj_manager.export_trajectory(sol, "results/amber_solution.yaml", domain_info)
-traj_manager.visualize_trajectory(sol, save_path="results/amber_solution.png")
+# traj_manager.export_trajectory(sol, "results/amber_solution.yaml", domain_info)
+# traj_manager.visualize_trajectory(sol, save_path="results/amber_solution.png")
 
 print("Results saved to results/ directory")
 
-# amber.display_trajectory(sol["single_support"]["x"], dt)
+print(f"state traj: {sol['single_support']['x']}")
+amber.display_trajectory(sol["single_support"]["x"], dt)
