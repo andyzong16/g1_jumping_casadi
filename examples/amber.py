@@ -19,8 +19,8 @@ else:
 
 # Create the robot from the URDF
 amber = Robot(
-    urdf_path=repo_root + "/rsc/amber.urdf", 
-    mesh_dir=repo_root + "/rsc", 
+    urdf_path=repo_root + "/rsc/amber/amber.urdf", 
+    mesh_dir=repo_root + "/rsc/amber", 
     planar=True
 )
 
