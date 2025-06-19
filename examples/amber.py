@@ -54,7 +54,7 @@ q0 = pin.neutral(amber.model)
 
 v0 = np.zeros(amber.nv)
 # v0[0] = 10
-v0[1] = 1
+v0[1] = 0.1
 x0 = np.concatenate((q0, v0))
 xf = x0
 print(f"x0: {x0}")
@@ -124,4 +124,4 @@ traj_manager.visualize_trajectory(sol, save_path="results/amber_solution.png")
 
 # print("Results saved to results/ directory")
 
-amber.display_trajectory(sol["single_support"]["x"], dt*100)
+# amber.display_trajectory(sol["single_support"]["x"], dt*100)

@@ -120,6 +120,7 @@ class Domain:
                          If None or "all", applies to all nodes in the domain.
         """
         # If node_indices is None or "all", apply to all nodes
+        #TODO: check whether it's state or input constraint,if state N+1, input N
         if node_indices is None or node_indices == "all":
             node_indices = list(range(self.num_nodes))
         
