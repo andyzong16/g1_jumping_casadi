@@ -93,8 +93,15 @@ traj_manager = TrajectoryManager(amber)
 # Create results directory if it doesn't exist
 os.makedirs(repo_root + "/results", exist_ok=True)
 
+# Prepare domain information for export
+domain_info = {
+    "single_support": {
+        "contact_frames": single_support_domain.contact_frames
+    }
+}
+
 # Export and visualize
-traj_manager.export_trajectory(sol, "results/amber_solution.yaml")
+traj_manager.export_trajectory(sol, "results/amber_solution.yaml", domain_info)
 traj_manager.visualize_trajectory(sol, save_path="results/amber_solution.png")
 
 print("Results saved to results/ directory")

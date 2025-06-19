@@ -16,12 +16,14 @@ class TrajectoryManager:
         self.robot = robot
         self.plotter = TrajectoryPlotter(robot)
     
-    def export_trajectory(self, sol, filename="trajectory.yaml"):
+    def export_trajectory(self, sol, filename="trajectory.yaml", domain_info=None):
         """Export trajectory data to a YAML file.
         
         Args:
             sol: Dictionary containing solution data from optimizer
             filename: Output YAML filename
+            domain_info: Dictionary containing domain information (optional)
+                        If provided, should contain contact_frames for each domain
         """
         def write_trajectory_data(f, data, prefix=""):
             """Write trajectory data as a YAML block with proper formatting."""
@@ -38,6 +40,11 @@ class TrajectoryManager:
                 q_traj = x_traj[:nq, :].T  # Position trajectories
                 v_traj = x_traj[nq:, :].T  # Velocity trajectories
                 u_traj = domain_data['u'].T  # Input trajectories
+                
+                # Get contact frame information if available
+                contact_frames = []
+                if domain_info and domain_name in domain_info:
+                    contact_frames = domain_info[domain_name].get('contact_frames', [])
                 
                 # Write header and time
                 f.write(f"{domain_name}:\n")
@@ -77,13 +84,29 @@ class TrajectoryManager:
                         f.write(f"    {name}_dot:\n")
                         write_trajectory_data(f, v_traj[:, i+3:i+4], "    ")
                 
-                # Write control inputs
+                # Write control inputs (torques)
                 f.write("  u:\n")
                 # Skip floating base (index 0) and fixed joint (index 1)
                 actuated_joint_names = self.robot.model.names[2:]
                 for i, name in enumerate(actuated_joint_names):
                     f.write(f"    {name}_tau:\n")
                     write_trajectory_data(f, u_traj[:, i:i+1], "    ")
+                
+                # Write contact forces if present
+                if contact_frames:
+                    f.write("  contact_forces:\n")
+                    nj_act = len(actuated_joint_names)
+                    for i, frame_name in enumerate(contact_frames):
+                        # Contact forces start after torques
+                        force_start_idx = nj_act + i * 3
+                        force_end_idx = force_start_idx + 3
+                        f.write(f"    {frame_name}:\n")
+                        f.write("      fx:\n")
+                        write_trajectory_data(f, u_traj[:, force_start_idx:force_start_idx+1], "      ")
+                        f.write("      fy:\n")
+                        write_trajectory_data(f, u_traj[:, force_start_idx+1:force_start_idx+2], "      ")
+                        f.write("      fz:\n")
+                        write_trajectory_data(f, u_traj[:, force_start_idx+2:force_start_idx+3], "      ")
     
     def load_trajectory(self, filename):
         """Load trajectory data from a YAML file.
