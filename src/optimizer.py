@@ -88,6 +88,18 @@ class TrajectoryOptimizer:
         # ------------- Cost -------------- #
         # --------------------------------- #
         cost = 0
+        # Iterate through the domains and add their costs
+        for name, domain in hybrid_system.domains.items():
+            start, stop = domain_node_ranges[name]
+            X = self.variables[name][0]
+            U = self.variables[name][1]
+            S = self.variables[name][2]
+
+            # Add costs for each node in this domain
+            for i in range(start, stop):
+                costs = domain.get_costs_for_node(i)
+                for cost_term in costs:
+                    cost += cost_term.evaluate(X[:, i], U[:, i], S)
             
         self.opti.minimize(cost)
 
@@ -106,7 +118,6 @@ class TrajectoryOptimizer:
         return self.parse_solution(hybrid_system, sol), sol.value(self.opti.f)
 
     def parse_solution(self, hybrid_system, sol):
-
         parsed_sol : dict[dict[str, np.ndarray]] = {}
         # Iterate through the domains
         for name, domain in hybrid_system.domains.items():

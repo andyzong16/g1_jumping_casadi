@@ -5,6 +5,7 @@ import numpy as np
 from src.constraints.constraints import (
     Constraint, ConstraintType
 )
+from src.cost.cost import Cost
 from src.robot import Robot
 
 @dataclass
@@ -14,9 +15,13 @@ class Domain:
     num_nodes: int
     robot: Robot
     constraints: List[Constraint] = field(default_factory=list)
+    costs: List[Cost] = field(default_factory=list)
     parameters: Dict = field(default_factory=dict)
     contact_frames: List[str] = field(default_factory=list)
     active_node_constraints: Dict[int, List[Constraint]] = field(
+        default_factory=dict
+    )
+    active_node_costs: Dict[int, List[Cost]] = field(
         default_factory=dict
     )
 
@@ -196,6 +201,92 @@ class Domain:
         
         print("-" * 60)
         print(f"Total Constraints: {len(self.constraints)}")
+        print(f"{'='*60}\n")
+
+    def add_cost(self, cost: Cost,
+                node_indices: Union[List[int], None, str] = None):
+        """Add a cost to this domain.
+        
+        Args:
+            cost: The cost to add
+            node_indices: List of node indices where this cost applies.
+                        If None or "all", applies to all nodes in the domain.
+        """
+        # If node_indices is None or "all", apply to all nodes
+        if node_indices is None or node_indices == "all":
+            node_indices = list(range(self.num_nodes))
+        
+        # Validate that cost nodes are within domain bounds
+        if max(node_indices) >= self.num_nodes:
+            raise ValueError(
+                f"Cost node indices exceed domain size "
+                f"({self.num_nodes})"
+            )
+        self.costs.append(cost)
+        # Register cost in active_node_costs for each node
+        for idx in node_indices:
+            if idx not in self.active_node_costs:
+                self.active_node_costs[idx] = []
+            self.active_node_costs[idx].append(cost)
+    
+    def get_costs_for_node(self, node_idx: int) -> List[Cost]:
+        """Get all costs that apply to a specific node."""
+        return self.active_node_costs.get(node_idx, [])
+    
+    def get_cost_by_name(self, name: str) -> Optional[Cost]:
+        """Get a cost by its name."""
+        for cost in self.costs:
+            if cost.name == name:
+                return cost
+        return None
+    
+    def get_costs_by_name_pattern(self, pattern: str) -> List[Cost]:
+        """Get all costs whose names match a pattern."""
+        return [c for c in self.costs if re.search(pattern, c.name)]
+    
+    def print_costs_table(self):
+        """Print a pretty table showing all costs and their active nodes."""
+        if not self.costs:
+            print(f"Domain '{self.name}' has no costs.")
+            return
+        
+        print(f"\n{'='*60}")
+        print(f"Costs for Domain: {self.name}")
+        print(f"Total Nodes: {self.num_nodes}")
+        print(f"{'='*60}")
+        
+        # Create table header
+        print(f"{'Cost Name':<25} {'Type':<12} {'Weight':<10} {'Active Nodes':<20}")
+        print("-" * 60)
+        
+        # Sort costs by name for consistent output
+        sorted_costs = sorted(self.costs, key=lambda x: x.name)
+        
+        for cost in sorted_costs:
+            # Find which nodes this cost is active on
+            active_nodes = []
+            for node_idx in range(self.num_nodes):
+                if cost in self.active_node_costs.get(node_idx, []):
+                    active_nodes.append(node_idx)
+            
+            # Format active nodes as a string
+            if len(active_nodes) == self.num_nodes:
+                active_nodes_str = "all nodes"
+            elif len(active_nodes) <= 10:
+                active_nodes_str = str(active_nodes)
+            else:
+                # For many nodes, show first few and count
+                active_nodes_str = (f"{active_nodes[:5]}... "
+                                  f"(+{len(active_nodes)-5} more)")
+            
+            # Print cost info
+            print(f"{cost.name:<25} "
+                  f"{cost.cost_type.value:<12} "
+                  f"{cost.weight:<10.2f} "
+                  f"{active_nodes_str:<20}")
+        
+        print("-" * 60)
+        print(f"Total Costs: {len(self.costs)}")
         print(f"{'='*60}\n")
 
 

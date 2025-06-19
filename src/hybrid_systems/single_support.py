@@ -11,7 +11,7 @@ from src.constraints.impact import DiscreteMap
 from src.constraints.torque_limit import TorqueLimitConstraint
 from src.constraints.velocity_limit import VelocityLimitConstraint
 from src.constraints.domain_time import DomainTimeConstraint
-
+from src.cost.torque_cost import TorqueCost
 def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_frames: List[str] = ["ankle_left"], swing_contact_frames: List[str] = ["ankle_right"]) -> Domain:
     """Create a single support domain."""
 
@@ -36,10 +36,18 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
 #     domain.add_constraint(ic_constraint, [0])
     domain.add_constraint(domain_time_bounds, "all")
 
+     # Example usage:
+    torque_cost = TorqueCost(
+     name="torque_minimization",
+     weight=1.0,  # Adjust this weight to change the importance of torque minimization
+     index_key=domain.index_key
+     )
+    domain.add_cost(torque_cost, "all")  # Add to all nodes in the domain
+
 #     loop through contact frames and add holonomic constraints
-    for frame in stance_contact_frames:
-        holonomic_constraint = HolonomicConstraint(name="holonomic", robot=robot, frame=frame, index_key=domain.index_key, desired_pos=np.zeros(3))
-        domain.add_constraint(holonomic_constraint, "all")
+#     for frame in stance_contact_frames:
+#         holonomic_constraint = HolonomicConstraint(name="holonomic", robot=robot, frame=frame, index_key=domain.index_key, desired_pos=np.zeros(3))
+#         domain.add_constraint(holonomic_constraint, "all")
 
      # add unilateral constraints for guard?
 #     for frame in swing_contact_frames:

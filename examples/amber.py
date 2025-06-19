@@ -85,9 +85,18 @@ print(f"total time: {sol['single_support']['S']}")
 
 # Viz
 dt = sol["single_support"]["S"]/N
-amber.display_trajectory(sol["single_support"]["x"], dt)
+
+
 # Create trajectory manager and export/visualize results
 traj_manager = TrajectoryManager(amber)
-traj_manager.export_trajectory(sol, "amber_solution.yaml")
-traj_manager.visualize_trajectory(sol)
 
+# Create results directory if it doesn't exist
+os.makedirs(repo_root + "/results", exist_ok=True)
+
+# Export and visualize
+traj_manager.export_trajectory(sol, "results/amber_solution.yaml")
+traj_manager.visualize_trajectory(sol, save_path="results/amber_solution.png")
+
+print("Results saved to results/ directory")
+
+# amber.display_trajectory(sol["single_support"]["x"], dt)

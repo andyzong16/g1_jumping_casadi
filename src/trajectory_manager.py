@@ -143,22 +143,29 @@ class TrajectoryManager:
         
         return sol
     
-    def visualize_trajectory(self, filename=None, sol=None):
+    def visualize_trajectory(self, sol=None, filename=None, save_path="trajectory_plots.png"):
         """Visualize the trajectory using plots and 3D visualization.
         
         Args:
-            filename: YAML file containing trajectory data (optional)
             sol: Dictionary containing solution data from optimizer (optional)
+            filename: YAML file containing trajectory data (optional)
+            save_path: Path where to save the plots
             
         Note: Either filename or sol must be provided
         """
+        # Handle the case where sol is passed as the first positional argument
+        if sol is not None and isinstance(sol, str):
+            # If sol is actually a filename string, swap the arguments
+            filename = sol
+            sol = None
+        
         if filename is not None:
             sol = self.load_trajectory(filename)
         elif sol is None:
             raise ValueError("Either filename or sol must be provided")
         
         # Create plots
-        self.plotter.plot_trajectory(sol)
+        self.plotter.plot_trajectory(sol, show=True, save_path=save_path)
         
         # 3D visualization for each domain
         for domain_name, domain_data in sol.items():

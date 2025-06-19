@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from typing import Dict
+import os
 
 
 class TrajectoryPlotter:
@@ -40,12 +41,14 @@ class TrajectoryPlotter:
             else:
                 return self.joint_names[idx - 6]  # Offset by 6 for 3D base
         
-    def plot_trajectory(self, solution: Dict, show: bool = True):
+    def plot_trajectory(self, solution: Dict, show: bool = True, 
+                       save_path: str = "trajectory_plots.png"):
         """Plot the complete trajectory including states and inputs.
         
         Args:
             solution: Dictionary containing trajectory data for each domain
             show: Whether to display the plot immediately
+            save_path: Path where to save the plot. If None, plot won't be saved
         """
         # Create figure with 3 subplots in a 2x2 grid
         # The input plot will span two columns at the bottom
@@ -96,8 +99,30 @@ class TrajectoryPlotter:
             ax3.legend()
         
         plt.tight_layout()
+        
+        # Save the plot first
+        if save_path:
+            try:
+                # Create directory if it doesn't exist
+                os.makedirs(os.path.dirname(save_path), exist_ok=True)
+                plt.savefig(save_path, dpi=300, bbox_inches='tight')
+                print(f"Plots saved to: {save_path}")
+            except Exception as e:
+                print(f"Warning: Could not save plot to {save_path}: {e}")
+                # Try saving to current directory
+                try:
+                    plt.savefig("trajectory_plots.png", dpi=300, bbox_inches='tight')
+                    print("Plots saved to: trajectory_plots.png")
+                except Exception as e2:
+                    print(f"Error saving plot: {e2}")
+        
+        # Show the plot if requested
         if show:
-            plt.show()
+            try:
+                plt.show()
+            except Exception as e:
+                print(f"Warning: Could not display plot: {e}")
+                print("Plot was saved to file instead.")
             
     def plot_state_trajectory(self, solution: Dict, show: bool = True):
         """Plot states (deprecated, use plot_trajectory instead)."""
