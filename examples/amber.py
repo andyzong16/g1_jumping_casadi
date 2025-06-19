@@ -43,14 +43,31 @@ def relabel_joint_matrix_5link():
     return R_joint
 
 
+
+
 # Create domains
 N = 20
-x0 = np.concatenate((pin.neutral(amber.model), np.zeros(amber.nv)))
+q0 = pin.neutral(amber.model)
+# theta = -np.pi/2
+# q0[2] = np.cos(theta)
+# q0[3] = np.sin(theta)
+
+v0 = np.zeros(amber.nv)
+# v0[0] = 10
+v0[1] = 1
+x0 = np.concatenate((q0, v0))
 xf = x0
 print(f"x0: {x0}")
 single_support_domain = create_single_support_domain(amber, x0, num_nodes=N, stance_contact_frames=["right_toe"])
 single_support_domain.print_variable_idx_dict()
 single_support_domain.print_constraints_table()
+
+
+# add bound on torso angle
+# default_joint_limit_lb = amber.model.lowerPositionLimit[amber.FLOATING_POS:]
+# default_joint_limit_ub = amber.model.upperPositionLimit[amber.FLOATING_POS:]
+
+# single_support_domain.joint_limit_constraint.update_lower_bound(default_joint_limit_lb)
 
 R = relabel_joint_matrix_5link()
 impact = create_edge(single_support_domain, single_support_domain, relabel_matrix=R)
@@ -68,6 +85,7 @@ hybrid_system.print_domain_and_edges()
 # Create optimizer
 opti = TrajectoryOptimizer(robot=amber)
 
+# amber.display_configuration(x0[:8])
 
 sol, cost = opti.solve(hybrid_system)
 
@@ -81,7 +99,7 @@ print(f"total time: {sol['single_support']['S']}")
 # print(f"x vel: {sol['single_support']['x'][8, :]}")
 # print(f"y vel: {sol['single_support']['x'][9, :]}")
 #
-# print(f"state traj: {sol['single_support']['x']}")
+print(f"input traj: {sol['single_support']['u']}")
 
 # Viz
 dt = sol["single_support"]["S"]/N
@@ -102,9 +120,8 @@ domain_info = {
 
 # Export and visualize
 # traj_manager.export_trajectory(sol, "results/amber_solution.yaml", domain_info)
-# traj_manager.visualize_trajectory(sol, save_path="results/amber_solution.png")
+traj_manager.visualize_trajectory(sol, save_path="results/amber_solution.png")
 
-print("Results saved to results/ directory")
+# print("Results saved to results/ directory")
 
-print(f"state traj: {sol['single_support']['x']}")
-amber.display_trajectory(sol["single_support"]["x"], dt)
+amber.display_trajectory(sol["single_support"]["x"], dt*100)

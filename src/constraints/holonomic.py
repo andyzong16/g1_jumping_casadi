@@ -54,6 +54,11 @@ class HolonomicConstraint(StateConstraint):
         # - self.desired_pos
         # import pdb; pdb.set_trace()
         # Setup the constraint
+
+        if self.robot.planar:
+            err[1] *= 0.0
+            err[4] *= 0.0
+
         self.constraint = ca.Function(self.name + "_holonomic_constraint", [q, v], [err],
                                       ["q", "v"], ["err"])
 

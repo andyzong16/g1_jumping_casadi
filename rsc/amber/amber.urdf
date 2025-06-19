@@ -118,15 +118,15 @@
 <joint name="planar_base" type="planar">
   <parent link="world"/>
   <child link="base_link"/>
-<!--  <origin rpy="0 0 0" xyz="0 0.0 0"/>-->
-    <origin rpy="0 1.57079632679 0" xyz="0 0.0 0"/>
+  <axis xyz="0 0 1"/>
+  <origin rpy="0 1.57079632679 1.57079632679" xyz="0 0.0 0"/>
+  <!-- This rotates the robot so that gravity acts along the negative z-axis -->
 </joint>
 
 <joint name="base_to_torso" type="fixed">
  <parent link="base_link"/>
  <child link="torso"/>
-<!-- <origin rpy="0 0 0" xyz="0 0 0"/>-->
-   <origin rpy="0 -1.57079632679 0" xyz="0 0 0"/>
+   <origin rpy="1.57079632679 0.0 -1.57079632679" xyz="0 0 0"/>
 </joint>
 
   <!-- Toe -->
