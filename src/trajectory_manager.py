@@ -1,5 +1,6 @@
 import numpy as np
 import yaml
+import matplotlib.pyplot as plt
 from src.plotter import TrajectoryPlotter
 
 
@@ -163,4 +164,102 @@ class TrajectoryManager:
         for domain_name, domain_data in sol.items():
             N = domain_data['x'].shape[1]
             dt = domain_data['S']/N
-            self.robot.display_trajectory(domain_data['x'], dt) 
+            self.robot.display_trajectory(domain_data['x'], dt)
+    
+    def plot_from_yaml(self, filename):
+        """Plot trajectory data directly from YAML file structure.
+        
+        Args:
+            filename: Path to YAML file containing trajectory data
+        """
+        with open(filename, 'r') as f:
+            data = yaml.safe_load(f)
+        
+        for domain_name, domain_data in data.items():
+            # Create figure with 3 subplots
+            fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(10, 12))
+            fig.suptitle(f'Trajectory Data - {domain_name}')
+            
+            # Get time vector
+            n_steps = len(next(iter(domain_data['q'].values())))
+            time = np.linspace(0, domain_data['time'], n_steps)
+            
+            # Plot positions
+            ax1.set_title('Positions')
+            for name, values in domain_data['q'].items():
+                values = np.array([float(v) for v in values])
+                ax1.plot(time, values, label=name)
+            ax1.grid(True)
+            ax1.legend()
+            ax1.set_xlabel('Time (s)')
+            ax1.set_ylabel('Position')
+            
+            # Plot velocities
+            ax2.set_title('Velocities')
+            for name, values in domain_data['v'].items():
+                values = np.array([float(v) for v in values])
+                ax2.plot(time, values, label=name)
+            ax2.grid(True)
+            ax2.legend()
+            ax2.set_xlabel('Time (s)')
+            ax2.set_ylabel('Velocity')
+            
+            # Plot control inputs
+            ax3.set_title('Control Inputs')
+            for name, values in domain_data['u'].items():
+                values = np.array([float(v) for v in values])
+                ax3.plot(time, values, label=name)
+            ax3.grid(True)
+            ax3.legend()
+            ax3.set_xlabel('Time (s)')
+            ax3.set_ylabel('Torque')
+            
+            plt.tight_layout()
+            plt.show()
+    
+    def visualize_3d(self, filename=None, sol=None):
+        """Visualize the trajectory in 3D.
+        
+        Args:
+            filename: Path to YAML file (optional)
+            sol: Solution dictionary from optimizer (optional)
+        """
+        if filename is not None:
+            # Load and convert YAML data for 3D visualization
+            with open(filename, 'r') as f:
+                data = yaml.safe_load(f)
+            
+            for domain_name, domain_data in data.items():
+                # Get number of timesteps
+                n_steps = len(next(iter(domain_data['q'].values())))
+                dt = domain_data['time'] / n_steps
+                
+                # Reconstruct state vector for visualization
+                x = np.zeros((2 * self.robot.model.nv, n_steps))
+                
+                # Fill positions
+                x[0, :] = domain_data['q']['base_x']
+                x[1, :] = domain_data['q']['base_z']
+                theta = domain_data['q']['base_theta']
+                x[2, :] = np.sin(theta)
+                x[3, :] = np.cos(theta)
+                
+                # Fill joint positions
+                actuated_joint_names = self.robot.model.names[2:]
+                for i, name in enumerate(actuated_joint_names):
+                    x[i+4, :] = domain_data['q'][name]
+                
+                # Fill velocities (needed for visualization)
+                x[self.robot.model.nv:, :] = 0  # Zero velocities for viz
+                
+                # Display trajectory
+                self.robot.display_trajectory(x, dt)
+        
+        elif sol is not None:
+            # Use optimizer solution directly
+            for domain_name, domain_data in sol.items():
+                N = domain_data['x'].shape[1]
+                dt = domain_data['S']/N
+                self.robot.display_trajectory(domain_data['x'], dt)
+        else:
+            raise ValueError("Either filename or sol must be provided") 
