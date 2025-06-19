@@ -8,7 +8,7 @@ class FixedStateConstraint(StateConstraint):
     def __init__(self, name: str, x0, index_key):
         """Initialize the fixed state constraint."""
         super().__init__(name=name,
-                         is_equality=False,
+                         is_equality=True,
                          lb=np.zeros(x0.shape),
                          ub=np.zeros(x0.shape),
                          index_key=index_key)
@@ -17,4 +17,4 @@ class FixedStateConstraint(StateConstraint):
 
     def constraint_function(self, x, S):
         """Return the difference in the state."""
-        return x[self.index_key["q"][0]:self.index_key["q"][1]] - self.x0
+        return x - self.x0

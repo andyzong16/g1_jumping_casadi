@@ -18,7 +18,9 @@ class TrajectoryOptimizer:
 
         # Create optimizer
         self.opti = ca.Opti()
-        
+
+        self.variables: dict[str, Tuple] = {}
+
     def setup_problem(self, x0, xf, hybrid_system):
         """Setup the optimization problem."""
         # Setup the size
@@ -28,8 +30,6 @@ class TrajectoryOptimizer:
         nstates = self.robot.nq + self.robot.nv
 
         domain_node_ranges = hybrid_system.get_domain_node_ranges()
-
-        self.variables: dict[str, Tuple] = {}
 
         # Iterate through the domains
         for name, domain in hybrid_system.domains.items():
@@ -53,25 +53,32 @@ class TrajectoryOptimizer:
                 # Iterate through the constraints for this node
                 for constraint in constraints:
                     if constraint.get_constraint_type() == ConstraintType.DYNAMICS:
+                        print(f"dynamics i: {i}")
                         self.opti.subject_to(constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(nstates))
                     elif constraint.get_constraint_type() == ConstraintType.STATE:
                         if constraint.is_equality:
+                            print(f"eq state i: {i}")
                             self.opti.subject_to(constraint.evaluate(X[:, i], S) == constraint.get_bounds()[0])
                         else:
+                            print(f"ineq state i: {i}")
                             lb, ub = constraint.get_bounds()
                             self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(X[:, i], S), ub))
                     elif constraint.get_constraint_type() == ConstraintType.INPUT:
                         if constraint.is_equality:
+                            print(f"eq input i: {i}")
                             self.opti.subject_to(constraint.evaluate(U[:, i]) == constraint.get_bounds()[0])
                         else:
+                            print(f"ineq input i: {i}")
                             lb, ub = constraint.get_bounds()
                             self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(U[:, i]), ub))
                     elif constraint.get_constraint_type() == ConstraintType.AUXILIARY:
                         if i == domain_node_ranges[name][0]:
                             # Only set the auxiliary constraints once in a domain
                             if constraint.is_equality:
+                                print(f"eq aux i: {i}")
                                 self.opti.subject_to(constraint.evaluate(S) == constraint.get_bounds()[0])
                             else:
+                                print(f"ineq aux i: {i}")
                                 lb, ub = constraint.get_bounds()
                                 self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(S), ub))
                     else:

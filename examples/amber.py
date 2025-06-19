@@ -24,8 +24,11 @@ amber = Robot(urdf_path=repo_root + "/rsc/amber.urdf", mesh_dir=repo_root + "/rs
 
 ## create the hybrid system
 # Create domains
-N = 10
-single_support_domain = create_single_support_domain(amber, num_nodes=N, stance_contact_frames=[])
+N = 20
+x0 = np.concatenate((pin.neutral(amber.model), np.zeros(amber.nv)))
+xf = x0
+print(f"x0: {x0}")
+single_support_domain = create_single_support_domain(amber, x0, num_nodes=N, stance_contact_frames=[])
 single_support_domain.print_variable_idx_dict()
 single_support_domain.print_constraints_table()
 # impact_edge = create_impact_edge("single_support", "double_support")
@@ -40,9 +43,6 @@ hybrid_system.set_domain_sequence(["single_support"])
 # Create optimizer
 opti = TrajectoryOptimizer(robot=amber)
 
-x0 = np.concatenate((pin.neutral(amber.model), np.zeros(amber.nv)))
-xf = x0
-print(f"x0: {x0}")
 
 sol, cost = opti.solve(x0, xf, hybrid_system)
 
@@ -50,6 +50,15 @@ sol, cost = opti.solve(x0, xf, hybrid_system)
 print(f"cost: {cost}")
 print(f"total time: {sol["single_support"]["S"]}")
 
+# print(f"x pos: {sol['single_support']['x'][0, :]}")
+# print(f"y pos: {sol['single_support']['x'][1, :]}")
+#
+# print(f"x vel: {sol['single_support']['x'][8, :]}")
+# print(f"y vel: {sol['single_support']['x'][9, :]}")
+#
+# print(f"state traj: {sol['single_support']['x']}")
+
 # Viz
 dt = sol["single_support"]["S"]/N
 amber.display_trajectory(sol["single_support"]["x"], dt)
+
