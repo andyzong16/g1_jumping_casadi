@@ -4,7 +4,7 @@ import re
 from src.constraints.constraints import (
     Constraint, ConstraintType
 )
-from ..robot import Robot
+from src.robot import Robot
 
 @dataclass
 class Domain:
@@ -21,14 +21,19 @@ class Domain:
 
     def __post_init__(self):
         """Initialize the variable index dictionary after object creation."""
+        self.aux_index = 0
+
         try:
-            self.index_key = self.generate_variable_idx_dict()
+            self.index_key = self.generate_variable_idx_dict(None)
         except Exception as e:
             print(f"Warning: Could not generate variable index dictionary: {e}")
             self.index_key = {}
 
-    def generate_variable_idx_dict(self):
-        """Generate a dictionary of variable indices for the domain."""
+
+    def generate_variable_idx_dict(self, auxiliary_variables: Dict[str, int] | None = None):
+        """Generate a dictionary of variable indices for the domain.
+        auxiliary_variables: dict with the name and the length of the variable
+        """
         # grab the size of q,v, u, if there's contact frame then "frame_name_1", 
         # "frame_name_2", etc.
         # store the start and end+1 index of each variable in the variable_idx_dict; 
@@ -37,14 +42,16 @@ class Domain:
         index_key = {}
         index_key["q"] = (0, self.robot.nq)
         index_key["v"] = (self.robot.nq, self.robot.nq + self.robot.nv)
-        index_key["u"] = (self.robot.nq + self.robot.nv, 
-                                 self.robot.nq + self.robot.nv + 
-                                 self.robot.nj_act)
+        index_key["u"] = (0, self.robot.nj_act)
         for frame_name in self.contact_frames:
-            index_key[frame_name] = (self.robot.nq + self.robot.nv + 
-                                            self.robot.nj_act, 
-                                            self.robot.nq + self.robot.nv + 
-                                            self.robot.nj_act + 3)
+            index_key[frame_name] = (self.robot.nj_act, self.robot.nj_act + self.robot.nj_act + 3)
+
+        if auxiliary_variables is not None:
+            self.aux_index = 0
+            for name, length in auxiliary_variables.items():
+                index_key[name] = (self.aux_index, self.aux_index + length)
+                self.aux_index += length
+
         return index_key
 
     def print_variable_idx_dict(self):

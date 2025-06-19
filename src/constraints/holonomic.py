@@ -3,13 +3,14 @@ from typing import Dict
 import casadi as ca
 import pinocchio as pin
 
-from src import Constraint, StateConstraint
-from src import Robot
+from src.constraints.constraints import Constraint, StateConstraint
+from src.robot import Robot
 
 
 class HolonomicConstraint(StateConstraint):
     """Holonomic constraint."""
 
+    # TODO: Add foot position argument
     def __init__(self, name: str, robot: Robot, frame: str, index_key: Dict):
         """Initialize the holonomic constraint."""
         super().__init__(name=name,

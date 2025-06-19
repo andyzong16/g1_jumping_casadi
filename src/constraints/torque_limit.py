@@ -1,7 +1,7 @@
 from typing import Dict
 import numpy as np
 
-from src import InputConstraint
+from src.constraints.constraints import InputConstraint
 
 
 class TorqueLimitConstraint(InputConstraint):
@@ -18,4 +18,4 @@ class TorqueLimitConstraint(InputConstraint):
     def constraint_function(self, u):
         """Return the input to be bounded."""
 
-        return u[self.index_key["tau"][0]:self.index_key["tau"][1]]
+        return u[self.index_key["u"][0]:self.index_key["u"][1]]

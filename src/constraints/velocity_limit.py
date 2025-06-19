@@ -1,6 +1,7 @@
 from typing import Dict
 import numpy as np
-from src import StateConstraint, Robot
+from src.constraints.constraints import StateConstraint
+from src.robot import Robot
 
 
 class VelocityLimitConstraint(StateConstraint):
