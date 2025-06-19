@@ -38,4 +38,5 @@ class TorqueCost(Cost):
         Returns:
             Quadratic cost: u^T R u
         """
-        return u.T @ self.R @ u
+        tau = u[self.index_key["u"][0]:self.index_key["u"][1]]
+        return tau.T @ self.R @ tau
