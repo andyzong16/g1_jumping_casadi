@@ -8,10 +8,7 @@
 
 from typing import Dict, List, Callable, Optional, Tuple
 import numpy as np
-import casadi as ca
 from enum import Enum
-import re
-import inspect
 from abc import ABC, abstractmethod
 
 
@@ -21,6 +18,7 @@ class ConstraintType(Enum):
     # S is additional decision variable for time T, where T/N is effective discrete time step
     STATE = "state"  # function signature (x, u, S)
     INPUT = "input"  # function signature (u)
+    AUXILIARY = "auxilary"  # function signature (S)
 
 class Constraint(ABC):
     """Abstract base class for constraints."""
@@ -30,7 +28,7 @@ class Constraint(ABC):
         """Initialize constraint with name and parameters."""
         self.name = name
         self.parameters = parameters or {}
-        self.is_equality = is_equality
+        self._is_equality = is_equality
         
         # Set bounds and validate them
         self.lower_bound = lb
@@ -97,28 +95,11 @@ class Constraint(ABC):
         """Get the constraint type."""
         return self.constraint_type
 
+    @property
+    def is_equality(self):
+        """Check if constraint is equality."""
+        return self._is_equality
 
-class DynamicsConstraint(Constraint):
-    """Dynamics constraint class with signature (x_k, u, x_k+1, S)."""
-    
-    def __init__(self, name: str, is_equality: bool = True, lb: np.array = None, ub: np.array = None,
-                 index_key: Dict = None, parameters: Dict = None):
-        """Initialize dynamics constraint."""
-        super().__init__(name, is_equality, lb, ub, index_key, parameters)
-    
-    def _get_constraint_type(self) -> ConstraintType:
-        """Return dynamics constraint type."""
-        return ConstraintType.DYNAMICS
-    
-    @abstractmethod
-    def constraint_function(self, x_k, u, x_k_plus_1, S):
-        """Constraint function for dynamics constraint."""
-        # Abstract method that needs to be implemented by subclasses
-        pass
-    
-    def evaluate(self, x_k, u, x_k_plus_1, S):
-        """Evaluate dynamics constraint: function(x_k, u, x_k+1, S)."""
-        return self.constraint_function(x_k, u, x_k_plus_1, S)
 
 
 class StateConstraint(Constraint):
@@ -165,3 +146,24 @@ class InputConstraint(Constraint):
     def evaluate(self, u):
         """Evaluate input constraint: function(u)."""
         return self.constraint_function(u)
+
+class AuxiliaryConstraint(Constraint):
+    """Auxiliary constraint class with signature (x, S)."""
+
+    def __init__(self, name: str, is_equality: bool = True, lb: np.array = None, ub: np.array = None,
+                 index_key: Dict = None, parameters: Dict = None):
+        """Initialize auxiliary constraint."""
+        super().__init__(name, is_equality, lb, ub, index_key, parameters)
+
+    def _get_constraint_type(self) -> ConstraintType:
+        """Return auxiliary constraint type."""
+        return ConstraintType.AUXILIARY
+
+    @abstractmethod
+    def constraint_function(self, S):
+        """Constraint function for auxiliary constraint."""
+        pass
+
+    def evaluate(self, S):
+        """Evaluate auxiliary constraint: function(S)."""
+        return self.constraint_function(S)

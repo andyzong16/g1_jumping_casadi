@@ -67,10 +67,11 @@ class Robot:
         q = ca.SX.sym("q", nq)
         v = ca.SX.sym("v", nv)
         u = ca.SX.sym("u", self.nj_act)
+        # TODO: Add contact forces
         # F = ca.SX.sym("F", )
 
         B = np.concatenate((np.zeros((self.nv - self.nj_act, self.nj_act)), np.eye(self.nj_act)))
-        print(f"B shape: {B.shape}")
+        print(f"[DYNAMICS] B shape: {B.shape}")
         tau =  B @ u
         a = cpin.aba(self.cmodel, self.cdata, q, v, tau)
         self.acc_func = ca.Function("acc", [q, v, u], [a], ["q", "v", "u"], ["a"])

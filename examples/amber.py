@@ -44,34 +44,33 @@ def relabel_joint_matrix_5link():
 
 ## create the hybrid system
 # Create domains
-single_support_domain = create_single_support_domain(amber, num_nodes=10)
-single_support_domain.print_constraints_table()
+N = 10
+single_support_domain = create_single_support_domain(amber, num_nodes=N, stance_contact_frames=[])
 single_support_domain.print_variable_idx_dict()
+single_support_domain.print_constraints_table()
+# impact_edge = create_impact_edge("single_support", "double_support")
 impact_edge = create_edge(single_support_domain, single_support_domain, relabel_matrix=relabel_joint_matrix_5link())
 
 # Create hybrid system
 hybrid_system = HybridSystem()
 hybrid_system.add_domain(single_support_domain)
+hybrid_system.set_domain_sequence(["single_support"])
 # hybrid_system.add_edge(impact_edge)
 
 ## Solve the optimization
 # Create optimizer
-opti = TrajectoryOptimizer(robot=amber, T=1.0, N=10)
+opti = TrajectoryOptimizer(robot=amber)
 
 x0 = np.concatenate((pin.neutral(amber.model), np.zeros(amber.nv)))
 xf = x0
 print(f"x0: {x0}")
 
-sol = opti.solve(x0, xf)
+sol, cost = opti.solve(x0, xf, hybrid_system)
 
 ## Check the viz and print
-print("Solution!")
-print(f"x: {sol['x']}")
-print(f"cost: {sol['cost']}")
+print(f"cost: {cost}")
+print(f"total time: {sol["single_support"]["S"]}")
 
 # Viz
-x = sol["x"]
-q = x[:amber.nq, 0]
-print(f"q: {q}")
-# amber.display_configuration(q)
-amber.display_trajectory(sol["x"], 0.1)
+dt = sol["single_support"]["S"]/N
+amber.display_trajectory(sol["single_support"]["x"], dt)

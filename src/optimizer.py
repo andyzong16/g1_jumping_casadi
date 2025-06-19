@@ -1,55 +1,81 @@
+from typing import Tuple
 import numpy as np
 import casadi as ca
 
+from src.constraints.constraints import ConstraintType
 from .robot import Robot
 
 class TrajectoryOptimizer:
     """Class for solving trajectory optimization problems."""
     
-    def __init__(self, robot: Robot, T: float, N : int = 50):
+    def __init__(self, robot: Robot):
         """Create the optimizer object.
         T (float): Total time (seconds).
         robot (Robot): The robot object to optimize.
         N (int): Number of shooting nodes.
         """
-        self.N = N
-        self.T = T
-
-        self.dt = T / N     # Per node dt
-
         self.robot = robot
 
         # Create optimizer
         self.opti = ca.Opti()
         
-    def setup_problem(self, x0, xf, domains):
+    def setup_problem(self, x0, xf, hybrid_system):
         """Setup the optimization problem."""
+        # Setup the size
+
         # Decision variables
         # TODO: Can I keep this as a matrix?
-        X = self.opti.variable(self.robot.nq + self.robot.nv, self.N + 1)
-        U = self.opti.variable(self.robot.nj_act, self.N)
-        opti_dt = self.opti.parameter()
-        self.opti.set_value(opti_dt, self.dt)
+        nstates = self.robot.nq + self.robot.nv
 
-        # --------------------------------- #
-        # ---------- Constraints ---------- #
-        # --------------------------------- #
-        # TODO: Loop through the domains and nodes
-        # Initial condition constraints
-        self.add_initial_condition(x0, X, U)
+        domain_node_ranges = hybrid_system.get_domain_node_ranges()
 
-        # Dynamics constraints
-        self.add_dynamics(X, U, opti_dt)
-        
-        # Input constraints
+        self.variables: dict[str, Tuple] = {}
 
-        # Joint limit constraints
+        # Iterate through the domains
+        for name, domain in hybrid_system.domains.items():
+            start, stop = domain_node_ranges[name]
+            N = stop - start
+            self.variables[name] = (self.opti.variable(nstates, N + 1),
+                                    self.opti.variable(self.robot.nj_act, N),
+                                    self.opti.variable(domain.aux_index))
 
-        # Velocity constraints
+            X = self.variables[name][0]
+            U = self.variables[name][1]
+            S = self.variables[name][2]
 
-        # Periodic
-
-        # Guard
+            # Iterate through the nodes for this domain
+            for i in range(*domain_node_ranges[name]):
+                # --------------------------------- #
+                # ---------- Constraints ---------- #
+                # --------------------------------- #
+                # Get the constraints at this node:
+                constraints = domain.get_constraints_for_node(i)
+                # Iterate through the constraints for this node
+                for constraint in constraints:
+                    if constraint.get_constraint_type() == ConstraintType.DYNAMICS:
+                        self.opti.subject_to(constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(nstates))
+                    elif constraint.get_constraint_type() == ConstraintType.STATE:
+                        if constraint.is_equality:
+                            self.opti.subject_to(constraint.evaluate(X[:, i], S) == constraint.get_bounds()[0])
+                        else:
+                            lb, ub = constraint.get_bounds()
+                            self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(X[:, i], S), ub))
+                    elif constraint.get_constraint_type() == ConstraintType.INPUT:
+                        if constraint.is_equality:
+                            self.opti.subject_to(constraint.evaluate(U[:, i]) == constraint.get_bounds()[0])
+                        else:
+                            lb, ub = constraint.get_bounds()
+                            self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(U[:, i]), ub))
+                    elif constraint.get_constraint_type() == ConstraintType.AUXILIARY:
+                        if i == domain_node_ranges[name][0]:
+                            # Only set the auxiliary constraints once in a domain
+                            if constraint.is_equality:
+                                self.opti.subject_to(constraint.evaluate(S) == constraint.get_bounds()[0])
+                            else:
+                                lb, ub = constraint.get_bounds()
+                                self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(S), ub))
+                    else:
+                        raise NotImplementedError
 
         # --------------------------------- #
         # ------------- Cost -------------- #
@@ -57,26 +83,10 @@ class TrajectoryOptimizer:
         cost = 0
             
         self.opti.minimize(cost)
-        
-        # Store variables
-        self.X = X
-        self.U = U
 
-    def add_dynamics(self, X, U, dt):
-        """Add the (discrete) dynamics constraints."""
-        for i in range(self.N):
-            self.opti.subject_to(
-                X[:, i + 1] == self.robot.discrete_dynamics(X[:self.robot.nq, i], X[self.robot.nq:, i], U[:, i], dt)
-            )
-
-    def add_initial_condition(self, x0, X, U):
-        """Add the initial condition constraints."""
-        assert x0.shape[0] == self.robot.nq + self.robot.nv
-        self.opti.subject_to(X[:, 0] == x0)
-
-    def solve(self, x0, xf, swing_params=None):
+    def solve(self, x0, xf, hybrid_system):
         """Solve the optimization problem."""
-        self.setup_problem(x0, xf, swing_params)
+        self.setup_problem(x0, xf, hybrid_system)
             
         # Set solver options for better numerical stability
         p_opts = {"expand": True}       # TODO: What does this do?
@@ -85,8 +95,16 @@ class TrajectoryOptimizer:
         
         # Solve the problem
         sol = self.opti.solve()
-        return {
-                'x': sol.value(self.X),
-                'u': sol.value(self.U),
-                'cost': sol.value(self.opti.f)
-            }
+
+        return self.parse_solution(hybrid_system, sol), sol.value(self.opti.f)
+
+    def parse_solution(self, hybrid_system, sol):
+
+        parsed_sol : dict[dict[str, np.ndarray]] = {}
+        # Iterate through the domains
+        for name, domain in hybrid_system.domains.items():
+            parsed_sol[name] = {'x': sol.value(self.variables[name][0]),
+                                'u': sol.value(self.variables[name][1]),
+                                'S': sol.value(self.variables[name][2])}
+
+        return parsed_sol
