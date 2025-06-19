@@ -48,10 +48,11 @@ N = 20
 x0 = np.concatenate((pin.neutral(amber.model), np.zeros(amber.nv)))
 xf = x0
 print(f"x0: {x0}")
-single_support_domain = create_single_support_domain(amber, x0, num_nodes=N, stance_contact_frames=[])
+single_support_domain = create_single_support_domain(amber, x0, num_nodes=N, stance_contact_frames=["right_toe"])
 single_support_domain.print_variable_idx_dict()
 single_support_domain.print_constraints_table()
 
+# edge = crea
 # Create hybrid system
 hybrid_system = HybridSystem()
 hybrid_system.add_domain(single_support_domain)

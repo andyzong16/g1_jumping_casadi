@@ -1,17 +1,17 @@
 from typing import Dict
 
 import casadi as ca
+import pinocchio.casadi as cpin
 import pinocchio as pin
-
 from src.constraints.constraints import Constraint, StateConstraint
 from src.robot import Robot
-
+import numpy as np
 
 class HolonomicConstraint(StateConstraint):
     """Holonomic constraint."""
 
     # TODO: Add foot position argument
-    def __init__(self, name: str, robot: Robot, frame: str, index_key: Dict):
+    def __init__(self, name: str, robot: Robot, frame: str, index_key: Dict, desired_pos: np.ndarray):
         """Initialize the holonomic constraint."""
         super().__init__(name=name,
                          is_equality=True,
@@ -21,7 +21,7 @@ class HolonomicConstraint(StateConstraint):
 
         self.frame = frame
         self.robot = robot
-
+        self.desired_pos = desired_pos
         self.constraint = None
 
         self.create_constraint()
@@ -37,14 +37,18 @@ class HolonomicConstraint(StateConstraint):
         frame_id = self.robot.get_frame_id(self.frame)
 
         # Update the forward kinematics
-        pin.forwardKinematics(self.robot.model, self.robot.data, q, v)
+        cpin.forwardKinematics(self.robot.cmodel, self.robot.cdata, q, v)
 
         # Get the frame velocity
-        frame_vel = pin.getFrameVelocity(self.robot.model, self.robot.data, frame_id, pin.LOCAL)
+        frame_pos = self.robot.cdata.oMf[frame_id].translation
+        frame_vel = cpin.getFrameVelocity(self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL)
 
+        foot_pos_err = frame_pos - self.desired_pos
+        foot_vel_err = frame_vel.linear 
+        err = ca.vertcat(foot_pos_err, foot_vel_err)
         # Setup the constraint
-        self.constraint = ca.Function(self.name + "_holonomic_constraint", [q, v], [frame_vel.linear],
-                                      ["q", "v"], ["frame_vel"])
+        self.constraint = ca.Function(self.name + "_holonomic_constraint", [q, v], [err],
+                                      ["q", "v"], ["err"])
 
     def constraint_function(self, x, S):
         """Call the constraint function."""
