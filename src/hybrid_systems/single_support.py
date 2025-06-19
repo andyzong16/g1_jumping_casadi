@@ -19,7 +19,8 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
 
     # add basic state, input and dynamics constraints
 
-    domain = Domain(name="single_support", num_nodes=num_nodes, robot=robot, contact_frames=stance_contact_frames,x_guess=x0)
+    domain = Domain(name="single_support", num_nodes=num_nodes, robot=robot,
+                    contact_frames=stance_contact_frames, x_guess=x0, force_dof=3)
     aux_vars = {"T":1}
     domain.index_key = domain.generate_variable_idx_dict(auxiliary_variables=aux_vars)
     torque_limit_constraint = TorqueLimitConstraint(name="torque_limit", lb=-1*np.ones(robot.nj_act),

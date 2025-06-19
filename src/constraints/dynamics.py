@@ -7,7 +7,6 @@ from src.constraints.constraints import Constraint, ConstraintType
 
 class DynamicsConstraint(Constraint):
     """Dynamics constraint class with signature (x_k, u, x_k+1, S)."""
-    FORCE_DOF = 3
 
     def __init__(self, name: str, robot: Robot,
                  index_key: Dict = None, parameters: Dict = None):
@@ -37,6 +36,7 @@ class DynamicsConstraint(Constraint):
         else:
             self.contacts = True
             print(f"Contact frames: {self.parameters['contact_frames']}")
+            self.force_dof = self.index_key[self.parameters['contact_frames'][0]][1] - self.index_key[self.parameters['contact_frames'][0]][0]
 
         self.create_constraint()
 
@@ -99,7 +99,7 @@ class DynamicsConstraint(Constraint):
             F = []
             F_names = []
             for i in range(len(self.parameters["contact_frames"])):
-                F.append(ca.SX.sym("F", self.FORCE_DOF))
+                F.append(ca.SX.sym("F", self.force_dof))
                 F_names.append(self.parameters["contact_frames"][i] + "_forces")
             fext = self.convert_forces(q, F, self.parameters["contact_frames"])
             a = cpin.aba(self.robot.cmodel, self.robot.cdata, q, v, tau, fext)

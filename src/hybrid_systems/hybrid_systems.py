@@ -25,6 +25,7 @@ class Domain:
         default_factory=dict
     )
     x_guess: np.array = None
+    force_dof: int = 3
 
     def __post_init__(self):
         """Initialize the variable index dictionary after object creation."""
@@ -52,8 +53,8 @@ class Domain:
         index_key["u"] = (0, self.robot.nj_act)
         input_idx = self.robot.nj_act
         for frame_name in self.contact_frames:
-            index_key[frame_name] = (input_idx,input_idx + 3)
-            input_idx += 3
+            index_key[frame_name] = (input_idx,input_idx + self.force_dof)
+            input_idx += self.force_dof
 
         if auxiliary_variables is not None:
             self.aux_index = 0
