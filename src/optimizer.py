@@ -23,7 +23,6 @@ class TrajectoryOptimizer:
 
     def setup_problem(self, hybrid_system):
         """Setup the optimization problem."""
-        FORCE_DOF = 3
         nstates = self.robot.nq + self.robot.nv
 
         domain_node_ranges = hybrid_system.get_domain_node_ranges()
@@ -34,10 +33,11 @@ class TrajectoryOptimizer:
         for name, domain in hybrid_system.domains.items():
             start, stop = domain_node_ranges[name]
             N = stop - start
+            force_dof = domain.force_dof
 
             # Decision variables
             self.variables[name] = (self.opti.variable(nstates, N + 1),
-                                    self.opti.variable(self.robot.nj_act + FORCE_DOF*len(domain.contact_frames), N),
+                                    self.opti.variable(self.robot.nj_act + force_dof*len(domain.contact_frames), N),
                                     self.opti.variable(domain.aux_index))
 
             X = self.variables[name][0]
