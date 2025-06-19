@@ -99,7 +99,7 @@ print(f"total time: {sol['single_support']['S']}")
 # print(f"x vel: {sol['single_support']['x'][8, :]}")
 # print(f"y vel: {sol['single_support']['x'][9, :]}")
 #
-# print(f"state traj: {sol['single_support']['x']}")
+print(f"input traj: {sol['single_support']['u']}")
 
 # Viz
 dt = sol["single_support"]["S"]/N
@@ -120,8 +120,8 @@ domain_info = {
 
 # Export and visualize
 # traj_manager.export_trajectory(sol, "results/amber_solution.yaml", domain_info)
-# traj_manager.visualize_trajectory(sol, save_path="results/amber_solution.png")
+traj_manager.visualize_trajectory(sol, save_path="results/amber_solution.png")
 
 # print("Results saved to results/ directory")
 
-amber.display_trajectory(sol["single_support"]["x"], dt)
+amber.display_trajectory(sol["single_support"]["x"], dt*100)

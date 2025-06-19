@@ -36,12 +36,12 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
     ic_constraint = FixedStateConstraint(name="ic", x0=x0, index_key=domain.index_key)
 #     ic_constraint = FixedStateConstraint(name="ic", x0=x0, index_key=domain.index_key)
 
-    domain_time_bounds = DomainTimeConstraint(name="domain_time", min_time=0.5, max_time=0.6, index_key=domain.index_key)
+    domain_time_bounds = DomainTimeConstraint(name="domain_time", min_time=0.2, max_time=0.2, index_key=domain.index_key)
 
-#     domain.add_constraint(torque_limit_constraint, "all")
-#     domain.add_constraint(velocity_limit_constraint, "all")
-    domain.add_constraint(dynamics_constraint, "all")
-#     domain.add_constraint(joint_limit_constraint, "all")
+    # domain.add_constraint(torque_limit_constraint, "all")
+    # domain.add_constraint(velocity_limit_constraint, "all")
+    domain.add_constraint(dynamics_constraint, [0,1])
+    # domain.add_constraint(joint_limit_constraint, "all")
     domain.add_constraint(base_limit_constraint, "all")
 #     domain.add_constraint(ic_constraint, [0])
     domain.add_constraint(domain_time_bounds, "all")
@@ -49,7 +49,7 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
      # Example usage:
     torque_cost = TorqueCost(
      name="torque_minimization",
-     weight=1.0,  # Adjust this weight to change the importance of torque minimization
+     weight=0.0,  # Adjust this weight to change the importance of torque minimization
      index_key=domain.index_key
      )
     domain.add_cost(torque_cost, "all")  # Add to all nodes in the domain

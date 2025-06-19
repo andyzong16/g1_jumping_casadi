@@ -20,7 +20,7 @@ class Robot:
 
         # Meshcat visualization
         self.viz = MeshcatVisualizer(self.model, self.collision_model, self.visual_model)
-        self.viz.initViewer(open=True)
+        self.viz.initViewer(open=True)  # Don't open a new tab
         self.viz.loadViewerModel()
 
         print(f"grav: {self.model.gravity}")
