@@ -25,6 +25,8 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
     velocity_limit_constraint = VelocityLimitConstraint(name="velocity_limit", robot=robot, lb=-1*np.ones(robot.nj_act),
                                                         ub=np.ones(robot.nj_act),index_key=domain.index_key)
     dynamics_constraint = DynamicsConstraint(name="dynamics_constraint", robot=robot, index_key=domain.index_key,
+                                             parameters={"nodes":num_nodes, "contact_frames":stance_contact_frames})
+    ic_constraint = FixedStateConstraint(name="ic", x0=x0, index_key=domain.index_key)
                                              parameters={"nodes":num_nodes})
 #     ic_constraint = FixedStateConstraint(name="ic", x0=x0, index_key=domain.index_key)
 

@@ -53,36 +53,14 @@ class Robot:
         self.acc_func = None
         self.discrete_dynamics = None
 
-        self.create_dynamics()
-
     def get_frame_id(self, frame: str) -> int:
         """Get the pinocchio frame id given the name of the frame."""
-        return self.model.getFrameId(frame)
+        frame_id = self.model.getFrameId(frame)
 
-    def create_dynamics(self):
-        """Create the acceleration expression and acceleration function."""
-        nq = self.model.nq
-        nv = self.model.nv
+        if frame_id == len(self.model.frames):
+            raise RuntimeError(f"Frame {frame} not found in model!")
 
-        q = ca.SX.sym("q", nq)
-        v = ca.SX.sym("v", nv)
-        u = ca.SX.sym("u", self.nj_act)
-        # TODO: Add contact forces
-        # F = ca.SX.sym("F", )
-
-        B = np.concatenate((np.zeros((self.nv - self.nj_act, self.nj_act)), np.eye(self.nj_act)))
-        print(f"[DYNAMICS] B shape: {B.shape}")
-        tau =  B @ u
-        a = cpin.aba(self.cmodel, self.cdata, q, v, tau)
-        self.acc_func = ca.Function("acc", [q, v, u], [a], ["q", "v", "u"], ["a"])
-
-        # Now make the discrete dynamics
-        dt = ca.SX.sym("dt", 1)
-        qkp1 = cpin.integrate(self.cmodel, q, v*dt)
-        vkp1 = v + a*dt
-        xkp1 = ca.vertcat(qkp1, vkp1)
-        self.discrete_dynamics = ca.Function("disc_dyn", [q, v, u, dt], [xkp1], ["q", "v", "u", "dt"],
-                                             ["xkp1"])
+        return frame_id
 
 
     

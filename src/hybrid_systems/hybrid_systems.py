@@ -49,8 +49,10 @@ class Domain:
         index_key["q"] = (0, self.robot.nq)
         index_key["v"] = (self.robot.nq, self.robot.nq + self.robot.nv)
         index_key["u"] = (0, self.robot.nj_act)
+        input_idx = self.robot.nj_act
         for frame_name in self.contact_frames:
-            index_key[frame_name] = (self.robot.nj_act, self.robot.nj_act + self.robot.nj_act + 3)
+            index_key[frame_name] = (input_idx,input_idx + 3)
+            input_idx += 3
 
         if auxiliary_variables is not None:
             self.aux_index = 0
