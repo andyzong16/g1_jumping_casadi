@@ -9,7 +9,6 @@ from src.hybrid_systems.hybrid_systems import HybridSystem
 repo_root = os.environ.get("AMBER_TRAJ_OPT")
 
 
-
 if repo_root is not None:
     print("AMBER_TRAJ_OPT =", repo_root)
     urdf_path = repo_root + "/rsc/amber.urdf"
@@ -28,7 +27,7 @@ N = 20
 x0 = np.concatenate((pin.neutral(amber.model), np.zeros(amber.nv)))
 xf = x0
 print(f"x0: {x0}")
-single_support_domain = create_single_support_domain(amber, x0, num_nodes=N, stance_contact_frames=[])
+single_support_domain = create_single_support_domain(amber, x0, num_nodes=N, stance_contact_frames=["left_shin", "right_shin"])
 single_support_domain.print_variable_idx_dict()
 single_support_domain.print_constraints_table()
 # impact_edge = create_impact_edge("single_support", "double_support")

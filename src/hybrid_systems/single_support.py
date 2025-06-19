@@ -11,7 +11,7 @@ from src.constraints.torque_limit import TorqueLimitConstraint
 from src.constraints.velocity_limit import VelocityLimitConstraint
 from src.constraints.domain_time import DomainTimeConstraint
 
-def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_frames: List[str] = ["ankle_left"], swing_contact_frames: List[str] = ["ankle_right"]) -> Domain:
+def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_frames: List[str] = [], swing_contact_frames: List[str] = ["ankle_right"]) -> Domain:
     """Create a single support domain."""
 
     # add basic state, input and dynamics constraints
@@ -24,7 +24,7 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
     velocity_limit_constraint = VelocityLimitConstraint(name="velocity_limit", robot=robot, lb=-1*np.ones(robot.nj_act),
                                                         ub=np.ones(robot.nj_act),index_key=domain.index_key)
     dynamics_constraint = DynamicsConstraint(name="dynamics_constraint", robot=robot, index_key=domain.index_key,
-                                             parameters={"nodes":num_nodes})
+                                             parameters={"nodes":num_nodes, "contact_frames":stance_contact_frames})
     ic_constraint = FixedStateConstraint(name="ic", x0=x0, index_key=domain.index_key)
 
     domain_time_bounds = DomainTimeConstraint(name="domain_time", min_time=0.5, max_time=0.6, index_key=domain.index_key)
