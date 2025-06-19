@@ -38,14 +38,21 @@ class HolonomicConstraint(StateConstraint):
 
         # Update the forward kinematics
         cpin.forwardKinematics(self.robot.cmodel, self.robot.cdata, q, v)
+        cpin.framesForwardKinematics(self.robot.cmodel, self.robot.cdata, q)
 
         # Get the frame velocity
+        # cpin.frameforwardkinematics(self.robot.cmodel, self.robot.cdata, q, v)
         frame_pos = self.robot.cdata.oMf[frame_id].translation
+
+        
         frame_vel = cpin.getFrameVelocity(self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL)
 
         foot_pos_err = frame_pos - self.desired_pos
         foot_vel_err = frame_vel.linear 
         err = ca.vertcat(foot_pos_err, foot_vel_err)
+        # err = frame_pos 
+        # - self.desired_pos
+        # import pdb; pdb.set_trace()
         # Setup the constraint
         self.constraint = ca.Function(self.name + "_holonomic_constraint", [q, v], [err],
                                       ["q", "v"], ["err"])
