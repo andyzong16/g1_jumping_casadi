@@ -30,7 +30,7 @@ class DynamicsConstraint(Constraint):
         if "nodes" not in self.parameters:
             raise KeyError("`nodes` MUST be specified in the parameters dict for the dynamics constraint!")
 
-        if "contact_frames" not in self.parameters:
+        if "contact_frames" not in self.parameters or len(self.parameters["contact_frames"]) == 0:
             self.contacts = False
             print("No contact frames found in the dynamics parameters.")
         else:

@@ -65,6 +65,7 @@ class TrajectoryOptimizer:
                 for constraint in constraints:
                     if constraint.get_constraint_type() == ConstraintType.DYNAMICS:
                         if i < domain_node_ranges[name][1]-1:
+                            print("adding dynamics to node", i)
                             self.opti.subject_to(constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(nstates))
                     elif constraint.get_constraint_type() == ConstraintType.STATE:
                         if constraint.is_equality:
@@ -116,7 +117,11 @@ class TrajectoryOptimizer:
     def parse_solution(self, hybrid_system, sol):
         parsed_sol : dict[dict[str, np.ndarray]] = {}
         # Iterate through the domains
+        # print(f"debug: {self.opti.debug.value()}")
         for name, domain in hybrid_system.domains.items():
+            # parsed_sol[name] = {'x': self.opti.debug.value(self.variables[name][0]),
+            #                     'u': self.opti.debug.value(self.variables[name][1]),
+            #                     'S': self.opti.debug.value(self.variables[name][2])}
             parsed_sol[name] = {'x': sol.value(self.variables[name][0]),
                                 'u': sol.value(self.variables[name][1]),
                                 'S': sol.value(self.variables[name][2])}

@@ -12,7 +12,7 @@ repo_root = os.environ.get("AMBER_TRAJ_OPT")
 if repo_root is not None:
     print("AMBER_TRAJ_OPT =", repo_root)
     urdf_path = repo_root + "/rsc/amber.urdf"
-    mesh_dir = repo_root + "/rsc"  
+    mesh_dir = repo_root + "/rsc/amber/"  
 else:
     print("AMBER_TRAJ_OPT is not set")
     raise SystemExit
@@ -54,11 +54,11 @@ q0 = pin.neutral(amber.model)
 
 v0 = np.zeros(amber.nv)
 # v0[0] = 10
-v0[1] = 0.1
+# v0[1] = 0.1
 x0 = np.concatenate((q0, v0))
 xf = x0
 print(f"x0: {x0}")
-single_support_domain = create_single_support_domain(amber, x0, num_nodes=N, stance_contact_frames=["right_toe"])
+single_support_domain = create_single_support_domain(amber, x0, num_nodes=N, stance_contact_frames=["left_toe"])
 single_support_domain.print_variable_idx_dict()
 single_support_domain.print_constraints_table()
 
@@ -70,14 +70,14 @@ single_support_domain.print_constraints_table()
 # single_support_domain.joint_limit_constraint.update_lower_bound(default_joint_limit_lb)
 
 R = relabel_joint_matrix_5link()
-impact = create_edge(single_support_domain, single_support_domain, relabel_matrix=R)
+# impact = create_edge(single_support_domain, single_support_domain, relabel_matrix=R)
 
 # edge = crea
 # Create hybrid system
 hybrid_system = HybridSystem()
 hybrid_system.add_domain(single_support_domain)
 hybrid_system.set_domain_sequence(["single_support"])
-hybrid_system.add_edge(impact)
+# hybrid_system.add_edge(impact)
 # Print hybrid system structure
 print("\nHybrid System Configuration:")
 hybrid_system.print_domain_and_edges()
@@ -93,12 +93,9 @@ sol, cost = opti.solve(hybrid_system)
 print(f"cost: {cost}")
 print(f"total time: {sol['single_support']['S']}")
 
-# print(f"x pos: {sol['single_support']['x'][0, :]}")
-# print(f"y pos: {sol['single_support']['x'][1, :]}")
-#
-# print(f"x vel: {sol['single_support']['x'][8, :]}")
+print(f"x vel: {sol['single_support']['x']}")
 # print(f"y vel: {sol['single_support']['x'][9, :]}")
-#
+
 print(f"input traj: {sol['single_support']['u']}")
 
 # Viz
@@ -120,8 +117,8 @@ domain_info = {
 
 # Export and visualize
 # traj_manager.export_trajectory(sol, "results/amber_solution.yaml", domain_info)
-traj_manager.visualize_trajectory(sol, save_path="results/amber_solution.png")
+# traj_manager.visualize_trajectory(sol, save_path="results/amber_solution.png")
 
 # print("Results saved to results/ directory")
 
-# amber.display_trajectory(sol["single_support"]["x"], dt)
+amber.display_trajectory(sol["single_support"]["x"], dt)
