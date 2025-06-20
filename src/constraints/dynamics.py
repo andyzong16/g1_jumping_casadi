@@ -51,7 +51,7 @@ class DynamicsConstraint(Constraint):
         cpin.framesForwardKinematics(self.robot.cmodel, self.robot.cdata, q)
 
         # Create zero forces for all the joints
-        forces = [cpin.Force.Zero() for _ in range(self.robot.model.njoints)]
+        forces = [cpin.Force.Zero() for _ in range(self.robot.cmodel.njoints)]
 
         def _casadi_cross(a, b):
             """Cross product of two 3D CasADi vectors a and b."""
@@ -138,7 +138,8 @@ class DynamicsConstraint(Constraint):
             # idx = []
             F = []
             for i in range(len(self.parameters["contact_frames"])):
-                idx = list(range(self.index_key[self.parameters["contact_frames"][i]][0], self.index_key[self.parameters["contact_frames"][i]][1]))
+                idx = list(range(self.index_key[self.parameters["contact_frames"][i]][0],
+                                 self.index_key[self.parameters["contact_frames"][i]][1]))
                 F.extend([u[idx]])
             x_kp1_constraint = self.discrete_dynamics(q_k, v_k, tau, dt, *F)
         else:
