@@ -14,8 +14,8 @@ class HolonomicConstraint(StateConstraint):
         """Initialize the holonomic constraint."""
         super().__init__(name=name,
                          is_equality=True,
-                         lb=np.zeros(3),
-                         ub=np.zeros(3),
+                         lb=np.zeros(6),
+                         ub=np.zeros(6),
                          index_key=index_key)
 
         self.frame = frame

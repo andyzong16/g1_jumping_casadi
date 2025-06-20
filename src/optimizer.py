@@ -153,7 +153,7 @@ class TrajectoryOptimizer:
             for constraint in edge.constraints:
                 if constraint.get_constraint_type() == ConstraintType.DYNAMICS:
                     lb, ub = constraint.get_bounds()
-                    self.opti.subject_to(self.opti.bounded(constraint.evaluate(Xk, Uk, Xkp1, Sk), ub))
+                    self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(Xk, Uk, Xkp1, Sk), ub))
                 else:
                     raise ValueError("Edge nodes only support dynamics constraints!")
 
