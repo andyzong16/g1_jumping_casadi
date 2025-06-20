@@ -42,10 +42,11 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
     ic_constraint = FixedStateConstraint(name="ic", x0=x0, index_key=domain.index_key)
 #     ic_constraint = FixedStateConstraint(name="ic", x0=x0, index_key=domain.index_key)
 
-    domain_time_bounds = DomainTimeConstraint(name="domain_time", min_time=0.5, max_time=0.5, index_key=domain.index_key)
+    domain_time_bounds = DomainTimeConstraint(name="domain_time", min_time=1., max_time=1., index_key=domain.index_key)
 
     friction_cone_constraint = FrictionConeConstraint(name="friction_cone", robot=robot, index_key=domain.index_key,
                                                      parameters={"contact_frames":stance_contact_frames, "mu":0.5})
+
     domain.add_constraint(torque_limit_constraint, "all")
     domain.add_constraint(velocity_limit_constraint, "all")
     domain.add_constraint(dynamics_constraint, "all")
@@ -60,11 +61,11 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
      weight=0.0,  # Adjust this weight to change the importance of torque minimization
      index_key=domain.index_key
      )
-    
+
     config_cost = ConfigurationCost(
         name="configuration_cost",
         weight=1.0,
-        x_goal=x0,
+        q_goal=x0[:robot.nq],
         index_key=domain.index_key
     )
 
@@ -72,9 +73,9 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
     domain.add_cost(config_cost, "all")  # Add to all nodes in the domain
 
 #     loop through contact frames and add holonomic constraints
-    for frame in stance_contact_frames:
-        holonomic_constraint = HolonomicConstraint(name="holonomic", robot=robot, frame=frame, index_key=domain.index_key, desired_pos=desired_pos[frame])
-        domain.add_constraint(holonomic_constraint, "all")
+#     for frame in stance_contact_frames:
+#         holonomic_constraint = HolonomicConstraint(name="holonomic", robot=robot, frame=frame, index_key=domain.index_key, desired_pos=np.zeros(3))
+#         domain.add_constraint(holonomic_constraint, "all")
 
      # add unilateral constraints for guard?
 #     for frame in swing_contact_frames:

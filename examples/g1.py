@@ -18,7 +18,7 @@ q0 = pin.neutral(g1.model)
 x0 = np.concatenate((q0, np.zeros(g1.nv)))
 # g1.display_configuration(q0)
 
-N = 5
+N = 20
 # check where the foot position is
 frame_id = g1.get_frame_id("right_toe")
 pin.forwardKinematics(g1.model, g1.data, q0)
@@ -53,7 +53,7 @@ sol, cost = opti.solve(hybrid_system)
 # dt = sol["single_support"]["S"]/N
 
 traj_manager = TrajectoryManager(g1)
-# traj_manager.visualize_trajectory(sol, save_path="results/g1_solution.png")
+traj_manager.visualize_trajectory(sol, save_path="results/g1_solution.png")
 
 # 3D visualization for each domain
 for domain_name, domain_data in sol.items():

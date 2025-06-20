@@ -44,7 +44,7 @@ class DynamicsConstraint(Constraint):
         """Return dynamics constraint type."""
         return ConstraintType.DYNAMICS
 
-    def convert_forces(self, q, F, frames):
+    def convert_forces(self, q, F):
         """Convert the forces into the local frames for all the joints as required by Pinocchio."""
 
         # Update frame positions
@@ -74,8 +74,8 @@ class DynamicsConstraint(Constraint):
 
             # Contact force in joint frame
             f = F[i]
-            if self.robot.planar:
-                f = ca.vertcat(f[0], 0.0, f[1])
+            # if self.robot.planar:
+            #     f = ca.vertcat(f[0], 0.0, f[1])
             contact_force = rotation_world_to_joint @ f
             forces[jnt_idx].linear += contact_force
 
@@ -103,7 +103,7 @@ class DynamicsConstraint(Constraint):
             for i in range(len(self.parameters["contact_frames"])):
                 F.append(ca.SX.sym("F", self.force_dof))
                 F_names.append(self.parameters["contact_frames"][i] + "_forces")
-            fext = self.convert_forces(q, F, self.parameters["contact_frames"])
+            fext = self.convert_forces(q, F)
             a = cpin.aba(self.robot.cmodel, self.robot.cdata, q, v, tau, fext)
         else:
             a = cpin.aba(self.robot.cmodel, self.robot.cdata, q, v, tau)
