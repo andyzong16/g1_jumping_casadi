@@ -62,8 +62,6 @@ class Robot:
 
         return frame_id
 
-
-    
     def display_configuration(self, q):
         """Use meshcat to display a configuration."""
         self.viz.display(q)
