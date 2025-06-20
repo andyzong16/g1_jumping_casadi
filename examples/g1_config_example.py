@@ -31,12 +31,11 @@ def main():
     desired_ori_rpy = pin.rpy.matrixToRpy(desired_ori)
     print("desired_ori_rpy: ", desired_ori_rpy)
 
-    frame_id = g1.get_frame_id("right_heel")
+    frame_id = g1.get_frame_id("left_toe")
     pin.forwardKinematics(g1.model, g1.data, q0)
     pin.framesForwardKinematics(g1.model, g1.data, q0)
     desired_pos = g1.data.oMf[frame_id].translation
     print("desired_pos: ", desired_pos)
-
 
 
     x0 = np.concatenate((q0, np.zeros(g1.nv)))
@@ -65,7 +64,7 @@ def main():
     print("\nOptimization completed!")
     print(f"Cost: {cost}")
     
-    traj_manager = TrajectoryManager(g1)
+#     traj_manager = TrajectoryManager(g1)
 #     traj_manager.export_trajectory(sol, filename="results/g1_solution.yaml")
 #     traj_manager.visualize_trajectory(sol, save_path="results/g1_solution.png")
     # 3D visualization for each domain

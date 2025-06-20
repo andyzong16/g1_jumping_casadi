@@ -37,4 +37,4 @@ class BaseLimitConstraints(StateConstraint):
         if self.robot.planar:
             return  x[self.index_key["q"][0]: self.index_key["q"][0] + self.robot.PLANAR_FLOATING_POS]
         else:
-            return x[self.index_key["q"][0]: self.index_key["q"][0] + self.robot.FLOATING_POS]
+            return x[self.index_key["q"][0]: self.index_key["q"][0] + 3]
