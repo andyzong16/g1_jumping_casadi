@@ -3,7 +3,7 @@ domain:
   name: "single_support"
   num_nodes: 6
   force_dof: 3
-  contact_frames: ["left_toe","right_toe"]
+  contact_frames: ["right_toe"]
   desired_pos:
     right_toe: [0.11999767, -0.11850645, -0.78686375]
     left_toe: [0.11999767, 0.11850645, -0.78686375]

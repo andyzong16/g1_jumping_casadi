@@ -1,74 +1,113 @@
-from typing import Dict, List, Optional
+from typing import Dict, List
 import casadi as ca
 import pinocchio as pin
+import pinocchio.casadi as cpin
 import numpy as np
 from src.robot import Robot
+from src.constraints.constraints import Constraint, ConstraintType
 
-class DiscreteMap:
-    def __init__(self,  name: str, robot: Robot, frame: str, relabel_matrix: np.ndarray, index_key: Dict):
+class DiscreteMap(Constraint):
+    def __init__(self, name: str, robot: Robot, frame: str, 
+                 relabel_matrix: np.ndarray, index_key: Dict, 
+                 contact_frames: List[str] = None):
+        
+        super().__init__(name=name,
+                         is_equality=True,
+                         lb=0,
+                         ub=0,
+                         index_key=index_key)
+        
         self.name = name
-        self.R = relabel_matrix  # Relabel matrix (numpy or CasADi)
+        # Relabel matrix (numpy or CasADi)
+        self.R = relabel_matrix
+        self.Rv = relabel_matrix[1:,1:]
         self.robot = robot
         self.frame = frame
         self.index_key = index_key
-    
+        # Use provided contact_frames or default to the single frame
+        if contact_frames is not None:
+            self.contact_frames = contact_frames
+        else:
+            self.contact_frames = [frame]
 
+        self.create_constraint()
+
+    def _get_constraint_type(self) -> ConstraintType:
+        """Return dynamics constraint type."""
+        return ConstraintType.DYNAMICS
+    
     def position_reset_map(self, x, xn):
         return ca.mtimes(self.R, x) - xn
      
     def velocity_reset_map(self, q, dq_minus):
-          """
-          Plastic impact velocity reset.
-          Parameters
-          ----------
-          q         : (nv,)  pre-impact generalized coordinates
-          dq_minus  : (nv,)  pre-impact generalized velocities
-          Returns
-          -------
-          dq_plus   : (nv,)  post-impact generalized velocities
-          Delta     : (nv,nv) reset (projection) matrix  s.t. dq_plus = Delta @ dq_minus
-          """
+        """
+        Plastic impact velocity reset.
+        Parameters
+        ----------
+        q         : (nq,)  pre-impact generalized coordinates
+        dq_minus  : (nv,)  pre-impact generalized velocities
+        Returns
+        -------
+        dq_plus   : (nv,)  post-impact generalized velocities
+        Delta     : (nq,nq) reset (projection) matrix  s.t. q_plus = Delta @ q_minus
+        """
 
-          # --- 1. Inertia matrix ---------------------------------------------------
-          # pin.computeMassMatrix returns an np.ndarray; convert to CasADi DM
-          D_inv = ca.DM(pin.computeMinverse(self.robot.model, self.robot.data, q))
+        # --- 1. Inertia matrix ---------------------------------------------------
+        # pin.computeMassMatrix returns an np.ndarray; convert to CasADi DM
+        D_inv = cpin.computeMinverse(self.robot.cmodel, self.robot.cdata, q)
 
-          # --- 2. Contact Jacobian -------------------------------------------------
-          # Stack the translational part (rows 0:3) of each active contact frame
-          Jc_rows = []
-          for frame_name in self.contact_frames:          # self.contact_frames is a list of strings
-               fid  = self.robot.model.getFrameId(frame_name)
-               J6   = pin.computeFrameJacobian(self.robot.model, self.robot.data, q, fid, pin.LOCAL)
-               Jc_rows.append(J6[:3, :])                  # keep x-y-z, discard angular rows
-          Jc = ca.DM(np.vstack(Jc_rows))                 # (nc, nv)
+        # --- 2. Contact Jacobian -------------------------------------------------
+        # Stack the translational part (rows 0:3) of each active contact frame
+        Jc_rows = []
+        # self.contact_frames is a list of strings
+        for frame_name in self.contact_frames:
+            fid = self.robot.model.getFrameId(frame_name)
+            J6 = cpin.computeFrameJacobian(self.robot.cmodel, self.robot.cdata, q, fid, pin.LOCAL)
+            # keep x-y-z, discard angular rows
+            Jc_rows.append(J6[:3, :])
+        Jc = ca.vertcat(*Jc_rows) # (nc, nv)
 
-          # --- 3. Build the reset matrix Δ ----------------------------------------
-          # A = Jc D⁻¹ Jcᵀ  (nc×nc);  assume it is nonsingular
-          A     = Jc @ D_inv @ Jc.T
-          A_inv = ca.inv(A)                              # or ca.pinv for robustness
-          Delta = ca.eye(self.robot.model.nv) - D_inv @ Jc.T @ A_inv @ Jc
+        # --- 3. Build the reset matrix Δ ----------------------------------------
+        # A = Jc D⁻¹ Jcᵀ  (nc×nc);  assume it is nonsingular
+        A = Jc @ D_inv @ Jc.T
+        A_inv = ca.inv(A)  # or ca.pinv for robustness
+        Delta = ca.SX.eye(self.robot.model.nv) - D_inv @ Jc.T @ A_inv @ Jc
 
-          # --- 4. Apply Δ to get post-impact velocity -----------------------------
-          dq_plus = Delta @ dq_minus
+        # --- 4. Apply Δ to get post-impact velocity -----------------------------
+        dq_plus = Delta @ dq_minus
 
-          return dq_plus, Delta
+        return dq_plus, Delta
     
+    def create_constraint(self):
+        nq = self.robot.model.nq
+        nv = self.robot.model.nv
+        nj_act = self.robot.nj_act
+
+        q = ca.SX.sym("q", nq)
+        v = ca.SX.sym("v", nv)
+        u = ca.SX.sym("u", nj_act)
+
+        q_post, dq_post = self.impact_reset_map(q, v)
+
+        self.discrete_map = ca.Function("disc_map", [q, v], [q_post, dq_post], ["q", "v"], ["q_post", "dq_post"])
+
     def impact_reset_map(self, q, dq):
+        # R(q⁻) → q⁺
+        # assuming self.R is a casadi.MX/DM matrix
+        
+        q_post = self.R @ q
 
-               # R(q⁻) → q⁺
-          q_post = ca.mtimes(self.R, q)  # assuming self.R is a casadi.MX/DM matrix
+        # --- 2. Velocity reset -------------------------------------------------
+        dq_post, Delta = self.velocity_reset_map(q, dq)
 
-          # --- 2. Velocity reset -------------------------------------------------
-          dq_post, Delta = self.velocity_reset_map(q, dq)
+        # --- 3. Chain rule: dq⁺ = ∂R/∂q ⋅ Δ ⋅ dq⁻ ------------------------------
+        # ∂R/∂q is a Jacobian matrix of the reset map at q⁻
+        # or use ca.jacobian(self.R_func(x), x) if R is nonlinear
 
-          # --- 3. Chain rule: dq⁺ = ∂R/∂q ⋅ Δ ⋅ dq⁻ ------------------------------
-          # ∂R/∂q is a Jacobian matrix of the reset map at q⁻
-          dR_dq = ca.jacobian(ca.mtimes(self.R, q), q)  # or use ca.jacobian(self.R_func(x), x) if R is nonlinear
+        # final post-impact velocity
+        dq_post = ca.mtimes(self.Rv, ca.mtimes(Delta, dq))
 
-          dq_post = ca.mtimes(dR_dq, ca.mtimes(Delta, dq))  # final post-impact velocity
-
-          return q_post, dq_post
-
+        return q_post, dq_post
 
     def constraint_function(self, x, xn):
         q = x[self.index_key["q"][0]:self.index_key["q"][1]]
@@ -77,7 +116,11 @@ class DiscreteMap:
         qn = xn[self.index_key["q"][0]:self.index_key["q"][1]]
         vn = xn[self.index_key["v"][0]:self.index_key["v"][1]]
 
-        q_post, dq_post = self.impact_reset_map(q, v)
+        q_post, dq_post = self.discrete_map(q, v)
+        
+        error = ca.vertcat(q_post-qn, dq_post-vn)
+        return error
 
-        return q_post-qn, dq_post-vn
 
+    def evaluate(self, Xk, Uk, Xkp1, Sk):
+        return self.constraint_function(Xk, Xkp1)

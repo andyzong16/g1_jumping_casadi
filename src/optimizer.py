@@ -104,8 +104,8 @@ class TrajectoryOptimizer:
             # ---------- Constraints ---------- #
             # --------------------------------- #
 
-            prev_domain_name = edge.to_domain.name()
-            next_domain_name = edge.to_domain.name()
+            prev_domain_name = edge.from_domain.name
+            next_domain_name = edge.to_domain.name
 
             Xk = self.variables[prev_domain_name][0][:, -1]
             Uk = self.variables[prev_domain_name][1][:, -1]

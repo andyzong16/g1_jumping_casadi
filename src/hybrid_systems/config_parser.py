@@ -142,13 +142,15 @@ class ConfigParser:
                 robot=from_domain.robot,
                 frame=to_domain.contact_frames[0],
                 relabel_matrix=edge_config.get('relabel_matrix'),
-                index_key=from_domain.index_key
+                index_key=from_domain.index_key,
+                contact_frames=to_domain.contact_frames
             )
             edge.add_constraint(impact_constraint)
         
         return edge
     
     def create_hybrid_system_from_config(self, config: Dict, x0: np.ndarray,
+                                        relabel_matrix: Dict[str, np.ndarray] = None,
                                         desired_pos: Dict[str, np.ndarray] = None) -> HybridSystem:
         """Create a complete hybrid system from configuration."""
         hybrid_system = HybridSystem()
@@ -162,6 +164,7 @@ class ConfigParser:
         # Create edges
         for edge_config in config.get('edges', []):
             if edge_config.get('enabled', True):
+                edge_config['relabel_matrix'] = relabel_matrix[edge_config['name']]
                 edge = self.create_edge_from_config(edge_config, domains)
                 hybrid_system.add_edge(edge)
         
