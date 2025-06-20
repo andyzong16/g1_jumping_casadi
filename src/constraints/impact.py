@@ -36,8 +36,6 @@ class DiscreteMap(Constraint):
         """Return dynamics constraint type."""
         return ConstraintType.DYNAMICS
     
-    def position_reset_map(self, x, xn):
-        return ca.mtimes(self.R, x) - xn
      
     def velocity_reset_map(self, q, dq_minus):
         """
@@ -116,9 +114,12 @@ class DiscreteMap(Constraint):
         qn = xn[self.index_key["q"][0]:self.index_key["q"][1]]
         vn = xn[self.index_key["v"][0]:self.index_key["v"][1]]
 
-        q_post, dq_post = self.discrete_map(q, v)
+        # q_post, dq_post = self.discrete_map(q, v)
+        pos_err = self.R @ q - qn
+        vel_err = (self.Rv @ v - vn)
         
-        error = ca.vertcat(q_post-qn, dq_post-vn)
+        # error = ca.vertcat(q_post-qn, dq_post-vn)
+        error = ca.vertcat(pos_err, vel_err)
         return error
 
 

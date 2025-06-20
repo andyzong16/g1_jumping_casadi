@@ -81,6 +81,8 @@ def main():
     # Initial configuration
     q0 = pin.neutral(g1.model)
 
+    q0[2] += 0.78686375
+
     # Build relabel matrix for G1
     R = build_relabel_matrix_g1(g1.model)
 
@@ -99,6 +101,8 @@ def main():
     pin.framesForwardKinematics(g1.model, g1.data, q0)
     desired_pos = g1.data.oMf[frame_id].translation
     print("desired_pos: ", desired_pos)
+
+    import pdb; pdb.set_trace()
 
     x0 = np.concatenate((q0, np.zeros(g1.nv)))
     
