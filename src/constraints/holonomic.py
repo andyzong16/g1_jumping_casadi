@@ -12,10 +12,14 @@ class HolonomicConstraint(StateConstraint):
 
     def __init__(self, name: str, robot: Robot, frame: str, index_key: Dict, desired_pos: np.ndarray):
         """Initialize the holonomic constraint."""
+        sc = 0.01
+        lb = -sc*np.ones(6)
+        ub = sc*np.ones(6)
+
         super().__init__(name=name,
-                         is_equality=True,
-                         lb=np.zeros(6),
-                         ub=np.zeros(6),
+                         is_equality=False, #True,
+                         lb=lb,
+                         ub=ub,
                          index_key=index_key)
 
         self.frame = frame
@@ -46,7 +50,7 @@ class HolonomicConstraint(StateConstraint):
         
         frame_vel = cpin.getFrameVelocity(self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL)
 
-        foot_pos_err = frame_pos - self.desired_pos
+        foot_pos_err = (frame_pos - self.desired_pos)
         foot_vel_err = frame_vel.linear 
         err = ca.vertcat(foot_pos_err, foot_vel_err)
         # err = frame_pos 

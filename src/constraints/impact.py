@@ -11,10 +11,14 @@ class DiscreteMap(Constraint):
                  relabel_matrix: np.ndarray, index_key: Dict, 
                  contact_frames: List[str] = None):
         
+        sc = 0.01
+        lb = -sc*np.ones(2*robot.nj_act)
+        ub = sc*np.ones(2*robot.nj_act)
+
         super().__init__(name=name,
-                         is_equality=True,
-                         lb=0,
-                         ub=0,
+                         is_equality=False, #True,
+                         lb=lb,
+                         ub=ub,
                          index_key=index_key)
         
         self.name = name
@@ -115,9 +119,8 @@ class DiscreteMap(Constraint):
         vn = xn[self.index_key["v"][0]:self.index_key["v"][1]]
 
         # q_post, dq_post = self.discrete_map(q, v)
-        pos_err = self.R @ q - qn
-        vel_err = (self.Rv @ v - vn)*0.0
-        
+        pos_err = (self.R @ q - qn)[-self.robot.nj_act:]
+        vel_err = (self.Rv @ v - vn)[-self.robot.nj_act:]
         # error = ca.vertcat(q_post-qn, dq_post-vn)
         error = ca.vertcat(pos_err, vel_err)
         return error

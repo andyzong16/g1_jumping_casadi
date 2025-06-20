@@ -86,7 +86,7 @@ def main():
     # Build relabel matrix for G1
     R = build_relabel_matrix_g1(g1.model)
 
-    frame_id = g1.get_frame_id("right_toe")
+    frame_id = g1.get_frame_id("left_heel")
     pin.forwardKinematics(g1.model, g1.data, q0)
     pin.framesForwardKinematics(g1.model, g1.data, q0)
     desired_pos = g1.data.oMf[frame_id].translation
@@ -96,7 +96,7 @@ def main():
     desired_ori_rpy = pin.rpy.matrixToRpy(desired_ori)
     print("desired_ori_rpy: ", desired_ori_rpy)
 
-    frame_id = g1.get_frame_id("left_toe")
+    frame_id = g1.get_frame_id("right_heel")
     pin.forwardKinematics(g1.model, g1.data, q0)
     pin.framesForwardKinematics(g1.model, g1.data, q0)
     desired_pos = g1.data.oMf[frame_id].translation
@@ -104,6 +104,7 @@ def main():
 
     x0 = np.concatenate((q0, np.zeros(g1.nv)))
     
+    # import pdb; pdb.set_trace()
     # Create hybrid system from config file
     
     

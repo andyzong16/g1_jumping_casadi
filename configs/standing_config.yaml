@@ -1,7 +1,7 @@
 # Standing Configuration
 domain:
   name: "double_support"
-  num_nodes: 2
+  num_nodes: 5 #2
   force_dof: 3
   contact_frames: ["left_toe","right_toe","left_heel","right_heel"]
   desired_pos:
@@ -68,7 +68,7 @@ domain:
     - name: "base_limit"
       type: "base_limit"
       active_nodes: "all"
-      enabled: true  # Disabled by default
+      enabled: false  # Disabled by default
     
     - name: "ic"
       type: "fixed_state"
@@ -83,7 +83,7 @@ domain:
     - name: "friction_cone"
       type: "friction_cone"
       active_nodes: "all"
-      enabled: false  # Not used in current example
+      enabled: true  # Not used in current example
     
     - name: "holonomic"
       type: "holonomic"
@@ -109,20 +109,20 @@ domain:
     - name: "right_toe_contact_force"
       type: "contact_force_limit"
       active_nodes: "all"
-      enabled: false
+      enabled: true
       contact_frame: "right_toe"
 
     - name: "left_toe_contact_force"
       type: "contact_force_limit"
       active_nodes: "all"
-      enabled: false
+      enabled: true
       contact_frame: "left_toe"
 
   # Costs to include
   costs:
     - name: "torque_minimization"
       type: "torque_cost"
-      weight: 1.0
+      weight: 0.001
       active_nodes: "all"
       enabled: true  # Disabled by default
     
