@@ -7,7 +7,8 @@ domain:
   desired_pos:
     right_toe: [0.11999767, -0.11850645, 0.0]
     left_toe: [0.11999767, 0.11850645, 0.0]
-    # left_heel: [-0.05000233, 0.11850645, -0.78686375]
+    left_heel: [-0.05000233, 0.11850645, 0.0]
+    right_heel: [-0.05000233, -0.11850645, 0.0]
   # Decision variable bounds
   bounds:
     # Torque limits are now read from URDF file

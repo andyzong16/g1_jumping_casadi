@@ -76,6 +76,10 @@ class ConfigParser:
             # Merge config desired_pos with passed desired_pos
             desired_pos = {**config_desired_pos, **desired_pos}
         
+        #check the length of desired pos and length of contact frames
+        if len(desired_pos) != len(domain_config['contact_frames']):
+            raise ValueError("Length of desired_pos must match length of contact_frames")
+        
         # Get reference values from config
         reference = domain_config.get('reference', {})
         
