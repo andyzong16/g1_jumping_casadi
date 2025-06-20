@@ -1,12 +1,12 @@
 # Single Support Domain Configuration
 domain:
   name: "single_support"
-  num_nodes: 20
+  num_nodes: 4
   force_dof: 3
-  contact_frames: ["right_toe"]
+  contact_frames: ["right_toe","right_heel"]
   desired_pos:
-    right_toe: [0.0, 0.0, 0.0]
-  
+    right_toe: [0.11999767, -0.11850645, -0.78686375]
+    # right_heel: [-0.05000233, -0.11850645, -0.78686375]
   # Decision variable bounds
   bounds:
     # Torque limits (for all actuated joints)
@@ -21,8 +21,8 @@ domain:
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-1.4, -1.0, -0.5]
-      upper: [-1.25, 1.0, 0.5]
+      lower: [-1, -1.0, 0.3]
+      upper: [1, 1.0, 1.5]
     
     # Domain time bounds
     domain_time:
@@ -53,7 +53,7 @@ domain:
     - name: "joint_limit"
       type: "joint_limit"
       active_nodes: "all"
-      enabled: true
+      enabled: false
     
     - name: "base_limit"
       type: "base_limit"
@@ -63,7 +63,7 @@ domain:
     - name: "ic"
       type: "fixed_state"
       active_nodes: [0]  # Only at initial node
-      enabled: true
+      enabled: false
     
     - name: "domain_time"
       type: "domain_time"
@@ -80,6 +80,20 @@ domain:
       active_nodes: "all"
       enabled: true
       # Parameters will be set dynamically based on desired_pos
+
+    - name: "frame_orientation"
+      type: "frame_orientation"
+      active_nodes: "all"
+      enabled: true  # Disabled by default
+      frame: "right_toe"
+      desired_ori: [0.0, 0.0, 0.0]  # [roll, pitch, yaw] in radians
+
+    - name: "heel_frame_orientation"
+      type: "frame_orientation"
+      active_nodes: "all"
+      enabled: false  # Disabled by default
+      frame: "right_heel"
+      desired_ori: [0.0, 0.0, 0.0]  # [roll, pitch, yaw] in radians
 
   # Costs to include
   costs:

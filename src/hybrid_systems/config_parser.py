@@ -16,6 +16,7 @@ from src.constraints.fixed_state import FixedStateConstraint
 from src.constraints.domain_time import DomainTimeConstraint
 from src.constraints.friction_cone import FrictionConeConstraint
 from src.constraints.holonomic import HolonomicConstraint
+from src.constraints.frame_orientation import FrameOrientationConstraint
 from src.constraints.impact import DiscreteMap
 
 # Import all cost types
@@ -44,6 +45,7 @@ class ConfigParser:
             "domain_time": self._create_domain_time_constraint,
             "friction_cone": self._create_friction_cone_constraint,
             "holonomic": self._create_holonomic_constraint,
+            "frame_orientation": self._create_frame_orientation_constraint,
         }
     
     def _setup_cost_factories(self) -> Dict[str, callable]:
@@ -332,6 +334,30 @@ class ConfigParser:
                 constraints.append(constraint)
         
         return constraints
+    
+    def _create_frame_orientation_constraint(self, config: Dict, domain: Domain, 
+                                             x0: np.ndarray, 
+                                             desired_pos: Dict[str, np.ndarray] = None):
+        """Create frame orientation constraint."""
+        # Get frame and desired orientation from config
+        frame = config.get('frame')
+        desired_ori = config.get('desired_ori')
+        
+        if not frame:
+            print("Warning: frame not specified for frame_orientation constraint")
+            return None
+            
+        if desired_ori is None:
+            print("Warning: desired_ori not specified for frame_orientation constraint")
+            return None
+        
+        return FrameOrientationConstraint(
+            name=config['name'],
+            robot=self.robot,
+            frame=frame,
+            index_key=domain.index_key,
+            desired_ori=np.array(desired_ori)
+        )
     
     # Cost factory methods
     def _create_torque_cost(self, config: Dict, domain: Domain, x0: np.ndarray):
