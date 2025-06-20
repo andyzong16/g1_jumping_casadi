@@ -190,11 +190,7 @@ class TrajectoryManager:
         # Create plots
         self.plotter.plot_trajectory(sol, show=True, save_path=save_path)
         
-        # 3D visualization for each domain
-        for domain_name, domain_data in sol.items():
-            N = domain_data['x'].shape[1]
-            dt = domain_data['S']/N
-            self.robot.display_trajectory(domain_data['x'], dt)
+        
     
     def plot_from_yaml(self, filename):
         """Plot trajectory data directly from YAML file structure.

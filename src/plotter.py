@@ -36,14 +36,14 @@ class TrajectoryPlotter:
             else:
                 return self.joint_names[idx - 4]  # Offset by 4 for planar base
         else:
-            if idx < 6:  # 3D base has 6 DOF
+            if idx < 7:  # 3D base has 6 DOF
                 base_labels = [
                     'base_x', 'base_y', 'base_z',
-                    'base_roll', 'base_pitch', 'base_yaw'
+                    'base_qw', 'base_qx', 'base_qy', 'base_qz'
                 ]
                 return base_labels[idx]
             else:
-                return self.joint_names[idx - 6]  # Offset by 6 for 3D base
+                return self.joint_names[idx - 7]  # Offset by 6 for 3D base
         
     def plot_trajectory(self, solution: Dict, show: bool = True,
                        save_path: str = "trajectory_plots.png"):

@@ -15,13 +15,13 @@ class Robot:
 
     def __init__(self, urdf_path, mesh_dir, planar=False, timestep=0.05, add_planar_floating_base=True):
         # Initialize Pinocchio model
-        self.model, self.collision_model, self.visual_model = pin.buildModelsFromUrdf(urdf_path, mesh_dir)
+        if planar:
+            self.model, self.collision_model, self.visual_model = pin.buildModelsFromUrdf(urdf_path, mesh_dir)
+        else:
+            self.model, self.collision_model, self.visual_model = pin.buildModelsFromUrdf(urdf_path, mesh_dir,pin.JointModelFreeFlyer())
         self.data = self.model.createData()
 
-        # Meshcat visualization
-        self.viz = MeshcatVisualizer(self.model, self.collision_model, self.visual_model)
-        self.viz.initViewer(open=True)  # Don't open a new tab
-        self.viz.loadViewerModel()
+        self.viz = None
 
         print(f"grav: {self.model.gravity}")
 
@@ -64,6 +64,10 @@ class Robot:
 
     def display_configuration(self, q):
         """Use meshcat to display a configuration."""
+        if self.viz is None:
+            self.viz = MeshcatVisualizer(self.model, self.collision_model, self.visual_model)
+            self.viz.initViewer(open=True)  # Don't open a new tab
+            self.viz.loadViewerModel()
         self.viz.display(q)
 
     def display_trajectory(self, traj, dt):

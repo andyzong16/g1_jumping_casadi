@@ -16,7 +16,7 @@ g1 = Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
 
 q0 = pin.neutral(g1.model)
 x0 = np.concatenate((q0, np.zeros(g1.nv)))
-g1.display_configuration(q0)
+# g1.display_configuration(q0)
 
 N = 5
 single_support_domain = create_single_support_domain(g1, x0, num_nodes=N, stance_contact_frames=[])
@@ -30,23 +30,28 @@ hybrid_system.set_domain_sequence(["single_support"])
 
 opti = TrajectoryOptimizer(robot=g1)
 
-# amber.display_configuration(x0[:8])
+# g1.display_configuration(x0[:g1.nq])
 
 sol, cost = opti.solve(hybrid_system)
 
 
-# Print results
-print(f"cost: {cost}")
-print(f"total time: {sol['single_support']['S']}")
+# # Print results
+# print(f"cost: {cost}")
+# print(f"total time: {sol['single_support']['S']}")
 
-print(f"x vel: {sol['single_support']['x']}")
-# print(f"y vel: {sol['single_support']['x'][9, :]}")
+# print(f"x vel: {sol['single_support']['x']}")
 
-print(f"input traj: {sol['single_support']['u']}")
+# print(f"input traj: {sol['single_support']['u']}")
 
-# Viz
-dt = sol["single_support"]["S"]/N
+# # Viz
+# dt = sol["single_support"]["S"]/N
 
 traj_manager = TrajectoryManager(g1)
-traj_manager.visualize_trajectory(sol, save_path="results/g1_solution.png")
+# traj_manager.visualize_trajectory(sol, save_path="results/g1_solution.png")
+
+# 3D visualization for each domain
+for domain_name, domain_data in sol.items():
+    N = domain_data['x'].shape[1]
+    dt = domain_data['S']/N
+    g1.display_trajectory(domain_data['x'], dt)
 # g1.display_trajectory(sol["single_support"]["x"], dt)
