@@ -27,4 +27,5 @@ class ConfigurationCost(Cost):
         """Compute the quadratic cost on the configuration."""
         q = x[self.index_key["q"][0]:self.index_key["q"][1]]
         err = (q - self.q_goal)
+
         return err.T @ self.R @ err
