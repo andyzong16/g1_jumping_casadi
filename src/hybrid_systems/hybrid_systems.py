@@ -289,7 +289,6 @@ class Domain:
             
             # Print cost info
             print(f"{cost.name:<25} "
-                  f"{cost.cost_type.value:<12} "
                   f"{cost.weight:<10.2f} "
                   f"{active_nodes_str:<20}")
         

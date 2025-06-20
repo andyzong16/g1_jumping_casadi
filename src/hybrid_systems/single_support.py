@@ -19,7 +19,7 @@ from src.constraints.friction_cone import FrictionConeConstraint
 from src.cost.torque_cost import TorqueCost
 from src.cost.configuration_cost import ConfigurationCost
 
-def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_frames: List[str] = ["ankle_left"]) -> Domain:
+def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_frames: List[str] = ["ankle_left"], desired_pos: dict[str, np.ndarray] = {}) -> Domain:
     """Create a single support domain."""
 
     # add basic state, input and dynamics constraints
@@ -46,10 +46,10 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
 
     friction_cone_constraint = FrictionConeConstraint(name="friction_cone", robot=robot, index_key=domain.index_key,
                                                      parameters={"contact_frames":stance_contact_frames, "mu":0.5})
-    # domain.add_constraint(torque_limit_constraint, "all")
-    # domain.add_constraint(velocity_limit_constraint, "all")
+    domain.add_constraint(torque_limit_constraint, "all")
+    domain.add_constraint(velocity_limit_constraint, "all")
     domain.add_constraint(dynamics_constraint, "all")
-    # domain.add_constraint(joint_limit_constraint, "all")
+    domain.add_constraint(joint_limit_constraint, "all")
     # domain.add_constraint(base_limit_constraint, "all")
     domain.add_constraint(ic_constraint, [0])
     domain.add_constraint(domain_time_bounds, "all")
@@ -63,7 +63,7 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
     
     config_cost = ConfigurationCost(
         name="configuration_cost",
-        weight=0.1,
+        weight=1.0,
         x_goal=x0,
         index_key=domain.index_key
     )
@@ -72,9 +72,9 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
     domain.add_cost(config_cost, "all")  # Add to all nodes in the domain
 
 #     loop through contact frames and add holonomic constraints
-    # for frame in stance_contact_frames:
-    #     holonomic_constraint = HolonomicConstraint(name="holonomic", robot=robot, frame=frame, index_key=domain.index_key, desired_pos=np.zeros(3))
-    #     domain.add_constraint(holonomic_constraint, "all")
+    for frame in stance_contact_frames:
+        holonomic_constraint = HolonomicConstraint(name="holonomic", robot=robot, frame=frame, index_key=domain.index_key, desired_pos=desired_pos[frame])
+        domain.add_constraint(holonomic_constraint, "all")
 
      # add unilateral constraints for guard?
 #     for frame in swing_contact_frames:

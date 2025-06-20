@@ -19,7 +19,13 @@ x0 = np.concatenate((q0, np.zeros(g1.nv)))
 # g1.display_configuration(q0)
 
 N = 5
-single_support_domain = create_single_support_domain(g1, x0, num_nodes=N, stance_contact_frames=[])
+# check where the foot position is
+frame_id = g1.get_frame_id("right_toe")
+pin.forwardKinematics(g1.model, g1.data, q0)
+desired_pos = g1.data.oMf[frame_id].translation
+print("desired_pos: ", desired_pos)
+
+single_support_domain = create_single_support_domain(g1, x0, num_nodes=N, stance_contact_frames=["right_toe"], desired_pos={"right_toe": desired_pos})
 single_support_domain.print_variable_idx_dict()
 single_support_domain.print_constraints_table()
 
