@@ -1,19 +1,16 @@
 # Single Support Domain Configuration
 domain:
   name: "single_support"
-  num_nodes: 20
+  num_nodes: 6
   force_dof: 3
-  contact_frames: ["right_toe"]
+  contact_frames: ["left_toe","right_toe"]
   desired_pos:
-    right_toe: [0.0, 0.0, 0.0]
-  
+    right_toe: [0.11999767, -0.11850645, -0.78686375]
+    left_toe: [0.11999767, 0.11850645, -0.78686375]
+    left_heel: [-0.05000233, 0.11850645, -0.78686375]
   # Decision variable bounds
   bounds:
-    # Torque limits (for all actuated joints)
-    torque:
-      lower: -1.0
-      upper: 1.0
-    
+    # Torque limits are now read from URDF file
     # Velocity limits (for all actuated joints)
     velocity:
       lower: -1.0
@@ -21,14 +18,17 @@ domain:
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-1.4, -1.0, -0.5]
-      upper: [-1.25, 1.0, 0.5]
+      lower: [-1, -1.0, -0.1]
+      upper: [1, 1.0, 1.5]
     
     # Domain time bounds
     domain_time:
       min_time: 0.5
       max_time: 0.5
     
+    contact_force:
+      lower: [-100, -100, 0.0]
+      upper: [100, 100, 1000]
     # Friction cone parameters
     friction_cone:
       mu: 0.5
@@ -58,12 +58,12 @@ domain:
     - name: "base_limit"
       type: "base_limit"
       active_nodes: "all"
-      enabled: false  # Disabled by default
+      enabled: true  # Disabled by default
     
     - name: "ic"
       type: "fixed_state"
       active_nodes: [0]  # Only at initial node
-      enabled: true
+      enabled: false
     
     - name: "domain_time"
       type: "domain_time"
@@ -81,19 +81,46 @@ domain:
       enabled: true
       # Parameters will be set dynamically based on desired_pos
 
+    - name: "frame_orientation"
+      type: "frame_orientation"
+      active_nodes: "all"
+      enabled: true  # Disabled by default
+      frame: "right_toe"
+      desired_ori: [0.0, 0.0, 0.0]  # [roll, pitch, yaw] in radians
+
+
+    - name: "heel_frame_orientation"
+      type: "frame_orientation"
+      active_nodes: "all"
+      enabled: false  # Disabled by default
+      frame: "right_heel"
+      desired_ori: [0.0, 0.0, 0.0]  # [roll, pitch, yaw] in radians
+
+    - name: "right_toe_contact_force"
+      type: "contact_force_limit"
+      active_nodes: "all"
+      enabled: true
+      contact_frame: "right_toe"
+
+    - name: "left_toe_contact_force"
+      type: "contact_force_limit"
+      active_nodes: "all"
+      enabled: true
+      contact_frame: "left_toe"
+
   # Costs to include
   costs:
     - name: "torque_minimization"
       type: "torque_cost"
       weight: 0.0
       active_nodes: "all"
-      enabled: false  # Disabled by default
+      enabled: true  # Disabled by default
     
     - name: "configuration_cost"
       type: "configuration_cost"
       weight: 1.0
       active_nodes: "all"
-      enabled: true
+      enabled: false
 
 # Edge configuration (for transitions between domains)
 edges:

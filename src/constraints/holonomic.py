@@ -10,7 +10,6 @@ import numpy as np
 class HolonomicConstraint(StateConstraint):
     """Holonomic constraint."""
 
-    # TODO: Add foot position argument
     def __init__(self, name: str, robot: Robot, frame: str, index_key: Dict, desired_pos: np.ndarray):
         """Initialize the holonomic constraint."""
         super().__init__(name=name,

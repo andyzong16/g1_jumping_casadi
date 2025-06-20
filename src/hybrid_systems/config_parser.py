@@ -16,7 +16,9 @@ from src.constraints.fixed_state import FixedStateConstraint
 from src.constraints.domain_time import DomainTimeConstraint
 from src.constraints.friction_cone import FrictionConeConstraint
 from src.constraints.holonomic import HolonomicConstraint
+from src.constraints.frame_orientation import FrameOrientationConstraint
 from src.constraints.impact import DiscreteMap
+from src.constraints.contact_force_limit import ContactForceLimitConstraint
 
 # Import all cost types
 from src.cost.torque_cost import TorqueCost
@@ -44,6 +46,8 @@ class ConfigParser:
             "domain_time": self._create_domain_time_constraint,
             "friction_cone": self._create_friction_cone_constraint,
             "holonomic": self._create_holonomic_constraint,
+            "frame_orientation": self._create_frame_orientation_constraint,
+            "contact_force_limit": self._create_contact_force_limit_constraint,
         }
     
     def _setup_cost_factories(self) -> Dict[str, callable]:
@@ -196,15 +200,23 @@ class ConfigParser:
                                        x0: np.ndarray, 
                                        desired_pos: Dict[str, np.ndarray] = None):
         """Create torque limit constraint."""
-        # Use config bounds or defaults
-        bounds = domain.config_bounds.get('torque', {})
-        lb = bounds.get('lower', -1.0)
-        ub = bounds.get('upper', 1.0)
+        # Use URDF torque limits, fallback to config bounds, then defaults
+        if hasattr(self.robot, 'torque_lims') and self.robot.torque_lims is not None:
+            # Use URDF torque limits for actuated joints
+            lb = -self.robot.torque_lims[self.robot.FLOATING_VEL:]  # Skip floating base
+            ub = self.robot.torque_lims[self.robot.FLOATING_VEL:]
+        else:
+            # Fallback to config bounds or defaults
+            bounds = domain.config_bounds.get('torque', {})
+            lb = bounds.get('lower', -1.0)
+            ub = bounds.get('upper', 1.0)
+            lb = lb * np.ones(self.robot.nj_act)
+            ub = ub * np.ones(self.robot.nj_act)
         
         return TorqueLimitConstraint(
             name=config['name'],
-            lb=lb * np.ones(self.robot.nj_act),
-            ub=ub * np.ones(self.robot.nj_act),
+            lb=lb,
+            ub=ub,
             index_key=domain.index_key
         )
     
@@ -243,6 +255,7 @@ class ConfigParser:
                                       x0: np.ndarray, 
                                       desired_pos: Dict[str, np.ndarray] = None):
         """Create joint limit constraint."""
+        # JointLimitConstraints already uses URDF joint limits
         return JointLimitConstraints(
             name=config['name'],
             robot=self.robot,
@@ -332,6 +345,53 @@ class ConfigParser:
                 constraints.append(constraint)
         
         return constraints
+    
+    def _create_frame_orientation_constraint(self, config: Dict, domain: Domain, 
+                                             x0: np.ndarray, 
+                                             desired_pos: Dict[str, np.ndarray] = None):
+        """Create frame orientation constraint."""
+        # Get frame and desired orientation from config
+        frame = config.get('frame')
+        desired_ori = config.get('desired_ori')
+        
+        if not frame:
+            print("Warning: frame not specified for frame_orientation constraint")
+            return None
+            
+        if desired_ori is None:
+            print("Warning: desired_ori not specified for frame_orientation constraint")
+            return None
+        
+        return FrameOrientationConstraint(
+            name=config['name'],
+            robot=self.robot,
+            frame=frame,
+            index_key=domain.index_key,
+            desired_ori=np.array(desired_ori)
+        )
+    
+    def _create_contact_force_limit_constraint(self, config: Dict, domain: Domain, 
+                                              x0: np.ndarray, 
+                                              desired_pos: Dict[str, np.ndarray] = None):
+        """Create contact force limit constraint."""
+        # Get contact frame from config
+        contact_frame = config.get('contact_frame')
+        if not contact_frame:
+            print("Warning: contact_frame not specified for contact_force_limit constraint")
+            return None
+        
+        # Use config bounds or defaults
+        force_bounds = domain.config_bounds.get('contact_force', {})
+        lb = np.array(force_bounds.get('lower', [-100, -100, 0.0]))
+        ub = np.array(force_bounds.get('upper', [100, 100, 1000]))
+        
+        return ContactForceLimitConstraint(
+            name=config['name'],
+            contact_frame=contact_frame,
+            lb=lb,
+            ub=ub,
+            index_key=domain.index_key
+        )
     
     # Cost factory methods
     def _create_torque_cost(self, config: Dict, domain: Domain, x0: np.ndarray):

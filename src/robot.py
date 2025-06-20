@@ -13,7 +13,7 @@ class Robot:
     PLANAR_FLOATING_VEL = 3
     PLANAR_FLOATING_POS = 4
 
-    def __init__(self, urdf_path, mesh_dir, planar=False, timestep=0.05, add_planar_floating_base=True):
+    def __init__(self, urdf_path, mesh_dir, planar=False):
         # Initialize Pinocchio model
         if planar:
             self.model, self.collision_model, self.visual_model = pin.buildModelsFromUrdf(urdf_path, mesh_dir)
