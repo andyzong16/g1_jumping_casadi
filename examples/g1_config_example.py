@@ -116,7 +116,13 @@ def main():
         config['edges'][0]['relabel_matrix'] = R.tolist()
     
     # Create hybrid system with modified config
-    hybrid_system = parser.create_hybrid_system_from_config(config, x0, relabel_matrix={"impact":R})
+    hybrid_system = parser.create_hybrid_system_from_config(
+        config, x0, relabel_matrix={"impact": R}
+    )
+    
+    # Export NLP to YAML file
+    opti = TrajectoryOptimizer(robot=g1)
+    opti.export_nlp(hybrid_system, "results/g1_nlp_export.yaml")
     
     # Print system information
     print("\n=== Hybrid System Created from Config ===")
