@@ -69,7 +69,8 @@ class TrajectoryOptimizer:
                             self.opti.subject_to(constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(nstates))
                     elif constraint.get_constraint_type() == ConstraintType.STATE:
                         if constraint.is_equality:
-                            self.opti.subject_to(constraint.evaluate(X[:, i], S) == constraint.get_bounds()[0])
+                            lb, ub = constraint.get_bounds()
+                            self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(X[:, i], S), ub))
                         else:
                             lb, ub = constraint.get_bounds()
                             self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(X[:, i], S), ub))
@@ -83,7 +84,8 @@ class TrajectoryOptimizer:
                         if i == domain_node_ranges[name][0]:
                             # Only set the auxiliary constraints once in a domain
                             if constraint.is_equality:
-                                self.opti.subject_to(constraint.evaluate(S) == constraint.get_bounds()[0])
+                                lb, ub = constraint.get_bounds()
+                                self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(S), ub))
                             else:
                                 lb, ub = constraint.get_bounds()
                                 self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(S), ub))
@@ -115,7 +117,8 @@ class TrajectoryOptimizer:
             # Iterate through the constraints for this node
             for constraint in edge.constraints:
                 if constraint.get_constraint_type() == ConstraintType.DYNAMICS:
-                    self.opti.subject_to(constraint.evaluate(Xk, Uk, Xkp1, Sk) == np.zeros(nstates))
+                    lb, ub = constraint.get_bounds()
+                    self.opti.subject_to(self.opti.bounded(constraint.evaluate(Xk, Uk, Xkp1, Sk), ub))
                 else:
                     raise ValueError("Edge nodes only support dynamics constraints!")
 

@@ -13,8 +13,8 @@ class DynamicsConstraint(Constraint):
         """Initialize dynamics constraint."""
         super().__init__(name=name,
                          is_equality=True,
-                         lb=0,
-                         ub=0,
+                         lb=np.zeros(robot.model.nq + robot.model.nv),
+                         ub=np.zeros(robot.model.nq + robot.model.nv),
                          index_key=index_key,
                          parameters=parameters)
 
