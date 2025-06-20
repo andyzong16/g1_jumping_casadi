@@ -14,6 +14,8 @@ from src.constraints.domain_time import DomainTimeConstraint
 from src.cost.torque_cost import TorqueCost
 from src.constraints.joint_limit import JointLimitConstraints
 from src.constraints.base_limit import BaseLimitConstraints
+from src.constraints.friction_cone import FrictionConeConstraint
+
 def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_frames: List[str] = ["ankle_left"], swing_contact_frames: List[str] = ["ankle_right"]) -> Domain:
     """Create a single support domain."""
 
@@ -39,9 +41,11 @@ def create_single_support_domain(robot, x0, num_nodes: int = 20, stance_contact_
 
     domain_time_bounds = DomainTimeConstraint(name="domain_time", min_time=0.2, max_time=0.2, index_key=domain.index_key)
 
+    friction_cone_constraint = FrictionConeConstraint(name="friction_cone", robot=robot, index_key=domain.index_key,
+                                                     parameters={"contact_frames":stance_contact_frames, "mu":0.5})
     # domain.add_constraint(torque_limit_constraint, "all")
     # domain.add_constraint(velocity_limit_constraint, "all")
-    domain.add_constraint(dynamics_constraint, [0,1])
+    domain.add_constraint(dynamics_constraint, [0])
     # domain.add_constraint(joint_limit_constraint, "all")
     domain.add_constraint(base_limit_constraint, "all")
 #     domain.add_constraint(ic_constraint, [0])

@@ -46,7 +46,7 @@ def relabel_joint_matrix_5link():
 
 
 # Create domains
-N = 20
+N = 5
 q0 = pin.neutral(amber.model)
 # theta = -np.pi/2
 # q0[2] = np.cos(theta)
