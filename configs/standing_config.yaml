@@ -3,11 +3,11 @@ domain:
   name: "double_support"
   num_nodes: 6
   force_dof: 3
-  contact_frames: ["left_toe","right_toe"]
+  contact_frames: ["left_toe","right_toe","left_heel","right_heel"]
   desired_pos:
     right_toe: [0.11999767, -0.11850645, -0.78686375]
     left_toe: [0.11999767, 0.11850645, -0.78686375]
-    left_heel: [-0.05000233, 0.11850645, -0.78686375]
+    # left_heel: [-0.05000233, 0.11850645, -0.78686375]
   # Decision variable bounds
   bounds:
     # Torque limits are now read from URDF file
@@ -104,7 +104,7 @@ domain:
     - name: "right_toe_contact_force"
       type: "contact_force_limit"
       active_nodes: "all"
-      enabled: true
+      enabled: false
       contact_frame: "right_toe"
 
     - name: "left_toe_contact_force"
@@ -131,11 +131,11 @@ domain:
 # Edge configuration (for transitions between domains)
 edges:
   - name: "impact"
-    from_domain: "single_support"
-    to_domain: "single_support"  # Self-transition for now
+    from_domain: "double_support"
+    to_domain: "double_support"  # Self-transition for now
     type: "impact"
-    enabled: true
+    enabled: false
 
 # Hybrid system configuration
 hybrid_system:
-  domain_sequence: ["single_support"] 
+  domain_sequence: ["double_support"] 

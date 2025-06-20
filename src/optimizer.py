@@ -65,7 +65,6 @@ class TrajectoryOptimizer:
                 for constraint in constraints:
                     if constraint.get_constraint_type() == ConstraintType.DYNAMICS:
                         if i < domain_node_ranges[name][1]-1:
-                            print("adding dynamics to node", i)
                             self.opti.subject_to(constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(nstates))
                     elif constraint.get_constraint_type() == ConstraintType.STATE:
                         if constraint.is_equality:

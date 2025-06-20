@@ -73,6 +73,8 @@ def main():
     repo_root = os.environ.get("AMBER_TRAJ_OPT")
     urdf_path = repo_root + "/rsc/g1/g1_21j.urdf"
     mesh_dir = repo_root + "/rsc/g1"
+
+    config_path = "configs/standing_config.yaml"
     
     g1 = Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
 
@@ -101,7 +103,7 @@ def main():
     x0 = np.concatenate((q0, np.zeros(g1.nv)))
     
     # Create hybrid system from config file
-    config_path = "configs/single_support_config.yaml"
+    
     
     # Load config and modify it to include the relabel matrix
     parser = ConfigParser(g1)
