@@ -97,7 +97,29 @@ class TrajectoryOptimizer:
                 costs = domain.get_costs_for_node(i)
                 for cost_term in costs:
                     cost += cost_term.evaluate(X[:, i], U[:, i], S)
-            
+
+        # Iterate through the edges
+        for name, edge in hybrid_system.edges.items():
+            # --------------------------------- #
+            # ---------- Constraints ---------- #
+            # --------------------------------- #
+
+            prev_domain_name = edge.to_domain.name()
+            next_domain_name = edge.to_domain.name()
+
+            Xk = self.variables[prev_domain_name][0][:, -1]
+            Uk = self.variables[prev_domain_name][1][:, -1]
+            Sk = self.variables[prev_domain_name][2][:, -1]
+            Xkp1 = self.variables[next_domain_name][0][:, 0]
+
+            # Iterate through the constraints for this node
+            for constraint in edge.constraints:
+                if constraint.get_constraint_type() == ConstraintType.DYNAMICS:
+                    self.opti.subject_to(constraint.evaluate(Xk, Uk, Xkp1, Sk) == np.zeros(nstates))
+                else:
+                    raise ValueError("Edge nodes only support dynamics constraints!")
+
+
         self.opti.minimize(cost)
 
     def solve(self, hybrid_system):
