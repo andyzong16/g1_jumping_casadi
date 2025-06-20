@@ -1,7 +1,7 @@
 # Standing Configuration
 domain:
   name: "double_support"
-  num_nodes: 3
+  num_nodes: 2
   force_dof: 3
   contact_frames: ["left_toe","right_toe","left_heel","right_heel"]
   desired_pos:
@@ -18,8 +18,12 @@ domain:
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-1, -1.0, 0.5]
-      upper: [1, 1.0, 1.2]
+      lower: [-0.5, -0.5, 0.5]
+      upper: [0.5, 0.5, 1.2]
+    
+    ori:
+      lower: [-1.57, -1.57, -1.57]
+      upper: [1.57, 1.57, 1.57]
     
     # Domain time bounds
     domain_time:
@@ -34,7 +38,7 @@ domain:
       mu: 0.5
 
   reference:
-    configuration: [0., 0., 0., 0., 0., 0., 1., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.,
+    configuration: [0., 0., 0.78686375, 0., 0., 0., 1., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.,
        0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.]
     #configuration cost reference
 
@@ -89,7 +93,7 @@ domain:
     - name: "frame_orientation"
       type: "frame_orientation"
       active_nodes: "all"
-      enabled: false  # Disabled by default
+      enabled: true  # Disabled by default
       frame: "right_toe"
       desired_ori: [0.0, 0.0, 0.0]  # [roll, pitch, yaw] in radians
 
@@ -125,7 +129,13 @@ domain:
       type: "configuration_cost"
       weight: 1.0
       active_nodes: "all"
-      enabled: false
+      enabled: true
+
+    - name: "velocity_cost"
+      type: "velocity_cost"
+      weight: 0.1
+      active_nodes: "all"
+      enabled: true
 
 
 # Edge configuration (for transitions between domains)

@@ -102,8 +102,6 @@ def main():
     desired_pos = g1.data.oMf[frame_id].translation
     print("desired_pos: ", desired_pos)
 
-    import pdb; pdb.set_trace()
-
     x0 = np.concatenate((q0, np.zeros(g1.nv)))
     
     # Create hybrid system from config file
@@ -138,6 +136,9 @@ def main():
     print("\nOptimization completed!")
     print(f"Cost: {cost}")
     
+    traj_manager = TrajectoryManager(g1)
+    traj_manager.visualize_trajectory(sol, save_path="results/g1_solution.png")
+
     # 3D visualization for each domain
     for domain_name, domain_data in sol.items():
         N = domain_data['x'].shape[1]

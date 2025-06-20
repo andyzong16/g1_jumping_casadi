@@ -116,7 +116,7 @@ class DiscreteMap(Constraint):
 
         # q_post, dq_post = self.discrete_map(q, v)
         pos_err = self.R @ q - qn
-        vel_err = (self.Rv @ v - vn)
+        vel_err = (self.Rv @ v - vn)*0.0
         
         # error = ca.vertcat(q_post-qn, dq_post-vn)
         error = ca.vertcat(pos_err, vel_err)
