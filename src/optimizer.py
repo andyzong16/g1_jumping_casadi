@@ -36,7 +36,7 @@ class TrajectoryOptimizer:
             force_dof = domain.force_dof
 
             # Decision variables
-            self.variables[name] = (self.opti.variable(nstates, N + 1),
+            self.variables[name] = (self.opti.variable(nstates, N),
                                     self.opti.variable(self.robot.nj_act + force_dof*len(domain.contact_frames), N),
                                     self.opti.variable(domain.aux_index))
 
@@ -49,7 +49,7 @@ class TrajectoryOptimizer:
                 if domain.x_guess.ndim > 1:
                     self.opti.set_initial(X, domain.x_guess)
                 elif domain.x_guess.ndim == 1:
-                    for i in range(N + 1):
+                    for i in range(N):
                         self.opti.set_initial(X[:, i], domain.x_guess)
                 else:
                     raise ValueError("Invalid x_guess shape!")
@@ -64,7 +64,8 @@ class TrajectoryOptimizer:
                 # Iterate through the constraints for this node
                 for constraint in constraints:
                     if constraint.get_constraint_type() == ConstraintType.DYNAMICS:
-                        self.opti.subject_to(constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(nstates))
+                        if i < domain_node_ranges[name][1]-1:
+                            self.opti.subject_to(constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(nstates))
                     elif constraint.get_constraint_type() == ConstraintType.STATE:
                         if constraint.is_equality:
                             self.opti.subject_to(constraint.evaluate(X[:, i], S) == constraint.get_bounds()[0])

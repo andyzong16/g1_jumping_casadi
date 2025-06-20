@@ -74,6 +74,8 @@ class DynamicsConstraint(Constraint):
 
             # Contact force in joint frame
             f = F[i]
+            if self.robot.planar:
+                f = ca.vertcat(f[0], 0.0, f[1])
             contact_force = rotation_world_to_joint @ f
             forces[jnt_idx].linear += contact_force
 

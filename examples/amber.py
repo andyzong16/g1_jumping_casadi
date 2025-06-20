@@ -120,8 +120,8 @@ domain_info = {
 
 # Export and visualize
 # traj_manager.export_trajectory(sol, "results/amber_solution.yaml", domain_info)
-# traj_manager.visualize_trajectory(sol, save_path="results/amber_solution.png")
+traj_manager.visualize_trajectory(sol, save_path="results/amber_solution.png")
 
 # print("Results saved to results/ directory")
 
-# amber.display_trajectory(sol["single_support"]["x"], dt*100)
+# amber.display_trajectory(sol["single_support"]["x"], dt)

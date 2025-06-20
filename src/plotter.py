@@ -45,7 +45,7 @@ class TrajectoryPlotter:
             else:
                 return self.joint_names[idx - 6]  # Offset by 6 for 3D base
         
-    def plot_trajectory(self, solution: Dict, show: bool = True, 
+    def plot_trajectory(self, solution: Dict, show: bool = True,
                        save_path: str = "trajectory_plots.png"):
         """Plot the complete trajectory including states and inputs.
         
@@ -70,7 +70,11 @@ class TrajectoryPlotter:
             n_forces = (u.shape[0] - nj_act) //3 if u.shape[0] > nj_act else 0
             
             # Figure 1: Positions (q) with subplots for each joint
-            fig1, axes1 = plt.subplots(n_positions, 1, figsize=(12, 3*n_positions))
+            if self.robot.planar:
+                force_dof = 2
+            else:
+                force_dof = 3
+            fig1, axes1 = plt.subplots(n_positions, 1, figsize=(12, force_dof*n_positions))
             fig1.suptitle(f'Joint Positions (q) - {domain_name}', fontsize=16)
             if n_positions == 1:
                 axes1 = [axes1]
