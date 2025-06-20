@@ -21,6 +21,7 @@ def main():
     
     # Initial configuration
     q0 = pin.neutral(g1.model)
+
     frame_id = g1.get_frame_id("right_toe")
     pin.forwardKinematics(g1.model, g1.data, q0)
     pin.framesForwardKinematics(g1.model, g1.data, q0)

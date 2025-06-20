@@ -33,6 +33,11 @@ domain:
     friction_cone:
       mu: 0.5
 
+  reference:
+    configuration: [0., 0., 0., 0., 0., 0., 1., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.,
+       0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.]
+    #configuration cost reference
+
   # Constraints to include
   constraints:
     - name: "torque_limit"
@@ -105,7 +110,7 @@ domain:
     - name: "left_toe_contact_force"
       type: "contact_force_limit"
       active_nodes: "all"
-      enabled: true
+      enabled: false
       contact_frame: "left_toe"
 
   # Costs to include
@@ -120,7 +125,8 @@ domain:
       type: "configuration_cost"
       weight: 1.0
       active_nodes: "all"
-      enabled: false
+      enabled: true
+
 
 # Edge configuration (for transitions between domains)
 edges:

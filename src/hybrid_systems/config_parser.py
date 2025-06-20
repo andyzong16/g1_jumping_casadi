@@ -75,6 +75,9 @@ class ConfigParser:
             # Merge config desired_pos with passed desired_pos
             desired_pos = {**config_desired_pos, **desired_pos}
         
+        # Get reference values from config
+        reference = domain_config.get('reference', {})
+        
         # Create domain
         domain = Domain(
             name=domain_config['name'],
@@ -91,14 +94,15 @@ class ConfigParser:
             auxiliary_variables=aux_vars
         )
         
-        # Store config bounds in domain for constraint factories to access
+        # Store config bounds and reference in domain for constraint factories to access
         domain.config_bounds = domain_config.get('bounds', {})
+        domain.config_reference = reference
         
         # Add constraints
         for constraint_config in domain_config.get('constraints', []):
             if constraint_config.get('enabled', True):
                 constraint = self._create_constraint_from_config(
-                    constraint_config, domain, x0, desired_pos
+                    constraint_config, domain, x0, desired_pos, reference
                 )
                 if constraint:
                     active_nodes = constraint_config.get('active_nodes', 'all')
@@ -112,7 +116,7 @@ class ConfigParser:
         # Add costs
         for cost_config in domain_config.get('costs', []):
             if cost_config.get('enabled', True):
-                cost = self._create_cost_from_config(cost_config, domain, x0)
+                cost = self._create_cost_from_config(cost_config, domain, x0, reference)
                 if cost:
                     active_nodes = cost_config.get('active_nodes', 'all')
                     domain.add_cost(cost, active_nodes)
@@ -172,7 +176,8 @@ class ConfigParser:
     
     def _create_constraint_from_config(self, constraint_config: Dict, 
                                       domain: Domain, x0: np.ndarray, 
-                                      desired_pos: Dict[str, np.ndarray] = None):
+                                      desired_pos: Dict[str, np.ndarray] = None,
+                                      reference: Dict = None):
         """Create a constraint from configuration."""
         constraint_type = constraint_config['type']
         
@@ -181,11 +186,12 @@ class ConfigParser:
             return None
         
         return self.constraint_factories[constraint_type](
-            constraint_config, domain, x0, desired_pos
+            constraint_config, domain, x0, desired_pos, reference
         )
     
     def _create_cost_from_config(self, cost_config: Dict, domain: Domain, 
-                                x0: np.ndarray):
+                                x0: np.ndarray,
+                                reference: Dict = None):
         """Create a cost from configuration."""
         cost_type = cost_config['type']
         
@@ -193,12 +199,13 @@ class ConfigParser:
             print(f"Warning: Unknown cost type '{cost_type}'")
             return None
         
-        return self.cost_factories[cost_type](cost_config, domain, x0)
+        return self.cost_factories[cost_type](cost_config, domain, x0, reference)
     
     # Constraint factory methods
     def _create_torque_limit_constraint(self, config: Dict, domain: Domain, 
                                        x0: np.ndarray, 
-                                       desired_pos: Dict[str, np.ndarray] = None):
+                                       desired_pos: Dict[str, np.ndarray] = None,
+                                       reference: Dict = None):
         """Create torque limit constraint."""
         # Use URDF torque limits, fallback to config bounds, then defaults
         if hasattr(self.robot, 'torque_lims') and self.robot.torque_lims is not None:
@@ -222,7 +229,8 @@ class ConfigParser:
     
     def _create_velocity_limit_constraint(self, config: Dict, domain: Domain, 
                                          x0: np.ndarray, 
-                                         desired_pos: Dict[str, np.ndarray] = None):
+                                         desired_pos: Dict[str, np.ndarray] = None,
+                                         reference: Dict = None):
         """Create velocity limit constraint."""
         # Use config bounds or defaults
         bounds = domain.config_bounds.get('velocity', {})
@@ -239,7 +247,8 @@ class ConfigParser:
     
     def _create_dynamics_constraint(self, config: Dict, domain: Domain, 
                                    x0: np.ndarray, 
-                                   desired_pos: Dict[str, np.ndarray] = None):
+                                   desired_pos: Dict[str, np.ndarray] = None,
+                                   reference: Dict = None):
         """Create dynamics constraint."""
         return DynamicsConstraint(
             name=config['name'],
@@ -253,7 +262,8 @@ class ConfigParser:
     
     def _create_joint_limit_constraint(self, config: Dict, domain: Domain, 
                                       x0: np.ndarray, 
-                                      desired_pos: Dict[str, np.ndarray] = None):
+                                      desired_pos: Dict[str, np.ndarray] = None,
+                                      reference: Dict = None):
         """Create joint limit constraint."""
         # JointLimitConstraints already uses URDF joint limits
         return JointLimitConstraints(
@@ -264,7 +274,8 @@ class ConfigParser:
     
     def _create_base_limit_constraint(self, config: Dict, domain: Domain, 
                                      x0: np.ndarray, 
-                                     desired_pos: Dict[str, np.ndarray] = None):
+                                     desired_pos: Dict[str, np.ndarray] = None,
+                                     reference: Dict = None):
         """Create base limit constraint."""
         # Use config bounds or defaults
         base_bounds = domain.config_bounds.get('base', {})
@@ -281,7 +292,8 @@ class ConfigParser:
     
     def _create_fixed_state_constraint(self, config: Dict, domain: Domain, 
                                       x0: np.ndarray, 
-                                      desired_pos: Dict[str, np.ndarray] = None):
+                                      desired_pos: Dict[str, np.ndarray] = None,
+                                      reference: Dict = None):
         """Create fixed state constraint."""
         return FixedStateConstraint(
             name=config['name'],
@@ -291,7 +303,8 @@ class ConfigParser:
     
     def _create_domain_time_constraint(self, config: Dict, domain: Domain, 
                                       x0: np.ndarray, 
-                                      desired_pos: Dict[str, np.ndarray] = None):
+                                      desired_pos: Dict[str, np.ndarray] = None,
+                                      reference: Dict = None):
         """Create domain time constraint."""
         # Use config bounds or defaults
         time_bounds = domain.config_bounds.get('domain_time', {})
@@ -307,7 +320,8 @@ class ConfigParser:
     
     def _create_friction_cone_constraint(self, config: Dict, domain: Domain, 
                                         x0: np.ndarray, 
-                                        desired_pos: Dict[str, np.ndarray] = None):
+                                        desired_pos: Dict[str, np.ndarray] = None,
+                                        reference: Dict = None):
         """Create friction cone constraint."""
         # Use config bounds or defaults
         friction_bounds = domain.config_bounds.get('friction_cone', {})
@@ -325,7 +339,8 @@ class ConfigParser:
     
     def _create_holonomic_constraint(self, config: Dict, domain: Domain, 
                                     x0: np.ndarray, 
-                                    desired_pos: Dict[str, np.ndarray] = None):
+                                    desired_pos: Dict[str, np.ndarray] = None,
+                                    reference: Dict = None):
         """Create holonomic constraint."""
         if not desired_pos:
             print("Warning: desired_pos not provided for holonomic constraint")
@@ -348,7 +363,8 @@ class ConfigParser:
     
     def _create_frame_orientation_constraint(self, config: Dict, domain: Domain, 
                                              x0: np.ndarray, 
-                                             desired_pos: Dict[str, np.ndarray] = None):
+                                             desired_pos: Dict[str, np.ndarray] = None,
+                                             reference: Dict = None):
         """Create frame orientation constraint."""
         # Get frame and desired orientation from config
         frame = config.get('frame')
@@ -372,7 +388,8 @@ class ConfigParser:
     
     def _create_contact_force_limit_constraint(self, config: Dict, domain: Domain, 
                                               x0: np.ndarray, 
-                                              desired_pos: Dict[str, np.ndarray] = None):
+                                              desired_pos: Dict[str, np.ndarray] = None,
+                                              reference: Dict = None):
         """Create contact force limit constraint."""
         # Get contact frame from config
         contact_frame = config.get('contact_frame')
@@ -394,7 +411,8 @@ class ConfigParser:
         )
     
     # Cost factory methods
-    def _create_torque_cost(self, config: Dict, domain: Domain, x0: np.ndarray):
+    def _create_torque_cost(self, config: Dict, domain: Domain, x0: np.ndarray,
+                            reference: Dict = None):
         """Create torque cost."""
         return TorqueCost(
             name=config['name'],
@@ -403,12 +421,20 @@ class ConfigParser:
         )
     
     def _create_configuration_cost(self, config: Dict, domain: Domain, 
-                                  x0: np.ndarray):
+                                  x0: np.ndarray,
+                                  reference: Dict = None):
         """Create configuration cost."""
+        # Use reference configuration from config if available, otherwise use x0
+        if reference and 'configuration' in reference:
+            q_ref = np.array(reference['configuration'])
+        else:
+            # Fallback to x0 (position part only)
+            q_ref = x0[:self.robot.nq]
+        
         return ConfigurationCost(
             name=config['name'],
             weight=config.get('weight', 1.0),
-            x_goal=x0,
+            q_goal=q_ref,
             index_key=domain.index_key
         )
 
