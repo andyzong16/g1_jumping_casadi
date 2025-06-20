@@ -1,6 +1,5 @@
 import time
 import numpy as np
-import casadi as ca
 import pinocchio as pin
 import pinocchio.casadi as cpin
 from pinocchio.visualize import MeshcatVisualizer
@@ -46,12 +45,19 @@ class Robot:
         # Torque limits
         self.torque_lims = self.model.effortLimit
 
+        # Mass
+        self._mass = pin.computeTotalMass(self.model)
+
         # Create Pinocchio CasADi wrapper
         self.cmodel = cpin.Model(self.model)
         self.cdata = self.cmodel.createData()
 
         self.acc_func = None
         self.discrete_dynamics = None
+
+    @property
+    def mass(self):
+        return self._mass
 
     def get_frame_id(self, frame: str) -> int:
         """Get the pinocchio frame id given the name of the frame."""
