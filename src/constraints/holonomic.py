@@ -12,7 +12,7 @@ class HolonomicConstraint(StateConstraint):
 
     def __init__(self, name: str, robot: Robot, frame: str, index_key: Dict, desired_pos: np.ndarray):
         """Initialize the holonomic constraint."""
-        sc = 0.01
+        sc = 0.001
         lb = -sc*np.ones(6)
         ub = sc*np.ones(6)
 

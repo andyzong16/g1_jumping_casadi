@@ -63,7 +63,7 @@ class ConfigParser:
         with open(config_path, 'r') as file:
             return yaml.safe_load(file)
     
-    def create_domain_from_config(self, config: Dict, x0: np.ndarray, 
+    def create_domain_from_config(self, config: Dict,
                                  desired_pos: Dict[str, np.ndarray] = None) -> Domain:
         """Create a domain from configuration."""
         domain_config = config['domain']
@@ -82,7 +82,8 @@ class ConfigParser:
         
         # Get reference values from config
         reference = domain_config.get('reference', {})
-        
+        x0 = reference.get('initial_guess', None)
+        x0 = np.concatenate((x0, np.zeros(self.robot.nv)))
         # Create domain
         domain = Domain(
             name=domain_config['name'],
@@ -154,7 +155,7 @@ class ConfigParser:
         
         return edge
     
-    def create_hybrid_system_from_config(self, config: Dict, x0: np.ndarray,
+    def create_hybrid_system_from_config(self, config: Dict, 
                                         relabel_matrix: Dict[str, np.ndarray] = None,
                                         desired_pos: Dict[str, np.ndarray] = None) -> HybridSystem:
         """Create a complete hybrid system from configuration."""
@@ -162,7 +163,7 @@ class ConfigParser:
         
         # Create domains
         domains = {}
-        domain = self.create_domain_from_config(config, x0, desired_pos)
+        domain = self.create_domain_from_config(config, desired_pos)
         domains[domain.name] = domain
         hybrid_system.add_domain(domain)
         

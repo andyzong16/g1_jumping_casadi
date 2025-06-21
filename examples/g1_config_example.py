@@ -102,7 +102,6 @@ def main():
     desired_pos = g1.data.oMf[frame_id].translation
     print("desired_pos: ", desired_pos)
 
-    x0 = np.concatenate((q0, np.zeros(g1.nv)))
     
     # import pdb; pdb.set_trace()
     # Create hybrid system from config file
@@ -118,7 +117,7 @@ def main():
     
     # Create hybrid system with modified config
     hybrid_system = parser.create_hybrid_system_from_config(
-        config, x0, relabel_matrix={"impact": R}
+        config, relabel_matrix={"impact": R}
     )
     
     # Export NLP to YAML file

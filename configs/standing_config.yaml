@@ -39,8 +39,16 @@ domain:
       mu: 0.5
 
   reference:
-    configuration: [0., 0., 0.78686375, 0., 0., 0., 1., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.,
-       0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.]
+    initial_guess: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
+                  -0.1, 0, 0, 0.3, -0.2, 0,
+                  0,
+                  0.1, 0.27, 0, 1.2,
+                  0.1, -0.27, 0, 1.2]
+    configuration: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
+                  -0.1, 0, 0, 0.3, -0.2, 0,
+                  0,
+                  0.1, 0.27, 0, 1.2,
+                  0.1, -0.27, 0, 1.2]
     #configuration cost reference
 
   # Constraints to include
@@ -88,7 +96,7 @@ domain:
     - name: "holonomic"
       type: "holonomic"
       active_nodes: "all"
-      enabled: true
+      enabled: false
       # Parameters will be set dynamically based on desired_pos
 
     - name: "frame_orientation"

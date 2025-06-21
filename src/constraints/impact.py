@@ -118,7 +118,9 @@ class DiscreteMap(Constraint):
         qn = xn[self.index_key["q"][0]:self.index_key["q"][1]]
         vn = xn[self.index_key["v"][0]:self.index_key["v"][1]]
 
-        # q_post, dq_post = self.discrete_map(q, v)
+        q_post, dq_post = self.discrete_map(q, v)
+        # pos_err = (q_post - qn)[-self.robot.nj_act:]
+        # vel_err = (dq_post- vn)[-self.robot.nj_act:]
         pos_err = (self.R @ q - qn)[-self.robot.nj_act:]
         vel_err = (self.Rv @ v - vn)[-self.robot.nj_act:]
         # error = ca.vertcat(q_post-qn, dq_post-vn)
