@@ -11,7 +11,7 @@ class DiscreteMap(Constraint):
                  relabel_matrix: np.ndarray, index_key: Dict, 
                  contact_frames: List[str] = None):
         
-        sc = 0.01
+        sc = 0.001
         lb = -sc*np.ones(2*robot.nj_act)
         ub = sc*np.ones(2*robot.nj_act)
 

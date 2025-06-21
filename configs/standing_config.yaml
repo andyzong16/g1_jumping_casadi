@@ -76,7 +76,7 @@ domain:
     - name: "base_limit"
       type: "base_limit"
       active_nodes: "all"
-      enabled: false  # Disabled by default
+      enabled: true  # Disabled by default
     
     - name: "ic"
       type: "fixed_state"
