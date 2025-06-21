@@ -1,0 +1,160 @@
+import numpy as np
+import inspect
+import functools
+from typing import Dict, Callable
+
+from .base import *
+from .state import *
+from .input import *
+from .dynamics import *
+from .auxiliary import *
+
+# --- Generic Constraint Factory ---
+
+def _create_generic_constraint(constraint_class: type, robot, config: Dict, domain, **kwargs):
+    """Generic factory for creating constraints using introspection."""
+    sig = inspect.signature(constraint_class.__init__)
+    params = sig.parameters
+
+    creation_kwargs = {}
+    
+    context_args = {
+        'robot': robot,
+        'domain': domain,
+        'config': config,
+        'name': config.get('name'),
+        'index_key': domain.index_key,
+        **kwargs
+    }
+    
+    # Populate kwargs from the context and the config file
+    for param_name, param in params.items():
+        if param_name in ('self', 'kwargs'):
+            continue
+        
+        # Prioritize arguments passed directly from the calling context
+        if param_name in context_args:
+            creation_kwargs[param_name] = context_args[param_name]
+        # Fallback to finding the argument in the YAML config
+        elif param_name in config:
+            value = config[param_name]
+            # Convert lists to numpy arrays unless they are lists of strings
+            if isinstance(value, list) and value and not isinstance(value[0], str):
+                 value = np.array(value)
+            creation_kwargs[param_name] = value
+
+    return constraint_class(**creation_kwargs)
+
+# --- Specialized Constraint Factories ---
+
+def _create_torque_limit_constraint(robot, config: Dict, domain, **kwargs):
+    """Create torque limit constraint."""
+    if hasattr(robot, 'torque_lims') and robot.torque_lims is not None:
+        lb = -robot.torque_lims[robot.FLOATING_VEL:]
+        ub = robot.torque_lims[robot.FLOATING_VEL:]
+    else:
+        bounds = domain.config_bounds.get('torque', {})
+        lb = bounds.get('lower', -1.0) * np.ones(robot.nj_act)
+        ub = bounds.get('upper', 1.0) * np.ones(robot.nj_act)
+    
+    return TorqueLimitConstraint(name=config['name'], lb=lb, ub=ub, index_key=domain.index_key)
+
+def _create_velocity_limit_constraint(robot, config: Dict, domain, **kwargs):
+    """Create velocity limit constraint."""
+    bounds = domain.config_bounds.get('velocity', {})
+    lb = bounds.get('lower', -1.0)
+    ub = bounds.get('upper', 1.0)
+    
+    return VelocityLimitConstraint(
+        name=config['name'], robot=robot, lb=lb * np.ones(robot.nj_act),
+        ub=ub * np.ones(robot.nj_act), index_key=domain.index_key
+    )
+
+def _create_dynamics_constraint(robot, config: Dict, domain, **kwargs):
+    """Create dynamics constraint."""
+    return DynamicsConstraint(
+        name=config['name'], robot=robot, index_key=domain.index_key,
+        parameters={"nodes": domain.num_nodes, "contact_frames": domain.contact_frames}
+    )
+
+def _create_base_limit_constraint(robot, config: Dict, domain, **kwargs):
+    """Create base limit constraint."""
+    base_bounds = domain.config_bounds.get('base', {})
+    lower_bound = np.array(base_bounds.get('lower', [-1.4, -1.0, -0.5]))
+    upper_bound = np.array(base_bounds.get('upper', [-1.25, 1.0, 0.5]))
+    
+    return BaseLimitConstraints(
+        name=config['name'], robot=robot, index_key=domain.index_key,
+        lower_bound=lower_bound, upper_bound=upper_bound
+    )
+
+def _create_domain_time_constraint(robot, config: Dict, domain, **kwargs):
+    """Create domain time constraint."""
+    time_bounds = domain.config_bounds.get('domain_time', {})
+    min_time = time_bounds.get('min_time', 0.5)
+    max_time = time_bounds.get('max_time', 0.5)
+    
+    return DomainTimeConstraint(
+        name=config['name'], min_time=min_time, max_time=max_time, index_key=domain.index_key
+    )
+
+def _create_friction_cone_constraint(robot, config: Dict, domain, **kwargs):
+    """Create friction cone constraint."""
+    friction_bounds = domain.config_bounds.get('friction_cone', {})
+    mu = friction_bounds.get('mu', 0.5)
+    
+    return FrictionConeConstraint(
+        name=config['name'], robot=robot, index_key=domain.index_key,
+        parameters={"contact_frames": domain.contact_frames, "mu": mu}
+    )
+
+def _create_holonomic_constraint(robot, config: Dict, domain, desired_pos, **kwargs):
+    """Create holonomic constraint."""
+    if not desired_pos:
+        print("Warning: desired_pos not provided for holonomic constraint")
+        return None
+    
+    constraints = []
+    for frame in domain.contact_frames:
+        if frame in desired_pos:
+            constraint = HolonomicConstraint(
+                name=f"{config['name']}_{frame}", robot=robot, frame=frame,
+                index_key=domain.index_key, desired_pos=desired_pos[frame]
+            )
+            constraints.append(constraint)
+    
+    return constraints
+
+def _create_contact_force_limit_constraint(robot, config: Dict, domain, **kwargs):
+    """Create contact force limit constraint."""
+    contact_frame = config.get('contact_frame')
+    if not contact_frame:
+        print("Warning: contact_frame not specified for contact_force_limit constraint")
+        return None
+    
+    force_bounds = domain.config_bounds.get('contact_force', {})
+    lb = np.array(force_bounds.get('lower', [-100, -100, 0.0]))
+    ub = np.array(force_bounds.get('upper', [100, 100, 1000]))
+    
+    return ContactForceLimitConstraint(
+        name=config['name'], contact_frame=contact_frame, lb=lb, ub=ub, index_key=domain.index_key
+    )
+
+# --- The Main Factory Map ---
+
+# A map from constraint type names to their creation functions.
+CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
+    "torque_limit": _create_torque_limit_constraint,
+    "velocity_limit": _create_velocity_limit_constraint,
+    "dynamics": _create_dynamics_constraint,
+    "base_limit": _create_base_limit_constraint,
+    "domain_time": _create_domain_time_constraint,
+    "friction_cone": _create_friction_cone_constraint,
+    "holonomic": _create_holonomic_constraint,
+    "contact_force_limit": _create_contact_force_limit_constraint,
+    
+    # Constraints that can use the generic factory
+    "joint_limit": functools.partial(_create_generic_constraint, constraint_class=JointLimitConstraints),
+    "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),
+    "frame_orientation": functools.partial(_create_generic_constraint, constraint_class=FrameOrientationConstraint),
+}

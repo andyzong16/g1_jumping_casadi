@@ -13,6 +13,7 @@ from .state import *
 from .input import *
 from .dynamics import *
 from .auxiliary import *
+from .registry import CONSTRAINT_FACTORY_MAP
 
 __all__ = [
     "Constraint",
@@ -34,4 +35,5 @@ __all__ = [
     "DynamicsConstraint",
     "DiscreteMap",
     "DomainTimeConstraint",
+    "CONSTRAINT_FACTORY_MAP",
 ]
