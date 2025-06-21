@@ -7,18 +7,20 @@ from src.hybrid_systems.hybrid_systems import Domain, Edge, HybridSystem
 from src.robot import Robot
 
 # Import all constraint types
-from src.constraints.torque_limit import TorqueLimitConstraint
-from src.constraints.velocity_limit import VelocityLimitConstraint
-from src.constraints.dynamics import DynamicsConstraint
-from src.constraints.joint_limit import JointLimitConstraints
-from src.constraints.base_limit import BaseLimitConstraints
-from src.constraints.fixed_state import FixedStateConstraint
-from src.constraints.domain_time import DomainTimeConstraint
-from src.constraints.friction_cone import FrictionConeConstraint
-from src.constraints.holonomic import HolonomicConstraint
-from src.constraints.frame_orientation import FrameOrientationConstraint
-from src.constraints.impact import DiscreteMap
-from src.constraints.contact_force_limit import ContactForceLimitConstraint
+from src.constraints import (
+    TorqueLimitConstraint,
+    VelocityLimitConstraint,
+    DynamicsConstraint,
+    JointLimitConstraints,
+    BaseLimitConstraints,
+    FixedStateConstraint,
+    DomainTimeConstraint,
+    FrictionConeConstraint,
+    HolonomicConstraint,
+    FrameOrientationConstraint,
+    DiscreteMap,
+    ContactForceLimitConstraint,
+)
 
 # Import all cost types
 from src.cost.torque_cost import TorqueCost

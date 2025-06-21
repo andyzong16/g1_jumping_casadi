@@ -1,6 +1,6 @@
 from typing import Dict
 import numpy as np
-from src.constraints.constraints import StateConstraint
+from src.constraints.base import StateConstraint
 from src.robot import Robot
 
 

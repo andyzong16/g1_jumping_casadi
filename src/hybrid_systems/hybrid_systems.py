@@ -2,11 +2,12 @@ from typing import Dict, List, Optional, Tuple, Callable, Union
 from dataclasses import dataclass, field
 import re
 import numpy as np
-from src.constraints.constraints import (
+from src.constraints import (
     Constraint, ConstraintType
 )
 from src.cost.cost import Cost
 from src.robot import Robot
+import yaml
 
 @dataclass
 class Domain:

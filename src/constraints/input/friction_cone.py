@@ -3,7 +3,7 @@ from typing import Dict, List
 import numpy as np
 import casadi as ca
 
-from src.constraints.constraints import InputConstraint, ConstraintType
+from src.constraints.base import InputConstraint, ConstraintType
 from src.robot import Robot
 
 
@@ -75,7 +75,7 @@ class FrictionConeConstraint(InputConstraint):
     def _create_friction_cone_constraint(self, n_per: int):
         """
         Pre-builds a CasADi Function  g(F)  implementing the friction cone
-        so we don’t rebuild symbolic graphs every time `evaluate` is called.
+        so we don't rebuild symbolic graphs every time `evaluate` is called.
         """
         if self.robot.planar:
             # F = [fx, fz]  (in the robot's local X–Z plane)

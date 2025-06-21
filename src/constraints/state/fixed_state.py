@@ -1,6 +1,5 @@
+from src.constraints.base import StateConstraint
 import numpy as np
-
-from src.constraints.constraints import StateConstraint
 
 class FixedStateConstraint(StateConstraint):
     """A fixed state constraint. For example, this can be used for fix an initial or final condition."""

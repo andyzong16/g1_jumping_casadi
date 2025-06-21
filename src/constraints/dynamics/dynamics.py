@@ -3,7 +3,7 @@ import numpy as np
 import casadi as ca
 import pinocchio.casadi as cpin
 from src.robot import Robot
-from src.constraints.constraints import Constraint, ConstraintType
+from src.constraints.base import Constraint, ConstraintType
 
 class DynamicsConstraint(Constraint):
     """Dynamics constraint class with signature (x_k, u, x_k+1, S)."""

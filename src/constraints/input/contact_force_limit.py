@@ -1,7 +1,7 @@
 from typing import Dict
 import numpy as np
 
-from src.constraints.constraints import InputConstraint
+from src.constraints.base import InputConstraint
 
 
 class ContactForceLimitConstraint(InputConstraint):

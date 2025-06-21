@@ -2,7 +2,7 @@ from typing import Dict, Callable
 
 import casadi as ca
 import pinocchio.casadi as cpin
-from src.constraints.constraints import StateConstraint
+from src.constraints.base import StateConstraint
 from src.robot import Robot
 
 

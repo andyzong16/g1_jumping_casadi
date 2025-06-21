@@ -4,8 +4,8 @@ import casadi as ca
 import pinocchio as pin
 import numpy as np
 
-from src import Constraint, StateConstraint
-from src import Robot
+from src.constraints.base import StateConstraint
+from src.robot import Robot
 
 
 class UnilateralConstraint(StateConstraint):

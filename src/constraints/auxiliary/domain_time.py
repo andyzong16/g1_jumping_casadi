@@ -1,4 +1,4 @@
-from src.constraints.constraints import AuxiliaryConstraint
+from src.constraints.base import AuxiliaryConstraint
 
 
 class DomainTimeConstraint(AuxiliaryConstraint):

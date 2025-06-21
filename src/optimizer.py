@@ -4,7 +4,7 @@ import casadi as ca
 import yaml
 from collections import OrderedDict
 
-from src.constraints.constraints import ConstraintType
+from src.constraints import ConstraintType
 from .robot import Robot
 
 

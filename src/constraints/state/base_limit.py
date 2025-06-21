@@ -1,5 +1,5 @@
 from typing import Dict
-from src.constraints.constraints import StateConstraint
+from src.constraints.base import StateConstraint
 from src.robot import Robot
 import numpy as np
 

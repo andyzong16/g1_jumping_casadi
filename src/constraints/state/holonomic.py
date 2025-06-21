@@ -3,7 +3,7 @@ from typing import Dict
 import casadi as ca
 import pinocchio.casadi as cpin
 import pinocchio as pin
-from src.constraints.constraints import Constraint, StateConstraint
+from src.constraints.base import Constraint, StateConstraint
 from src.robot import Robot
 import numpy as np
 

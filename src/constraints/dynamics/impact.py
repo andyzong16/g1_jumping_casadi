@@ -4,7 +4,7 @@ import pinocchio as pin
 import pinocchio.casadi as cpin
 import numpy as np
 from src.robot import Robot
-from src.constraints.constraints import Constraint, ConstraintType
+from src.constraints.base import Constraint, ConstraintType
 
 class DiscreteMap(Constraint):
     def __init__(self, name: str, robot: Robot, frame: str, 
