@@ -18,6 +18,7 @@ def _create_generic_constraint(constraint_class: type, robot, config: Dict, doma
 
     creation_kwargs = {}
     
+    # A dictionary of arguments that can be passed directly from the calling context
     context_args = {
         'robot': robot,
         'domain': domain,
@@ -25,6 +26,12 @@ def _create_generic_constraint(constraint_class: type, robot, config: Dict, doma
         'name': config.get('name'),
         'index_key': domain.index_key,
         **kwargs
+    }
+    
+    # A mapping from common YAML key names to their corresponding constructor parameter names
+    alias_map = {
+        'lb': 'lower_bound',
+        'ub': 'upper_bound',
     }
     
     # Populate kwargs from the context and the config file
@@ -35,10 +42,16 @@ def _create_generic_constraint(constraint_class: type, robot, config: Dict, doma
         # Prioritize arguments passed directly from the calling context
         if param_name in context_args:
             creation_kwargs[param_name] = context_args[param_name]
-        # Fallback to finding the argument in the YAML config
+        # Check for the parameter name directly in the config
         elif param_name in config:
             value = config[param_name]
             # Convert lists to numpy arrays unless they are lists of strings
+            if isinstance(value, list) and value and not isinstance(value[0], str):
+                 value = np.array(value)
+            creation_kwargs[param_name] = value
+        # Check for aliases in the config
+        elif param_name in alias_map and alias_map[param_name] in config:
+            value = config[alias_map[param_name]]
             if isinstance(value, list) and value and not isinstance(value[0], str):
                  value = np.array(value)
             creation_kwargs[param_name] = value
@@ -157,4 +170,5 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "joint_limit": functools.partial(_create_generic_constraint, constraint_class=JointLimitConstraints),
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),
     "frame_orientation": functools.partial(_create_generic_constraint, constraint_class=FrameOrientationConstraint),
+    "frame_position": functools.partial(_create_generic_constraint, constraint_class=FramePositionConstraint),
 }

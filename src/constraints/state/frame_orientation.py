@@ -1,4 +1,4 @@
-from typing import Dict
+from typing import Dict, List
 
 import casadi as ca
 import pinocchio.casadi as cpin
@@ -25,29 +25,38 @@ def matrix_to_rpy_symbolic(R: ca.SX) -> ca.SX:
 
 
 class FrameOrientationConstraint(StateConstraint):
-    """Frame orientation constraint."""
+    """
+    Constrains the orientation of a specific frame to a desired orientation.
+    Allows specifying which axes (roll, pitch, yaw) to constrain.
+    """
 
-    def __init__(self, name: str, robot: Robot, frame: str, 
-                 index_key: Dict, desired_ori: np.ndarray):
-        """Initialize the holonomic constraint."""
-        super().__init__(name=name,
-                         is_equality=True,
-                         lb=0,
-                         ub=0,
-                         index_key=index_key)
+    def __init__(self, name: str, robot: Robot, frame: str, index_key: Dict,
+                 desired_ori: np.ndarray, axes: List[int] = None):
+        """
+        Args:
+            name: The name of the constraint.
+            robot: The robot model.
+            frame: The name of the frame to constrain.
+            index_key: Dictionary mapping variable names to their indices.
+            desired_ori: The desired orientation as a 3x3 rotation matrix.
+            axes: A list of indices (0 for roll, 1 for pitch, 2 for yaw) to constrain.
+                  If None, all three axes are constrained.
+        """
+        self.axes = axes if axes is not None else [0, 1, 2]
+        num_axes = len(self.axes)
 
-        self.frame = frame
+        super().__init__(name=name, is_equality=True, lb=np.zeros(num_axes), ub=np.zeros(num_axes), index_key=index_key)
+
         self.robot = robot
+        self.frame = frame
         self.desired_ori = desired_ori
-        self.constraint = None
+        self.desired_ori_casadi = ca.DM(self.desired_ori)
 
-        self.create_constraint()
+        self._build_casadi_function()
 
-    def create_constraint(self):
-        """Create the casadi function for the constraint."""
+    def _build_casadi_function(self):
+        """Pre-builds a CasADi function to improve performance."""
         nq = self.robot.model.nq
-        nv = self.robot.model.nv
-
         q = ca.SX.sym("q", nq)
 
         frame_id = self.robot.get_frame_id(self.frame)
@@ -63,17 +72,19 @@ class FrameOrientationConstraint(StateConstraint):
         # need to convert rotation matrix to euler angles
         euler_angles = matrix_to_rpy_symbolic(frame_ori)
 
-
         err = euler_angles - self.desired_ori
 
+        # Select the constrained axes
+        constrained_error = err[self.axes]
 
         self.constraint = ca.Function(
-            self.name + "_orientation_constraint", 
-            [q], [err],
-            ["q"], ["err"]
+            self.name, [q], [constrained_error],
+            ['q'], ['constrained_error']
         )
-
+        
     def constraint_function(self, x, S):
-        """Call the constraint function."""
+        """
+        Calculates the orientation error for the specified axes.
+        """
         q = x[self.index_key["q"][0]:self.index_key["q"][1]]
         return self.constraint(q)

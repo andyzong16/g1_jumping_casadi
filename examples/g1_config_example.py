@@ -74,7 +74,7 @@ def main():
     urdf_path = repo_root + "/rsc/g1/g1_21j.urdf"
     mesh_dir = repo_root + "/rsc/g1"
 
-    config_path = "configs/standing_config.yaml"
+    config_path = "configs/single_support_config.yaml"
     
     g1 = Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
 

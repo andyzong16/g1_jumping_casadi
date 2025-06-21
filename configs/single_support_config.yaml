@@ -1,13 +1,12 @@
-# Single Support Domain Configuration
+# Standing Configuration
 domain:
   name: "single_support"
-  num_nodes: 6
+  num_nodes: 10 #2
   force_dof: 3
-  contact_frames: ["right_toe"]
+  contact_frames: ["right_toe","right_heel"]
   desired_pos:
-    right_toe: [0.11999767, -0.11850645, -0.78686375]
-    left_toe: [0.11999767, 0.11850645, -0.78686375]
-    left_heel: [-0.05000233, 0.11850645, -0.78686375]
+    right_toe: [0.11999767, -0.11850645, 0.0]
+    right_heel: [-0.05000233, -0.11850645, 0.0]
   # Decision variable bounds
   bounds:
     # Torque limits are now read from URDF file
@@ -18,8 +17,12 @@ domain:
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-1, -1.0, -0.1]
-      upper: [1, 1.0, 1.5]
+      lower: [-0.5, -0.5, 0.5]
+      upper: [0.5, 0.5, 1.2]
+    
+    ori:
+      lower: [-1.57, -1.57, -1.57]
+      upper: [1.57, 1.57, 1.57]
     
     # Domain time bounds
     domain_time:
@@ -34,13 +37,16 @@ domain:
       mu: 0.5
 
   reference:
-    initial_guess: [-0.1, 0, 0, 0.3, -0.2, 0,
+    initial_guess: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
                   -0.1, 0, 0, 0.3, -0.2, 0,
                   0,
                   0.1, 0.27, 0, 1.2,
                   0.1, -0.27, 0, 1.2]
-    configuration: [0., 0., 0., 0., 0., 0., 1., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.,
-       0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.]
+    configuration: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
+                  -0.1, 0, 0, 0.3, -0.2, 0,
+                  0,
+                  0.1, 0.27, 0, 1.2,
+                  0.1, -0.27, 0, 1.2]
     #configuration cost reference
 
   # Constraints to include
@@ -83,7 +89,7 @@ domain:
     - name: "friction_cone"
       type: "friction_cone"
       active_nodes: "all"
-      enabled: false  # Not used in current example
+      enabled: true  # Not used in current example
     
     - name: "holonomic"
       type: "holonomic"
@@ -112,17 +118,29 @@ domain:
       enabled: true
       contact_frame: "right_toe"
 
-    - name: "left_toe_contact_force"
-      type: "contact_force_limit"
+    - name: "swing_toe_clearance"
+      type: "frame_position"
       active_nodes: "all"
-      enabled: false
-      contact_frame: "left_toe"
+      enabled: true
+      frame: "left_toe"
+      axes: [2]
+      lower_bound: [0.0]
+      upper_bound: [1.0]
+
+    - name: "swing_heel_clearance"
+      type: "frame_position"
+      active_nodes: "all"
+      enabled: true
+      frame: "left_heel"
+      axes: [2]
+      lower_bound: [0.0]
+      upper_bound: [1.0]
 
   # Costs to include
   costs:
     - name: "torque_minimization"
       type: "torque_cost"
-      weight: 0.0
+      weight: 0.001
       active_nodes: "all"
       enabled: true  # Disabled by default
     
@@ -132,6 +150,17 @@ domain:
       active_nodes: "all"
       enabled: true
 
+    - name: "velocity_cost"
+      type: "velocity_cost"
+      weight: 0.1
+      active_nodes: "all"
+      enabled: true
+
+    - name: "force_cost"
+      type: "force_cost"
+      weight: 0.001
+      active_nodes: "all"
+      enabled: true
 
 # Edge configuration (for transitions between domains)
 edges:
