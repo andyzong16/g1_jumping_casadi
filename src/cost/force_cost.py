@@ -29,3 +29,4 @@ class ForceCost(Cost):
             F = u[self.index_key[frame][0]:self.index_key[frame][1]]
 
             cost += F.T @ self.R @ F
+        return cost

@@ -143,7 +143,7 @@ def main():
     print(f"Cost: {cost}")
     
     traj_manager = TrajectoryManager(g1)
-    traj_manager.visualize_trajectory(sol, save_path="results/g1_solution.png")
+    # traj_manager.visualize_trajectory(sol, save_path="results/g1_solution.png")
 
     # 3D visualization for each domain
     for domain_name, domain_data in sol.items():

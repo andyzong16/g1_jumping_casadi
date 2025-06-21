@@ -1,7 +1,7 @@
 # Standing Configuration
 domain:
   name: "double_support"
-  num_nodes: 5 #2
+  num_nodes: 10 #2
   force_dof: 3
   contact_frames: ["left_toe","right_toe","left_heel","right_heel"]
   desired_pos:
@@ -96,7 +96,7 @@ domain:
     - name: "holonomic"
       type: "holonomic"
       active_nodes: "all"
-      enabled: false
+      enabled: true
       # Parameters will be set dynamically based on desired_pos
 
     - name: "frame_orientation"
@@ -146,6 +146,11 @@ domain:
       active_nodes: "all"
       enabled: true
 
+    - name: "force_cost"
+      type: "force_cost"
+      weight: 0.001
+      active_nodes: "all"
+      enabled: true
 
 # Edge configuration (for transitions between domains)
 edges:

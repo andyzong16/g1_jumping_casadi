@@ -24,6 +24,7 @@ from src.constraints.contact_force_limit import ContactForceLimitConstraint
 from src.cost.torque_cost import TorqueCost
 from src.cost.configuration_cost import ConfigurationCost
 from src.cost.velocity_cost import VelocityCost
+from src.cost.force_cost import ForceCost
 
 class ConfigParser:
     """Parser for YAML configuration files to create hybrid systems."""
@@ -56,6 +57,7 @@ class ConfigParser:
             "torque_cost": self._create_torque_cost,
             "configuration_cost": self._create_configuration_cost,
             "velocity_cost": self._create_velocity_cost,
+            "force_cost": self._create_force_cost,
         }
     
     def load_config(self, config_path: Union[str, Path]) -> Dict:
@@ -236,6 +238,7 @@ class ConfigParser:
             index_key=domain.index_key
         )
     
+
     def _create_velocity_limit_constraint(self, config: Dict, domain: Domain, 
                                          x0: np.ndarray, 
                                          desired_pos: Dict[str, np.ndarray] = None,
@@ -437,6 +440,17 @@ class ConfigParser:
             name=config['name'],
             robot=self.robot,
             weight=config.get('weight', 1.0),
+            index_key=domain.index_key
+        )
+    
+    def _create_force_cost(self, config: Dict, domain: Domain, 
+                           x0: np.ndarray,
+                           reference: Dict = None):
+        """Create force cost."""
+        return ForceCost(
+            name=config['name'],
+            weight=config.get('weight', 1.0),
+            frames=domain.contact_frames,
             index_key=domain.index_key
         )
     
