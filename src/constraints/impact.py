@@ -58,6 +58,8 @@ class DiscreteMap(Constraint):
         # pin.computeMassMatrix returns an np.ndarray; convert to CasADi DM
         D_inv = cpin.computeMinverse(self.robot.cmodel, self.robot.cdata, q)
 
+        # TODO: look into calling framesForwardKinematics
+
         # --- 2. Contact Jacobian -------------------------------------------------
         # Stack the translational part (rows 0:3) of each active contact frame
         Jc_rows = []
@@ -118,10 +120,11 @@ class DiscreteMap(Constraint):
         qn = xn[self.index_key["q"][0]:self.index_key["q"][1]]
         vn = xn[self.index_key["v"][0]:self.index_key["v"][1]]
 
+        # TODO: Debug velocity reset
         q_post, dq_post = self.discrete_map(q, v)
-        # pos_err = (q_post - qn)[-self.robot.nj_act:]
+        pos_err = (q_post - qn)[-self.robot.nj_act:]
         # vel_err = (dq_post- vn)[-self.robot.nj_act:]
-        pos_err = (self.R @ q - qn)[-self.robot.nj_act:]
+        # pos_err = (self.R @ q - qn)[-self.robot.nj_act:]
         vel_err = (self.Rv @ v - vn)[-self.robot.nj_act:]
         # error = ca.vertcat(q_post-qn, dq_post-vn)
         error = ca.vertcat(pos_err, vel_err)
