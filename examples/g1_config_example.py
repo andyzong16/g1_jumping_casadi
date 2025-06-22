@@ -1,69 +1,10 @@
 import os
 import numpy as np
-from src.robot import Robot
+from src.g1_robot import G1Robot
 from src.optimizer import TrajectoryOptimizer
 from src.trajectory_manager import TrajectoryManager
 import pinocchio as pin
 from src.hybrid_systems.config_parser import ConfigParser
-
-
-def build_relabel_matrix_g1(model: pin.Model) -> np.ndarray:
-    """
-    Build a relabel (mirror symmetry) matrix R for the G1 humanoid model.
-    Applies left/right swaps and sign flips to roll/yaw joints.
-
-    Parameters
-    ----------
-    model : pin.Model
-        Pinocchio model built with `free_floating=True`.
-
-    Returns
-    -------
-    R : (nq, nq) numpy.ndarray
-        Orthogonal permutation matrix such that q_mirrored = R @ q
-    """
-    nq = model.nq
-    R = np.eye(nq)
-
-    # ----------------------------
-    # Fixed offset for floating base (7 DOF)
-    # ----------------------------
-    base_offset = 7
-
-    # ----------------------------
-    # LEG relabeling
-    # ----------------------------
-    # Joint ordering in legs (6 DOF each)
-    # [hip_pitch, hip_roll, hip_yaw, knee, ankle_pitch, ankle_roll]
-    left_leg = base_offset + np.array([0, 1, 2, 3, 4, 5])
-    right_leg = base_offset + np.array([6, 7, 8, 9, 10, 11])
-
-    tmp = R[left_leg, :].copy()
-    R[left_leg, :] = R[right_leg, :]
-    R[right_leg, :] = tmp
-
-    # Sign flips: hip_roll, hip_yaw, ankle_roll
-    # left and right roll/yaw
-    flip_leg = base_offset + np.array([1, 2, 5, 7, 8, 11])
-    R[flip_leg, :] *= -1
-
-    # ----------------------------
-    # ARM relabeling
-    # ----------------------------
-    # Starts after 12 leg joints + waist_yaw (1)
-    arm_offset = base_offset + 12 + 1
-    left_arm = arm_offset + np.array([0, 1, 2, 3])
-    right_arm = arm_offset + np.array([4, 5, 6, 7])
-
-    tmp = R[left_arm, :].copy()
-    R[left_arm, :] = R[right_arm, :]
-    R[right_arm, :] = tmp
-
-    # Sign flips: shoulder_roll, shoulder_yaw
-    flip_arm = arm_offset + np.array([1, 2, 5, 6])  # left/right roll/yaw
-    R[flip_arm, :] *= -1
-
-    return R
 
 
 def main():
@@ -76,15 +17,16 @@ def main():
 
     config_path = "configs/single_support_config.yaml"
     
-    g1 = Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
+    # Use G1Robot instead of base Robot class
+    g1 = G1Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
 
     # Initial configuration
     q0 = pin.neutral(g1.model)
-
     q0[2] += 0.78686375
 
-    # Build relabel matrix for G1
-    R = build_relabel_matrix_g1(g1.model)
+    # Get relabel matrix from G1Robot
+    R = g1.get_relabel_matrix()
+    
     frame_id = g1.get_frame_id("right_toe")
     pin.forwardKinematics(g1.model, g1.data, q0)
     pin.framesForwardKinematics(g1.model, g1.data, q0)
@@ -101,12 +43,7 @@ def main():
     desired_pos = g1.data.oMf[frame_id].translation
     print("desired_pos: ", desired_pos)
 
-    
-    # import pdb; pdb.set_trace()
     # Create hybrid system from config file
-    
-    
-    # Load config and modify it to include the relabel matrix
     parser = ConfigParser(g1)
     config = parser.load_config(config_path)
     

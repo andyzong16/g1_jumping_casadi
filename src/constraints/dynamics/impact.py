@@ -125,7 +125,7 @@ class DiscreteMap(Constraint):
         pos_err = (q_post - qn)[-self.robot.nj_act:]
         # vel_err = (dq_post- vn)[-self.robot.nj_act:]
         # pos_err = (self.R @ q - qn)[-self.robot.nj_act:]
-        vel_err = (self.Rv @ v - vn)[-self.robot.nj_act:]
+        vel_err = 0.0*(self.Rv @ v - vn)[-self.robot.nj_act:]
         # error = ca.vertcat(q_post-qn, dq_post-vn)
         error = ca.vertcat(pos_err, vel_err)
         return error

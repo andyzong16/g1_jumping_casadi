@@ -71,15 +71,39 @@ class Robot:
     def display_configuration(self, q):
         """Use meshcat to display a configuration."""
         if self.viz is None:
-            self.viz = MeshcatVisualizer(self.model, self.collision_model, self.visual_model)
-            self.viz.initViewer(open=True)  # Don't open a new tab
-            self.viz.loadViewerModel()
-        self.viz.display(q)
+            try:
+                # Try to create visualizer with error handling
+                self.viz = MeshcatVisualizer(self.model, self.collision_model, self.visual_model)
+                
+                # Use default settings that work well with SSH port forwarding
+                print("Starting meshcat viewer...")
+                self.viz.initViewer(open=True)  # This should work with port forwarding
+                self.viz.loadViewerModel()
+                print("Meshcat started successfully!")
+                print("If using SSH, make sure to forward port 7000 to your local machine")
+                print("Then open http://localhost:7000 in your browser")
+                    
+            except Exception as e:
+                print(f"Error creating meshcat visualizer: {e}")
+                print("Skipping visualization.")
+                return
+        
+        try:
+            self.viz.display(q)
+        except Exception as e:
+            print(f"Error displaying configuration: {e}")
+            print("Skipping visualization.")
 
     def display_trajectory(self, traj, dt):
         """Use meshcat to plot a trajectory on loop."""
-        while True:
-            for i in range(traj.shape[1]):
-                q = traj[:self.nq, i]
-                self.display_configuration(q)
-                time.sleep(dt)
+        try:
+            while True:
+                for i in range(traj.shape[1]):
+                    q = traj[:self.nq, i]
+                    self.display_configuration(q)
+                    time.sleep(dt)
+        except KeyboardInterrupt:
+            print("\nTrajectory visualization stopped by user.")
+        except Exception as e:
+            print(f"Error during trajectory visualization: {e}")
+            print("Stopping visualization.")

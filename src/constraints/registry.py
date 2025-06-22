@@ -153,6 +153,38 @@ def _create_contact_force_limit_constraint(robot, config: Dict, domain, **kwargs
         name=config['name'], contact_frame=contact_frame, lb=lb, ub=ub, index_key=domain.index_key
     )
 
+def _create_joint_limit_constraint(robot, config: Dict, domain, **kwargs):
+    """Create joint limit constraint with optional custom modifications."""
+    constraint = JointLimitConstraints(
+        name=config['name'], robot=robot, index_key=domain.index_key
+    )
+    
+    # Apply custom modifications if specified in config
+    if 'custom_limits' in config:
+        custom_limits = config['custom_limits']
+        for limit_config in custom_limits:
+            lb = limit_config.get('lb')
+            ub = limit_config.get('ub')
+            
+            # Handle joint group names (e.g., "arm", "leg", "waist")
+            if 'joint_group' in limit_config:
+                group_name = limit_config['joint_group']
+                if hasattr(robot, f'{group_name}_idx'):
+                    joint_indices = getattr(robot, f'{group_name}_idx')
+                    constraint.set_joint_limits_by_index(joint_indices, lb, ub)
+                else:
+                    print(f"Warning: Joint group '{group_name}' not found in robot")
+            
+            # Handle direct joint indices
+            elif 'joint_indices' in limit_config:
+                joint_indices = limit_config['joint_indices']
+                constraint.set_joint_limits_by_index(joint_indices, lb, ub)
+            
+            else:
+                print(f"Warning: Neither 'joint_group' nor 'joint_indices' specified in limit config")
+    
+    return constraint
+
 # --- The Main Factory Map ---
 
 # A map from constraint type names to their creation functions.
@@ -165,9 +197,9 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "friction_cone": _create_friction_cone_constraint,
     "holonomic": _create_holonomic_constraint,
     "contact_force_limit": _create_contact_force_limit_constraint,
+    "joint_limit": _create_joint_limit_constraint,
     
     # Constraints that can use the generic factory
-    "joint_limit": functools.partial(_create_generic_constraint, constraint_class=JointLimitConstraints),
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),
     "frame_orientation": functools.partial(_create_generic_constraint, constraint_class=FrameOrientationConstraint),
     "frame_position": functools.partial(_create_generic_constraint, constraint_class=FramePositionConstraint),

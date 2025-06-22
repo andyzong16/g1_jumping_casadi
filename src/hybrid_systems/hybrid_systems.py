@@ -123,11 +123,24 @@ class Domain:
             constraint: The constraint to add
             node_indices: List of node indices where this constraint applies.
                          If None or "all", applies to all nodes in the domain.
+                         If "last", applies only to the last node (index num_nodes-1).
         """
         # If node_indices is None or "all", apply to all nodes
         if node_indices is None or node_indices == "all":
-            
             node_indices = list(range(self.num_nodes))
+        elif node_indices == "last":
+            # Apply only to the last node
+            node_indices = [self.num_nodes - 1]
+        elif isinstance(node_indices, str):
+            # Handle other string cases (like "first", "middle", etc.)
+            if node_indices == "first":
+                node_indices = [0]
+            elif node_indices == "middle":
+                middle_idx = self.num_nodes // 2
+                node_indices = [middle_idx]
+            else:
+                raise ValueError(f"Unknown node specification: {node_indices}. "
+                               f"Use 'all', 'first', 'last', 'middle', or a list of indices.")
         
         # Validate that constraint nodes are within domain bounds
         if max(node_indices) >= self.num_nodes:
@@ -196,6 +209,15 @@ class Domain:
             # Format active nodes as a string
             if len(active_nodes) == self.num_nodes:
                 active_nodes_str = "all nodes"
+            elif len(active_nodes) == 1:
+                if active_nodes[0] == 0:
+                    active_nodes_str = "first node"
+                elif active_nodes[0] == self.num_nodes - 1:
+                    active_nodes_str = "last node"
+                elif active_nodes[0] == self.num_nodes // 2:
+                    active_nodes_str = "middle node"
+                else:
+                    active_nodes_str = f"node {active_nodes[0]}"
             elif len(active_nodes) <= 10:
                 active_nodes_str = str(active_nodes)
             else:
@@ -220,10 +242,24 @@ class Domain:
             cost: The cost to add
             node_indices: List of node indices where this cost applies.
                         If None or "all", applies to all nodes in the domain.
+                        If "last", applies only to the last node (index num_nodes-1).
         """
         # If node_indices is None or "all", apply to all nodes
         if node_indices is None or node_indices == "all":
             node_indices = list(range(self.num_nodes))
+        elif node_indices == "last":
+            # Apply only to the last node
+            node_indices = [self.num_nodes - 1]
+        elif isinstance(node_indices, str):
+            # Handle other string cases (like "first", "middle", etc.)
+            if node_indices == "first":
+                node_indices = [0]
+            elif node_indices == "middle":
+                middle_idx = self.num_nodes // 2
+                node_indices = [middle_idx]
+            else:
+                raise ValueError(f"Unknown node specification: {node_indices}. "
+                               f"Use 'all', 'first', 'last', 'middle', or a list of indices.")
         
         # Validate that cost nodes are within domain bounds
         if max(node_indices) >= self.num_nodes:
@@ -281,6 +317,15 @@ class Domain:
             # Format active nodes as a string
             if len(active_nodes) == self.num_nodes:
                 active_nodes_str = "all nodes"
+            elif len(active_nodes) == 1:
+                if active_nodes[0] == 0:
+                    active_nodes_str = "first node"
+                elif active_nodes[0] == self.num_nodes - 1:
+                    active_nodes_str = "last node"
+                elif active_nodes[0] == self.num_nodes // 2:
+                    active_nodes_str = "middle node"
+                else:
+                    active_nodes_str = f"node {active_nodes[0]}"
             elif len(active_nodes) <= 10:
                 active_nodes_str = str(active_nodes)
             else:

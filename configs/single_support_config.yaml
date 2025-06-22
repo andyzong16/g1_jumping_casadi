@@ -17,12 +17,8 @@ domain:
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-0.5, -0.5, 0.5]
-      upper: [0.5, 0.5, 1.2]
-    
-    ori:
-      lower: [-1.57, -1.57, -1.57]
-      upper: [1.57, 1.57, 1.57]
+      lower: [-0.2, -0.5, 0.5]
+      upper: [1, 0.5, 1.2]
     
     # Domain time bounds
     domain_time:
@@ -70,16 +66,26 @@ domain:
       type: "joint_limit"
       active_nodes: "all"
       enabled: true
+      # Custom joint limits using joint group names or indices
+      custom_limits:
+        # Arm joint limits using group name
+        - joint_group: "arm"  # Will use g1.arm_idx
+          lb: [0.05, 0.20, -0.1, 0.8,
+               0.05, -0.27, -0.1, 0.8]
+          ub: [0.1, 0.27, 0, 1.2,
+               0.1, -0.20, 0, 1.2]
+        
+        # Waist joint limit using group name
+        - joint_group: "waist"  # Will use g1.waist_idx
+          lb: [-0.2]
+          ub: [0.2]
+        
     
     - name: "base_limit"
       type: "base_limit"
       active_nodes: "all"
       enabled: true  # Disabled by default
     
-    - name: "ic"
-      type: "fixed_state"
-      active_nodes: [0]  # Only at initial node
-      enabled: false
     
     - name: "domain_time"
       type: "domain_time"
@@ -107,21 +113,23 @@ domain:
       ub: [0.0,0.0,0.0]  # Upper bound for yaw (radians) - creates equality constraint
 
 
-    - name: "heel_frame_orientation"
+    - name: "swing_frame_orientation"
       type: "frame_orientation"
       active_nodes: "all"
-      enabled: false  # Disabled by default
-      frame: "right_heel"
-      desired_ori: [0.0, 0.0, 0.0]  # [roll, pitch, yaw] in radians
+      enabled: true  # Disabled by default
+      frame: "left_heel"
+      axes: [0,2]
+      lb: [-0.01,-0.1]  # Lower bound for yaw (radians)
+      ub: [0.01,0.1]  # Upper bound for yaw (radians) - creates equality constraint
 
     - name: "pelvis_frame_orientation"
       type: "frame_orientation"
       active_nodes: "all"
       enabled: true
       frame: "pelvis_link"
-      axes: [2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
-      lb: [-0.1]  # Lower bound for yaw (radians)
-      ub: [0.1]  # Upper bound for yaw (radians) - creates equality constraint
+      axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
+      lb: [-0.1,-0.3,-0.01]  # Lower bound for yaw (radians)
+      ub: [0.1,0.3,0.01]  # Upper bound for yaw (radians) - creates equality constraint
 
     - name: "right_toe_contact_force"
       type: "contact_force_limit"
@@ -149,14 +157,23 @@ domain:
 
     - name: "step_length"
       type: "step_length"
+      active_nodes: "last"
+      enabled: true
+      frame1: "right_toe"
+      frame2: "left_toe"
+      axes: [0,1,2]  # Only constrain x-axis (forward direction)
+      lb: [0.2,0.2,-0.01]  # Minimum step length (meters) - REQUIRED
+      ub: [0.4,0.3,0.01]  # Maximum step length (meters) - REQUIRED
+
+    - name: "swing_y"
+      type: "step_length"
       active_nodes: "all"
       enabled: true
       frame1: "right_toe"
       frame2: "left_toe"
-      axes: [0]  # Only constrain x-axis (forward direction)
-      lb: [0.5]  # Minimum step length (meters) - REQUIRED
-      ub: [0.5]  # Maximum step length (meters) - REQUIRED
-
+      axes: [1]  # Only constrain x-axis (forward direction)
+      lb: [0.2]  # Minimum step length (meters) - REQUIRED
+      ub: [0.3] 
   # Costs to include
   costs:
     - name: "torque_minimization"
@@ -169,7 +186,7 @@ domain:
       type: "configuration_cost"
       weight: 1.0
       active_nodes: "all"
-      enabled: true
+      enabled: false
 
     - name: "velocity_cost"
       type: "velocity_cost"

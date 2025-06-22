@@ -338,6 +338,38 @@ class ConfigParser:
             index_key=domain.index_key
         )
 
+    def _create_joint_limit_constraint(self, config: Dict, domain: Domain, **kwargs):
+        """Create joint limit constraint with optional custom modifications."""
+        constraint = JointLimitConstraints(
+            name=config['name'], robot=self.robot, index_key=domain.index_key
+        )
+        
+        # Apply custom modifications if specified in config
+        if 'custom_limits' in config:
+            custom_limits = config['custom_limits']
+            for limit_config in custom_limits:
+                lb = limit_config.get('lb')
+                ub = limit_config.get('ub')
+                
+                # Handle joint group names (e.g., "arm", "leg", "waist")
+                if 'joint_group' in limit_config:
+                    group_name = limit_config['joint_group']
+                    if hasattr(self.robot, f'{group_name}_idx'):
+                        joint_indices = getattr(self.robot, f'{group_name}_idx')
+                        constraint.set_joint_limits_by_index(joint_indices, lb, ub)
+                    else:
+                        print(f"Warning: Joint group '{group_name}' not found in robot")
+                
+                # Handle direct joint indices
+                elif 'joint_indices' in limit_config:
+                    joint_indices = limit_config['joint_indices']
+                    constraint.set_joint_limits_by_index(joint_indices, lb, ub)
+                
+                else:
+                    print(f"Warning: Neither 'joint_group' nor 'joint_indices' specified in limit config")
+        
+        return constraint
+
 
 def create_hybrid_system_from_config_file(config_path: Union[str, Path], 
                                          robot: Robot, x0: np.ndarray, 
