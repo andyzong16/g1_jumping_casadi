@@ -102,7 +102,9 @@ domain:
       active_nodes: "all"
       enabled: true  # Disabled by default
       frame: "right_toe"
-      desired_ori: [0.0, 0.0, 0.0]  # [roll, pitch, yaw] in radians
+      axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
+      lb: [0.0,0.0,0.0]  # Lower bound for yaw (radians)
+      ub: [0.0,0.0,0.0]  # Upper bound for yaw (radians) - creates equality constraint
 
 
     - name: "heel_frame_orientation"
@@ -111,6 +113,15 @@ domain:
       enabled: false  # Disabled by default
       frame: "right_heel"
       desired_ori: [0.0, 0.0, 0.0]  # [roll, pitch, yaw] in radians
+
+    - name: "pelvis_frame_orientation"
+      type: "frame_orientation"
+      active_nodes: "all"
+      enabled: true
+      frame: "pelvis_link"
+      axes: [2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
+      lb: [-0.1]  # Lower bound for yaw (radians)
+      ub: [0.1]  # Upper bound for yaw (radians) - creates equality constraint
 
     - name: "right_toe_contact_force"
       type: "contact_force_limit"
@@ -135,6 +146,16 @@ domain:
       axes: [2]
       lower_bound: [0.0]
       upper_bound: [1.0]
+
+    - name: "step_length"
+      type: "step_length"
+      active_nodes: "all"
+      enabled: true
+      frame1: "right_toe"
+      frame2: "left_toe"
+      axes: [0]  # Only constrain x-axis (forward direction)
+      lb: [0.5]  # Minimum step length (meters) - REQUIRED
+      ub: [0.5]  # Maximum step length (meters) - REQUIRED
 
   # Costs to include
   costs:

@@ -85,8 +85,7 @@ def main():
 
     # Build relabel matrix for G1
     R = build_relabel_matrix_g1(g1.model)
-
-    frame_id = g1.get_frame_id("left_heel")
+    frame_id = g1.get_frame_id("right_toe")
     pin.forwardKinematics(g1.model, g1.data, q0)
     pin.framesForwardKinematics(g1.model, g1.data, q0)
     desired_pos = g1.data.oMf[frame_id].translation

@@ -171,4 +171,5 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),
     "frame_orientation": functools.partial(_create_generic_constraint, constraint_class=FrameOrientationConstraint),
     "frame_position": functools.partial(_create_generic_constraint, constraint_class=FramePositionConstraint),
+    "step_length": functools.partial(_create_generic_constraint, constraint_class=StepLengthConstraint),
 }

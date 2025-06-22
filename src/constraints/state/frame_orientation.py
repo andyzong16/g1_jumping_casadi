@@ -26,31 +26,35 @@ def matrix_to_rpy_symbolic(R: ca.SX) -> ca.SX:
 
 class FrameOrientationConstraint(StateConstraint):
     """
-    Constrains the orientation of a specific frame to a desired orientation.
+    Constrains the orientation of a specific frame in the robot model.
     Allows specifying which axes (roll, pitch, yaw) to constrain.
+    Always returns direct orientation values, similar to FramePositionConstraint.
     """
 
     def __init__(self, name: str, robot: Robot, frame: str, index_key: Dict,
-                 desired_ori: np.ndarray, axes: List[int] = None):
+                 lb: np.ndarray = None, ub: np.ndarray = None,
+                 axes: List[int] = None):
         """
         Args:
             name: The name of the constraint.
             robot: The robot model.
             frame: The name of the frame to constrain.
             index_key: Dictionary mapping variable names to their indices.
-            desired_ori: The desired orientation as a 3x3 rotation matrix.
+            lb: Lower bound for the constrained axes.
+            ub: Upper bound for the constrained axes.
             axes: A list of indices (0 for roll, 1 for pitch, 2 for yaw) to constrain.
                   If None, all three axes are constrained.
         """
-        self.axes = axes if axes is not None else [0, 1, 2]
-        num_axes = len(self.axes)
-
-        super().__init__(name=name, is_equality=True, lb=np.zeros(num_axes), ub=np.zeros(num_axes), index_key=index_key)
-
         self.robot = robot
         self.frame = frame
-        self.desired_ori = desired_ori
-        self.desired_ori_casadi = ca.DM(self.desired_ori)
+        self.axes = axes if axes is not None else [0, 1, 2]
+
+        super().__init__(name=name, is_equality=False, lb=lb, ub=ub, index_key=index_key)
+        
+        if lb is not None and len(self.axes) != len(self.lower_bound):
+             raise ValueError("The length of the lower bound must match the number of constrained axes.")
+        if ub is not None and len(self.axes) != len(self.upper_bound):
+            raise ValueError("The length of the upper bound must match the number of constrained axes.")
 
         self._build_casadi_function()
 
@@ -65,26 +69,24 @@ class FrameOrientationConstraint(StateConstraint):
         cpin.forwardKinematics(self.robot.cmodel, self.robot.cdata, q)
         cpin.framesForwardKinematics(self.robot.cmodel, self.robot.cdata, q)
 
-        # Get the frame velocity
-        # cpin.frameforwardkinematics(self.robot.cmodel, self.robot.cdata, q, v)
+        # Get the frame orientation
         frame_ori = self.robot.cdata.oMf[frame_id].rotation
 
-        # need to convert rotation matrix to euler angles
+        # Convert rotation matrix to euler angles
         euler_angles = matrix_to_rpy_symbolic(frame_ori)
-
-        err = euler_angles - self.desired_ori
-
+        
         # Select the constrained axes
-        constrained_error = err[self.axes]
-
+        active_orientation = euler_angles[self.axes]
+        
         self.constraint = ca.Function(
-            self.name, [q], [constrained_error],
-            ['q'], ['constrained_error']
+            self.name, [q], [active_orientation],
+            ['q'], ['active_orientation']
         )
         
     def constraint_function(self, x, S):
         """
-        Calculates the orientation error for the specified axes.
+        Calculates the orientation of the specified axes of the frame.
+        Always returns direct orientation values (roll, pitch, yaw in radians).
         """
         q = x[self.index_key["q"][0]:self.index_key["q"][1]]
         return self.constraint(q)
