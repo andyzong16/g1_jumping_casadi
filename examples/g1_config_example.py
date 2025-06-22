@@ -19,10 +19,12 @@ def main():
     
     # Use G1Robot instead of base Robot class
     g1 = G1Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
+   
 
     # Initial configuration
     q0 = pin.neutral(g1.model)
     q0[2] += 0.78686375
+    g1.display_configuration(q0)
 
     # Get relabel matrix from G1Robot
     R = g1.get_relabel_matrix()
