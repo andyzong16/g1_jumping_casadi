@@ -81,7 +81,24 @@ def main():
     print(f"Cost: {cost}")
     
     traj_manager = TrajectoryManager(g1)
+    traj_manager.export_trajectory(sol, "results/g1_solution.yaml")
     # traj_manager.visualize_trajectory(sol, save_path="results/g1_solution.png")
+
+    
+    
+    # Export raw solution for later debugging
+    print("\n=== Exporting Raw Solution ===")
+    solution_path = "results/g1_raw_solution.npz"
+    
+    # Save solution data
+    np.savez(solution_path,
+             solution=sol,
+             cost=cost,
+             robot_nq=g1.nq,
+             robot_nj_act=g1.nj_act,
+             robot_planar=g1.planar)
+    
+    print(f"Raw solution exported to {solution_path}")
 
     # 3D visualization for each domain
     for domain_name, domain_data in sol.items():
@@ -89,7 +106,6 @@ def main():
         dt = domain_data['S']/N
         print(f"Domain {domain_name}: {N} nodes, dt={dt:.3f}s")
         g1.display_trajectory(domain_data['x'], dt)
-
-
+        
 if __name__ == "__main__":
     main() 
