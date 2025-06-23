@@ -58,7 +58,31 @@ class ConfigParser:
             force_dof=domain_config.get('force_dof', 3)
         )
         
+        # TODO: need to check if virtual constraints are used, if so add bezier coefficients
         aux_vars = {"T": 1}
+        
+        # Check if virtual constraints are used and add Bezier coefficients
+        if 'constraints' in domain_config:
+            for constraint_config in domain_config['constraints']:
+                if constraint_config.get('type') == 'virtual_constraint':
+                    # Add Bezier coefficients for virtual constraints
+                    target_type = constraint_config.get('target_type', 'joint')
+                    if target_type == 'joint':
+                        target_joints = constraint_config.get('target_joints', [])
+                        # Handle "all" case - use all actuated joints
+                        if target_joints == "all":
+                            n_constraints = self.robot.nj_act
+                        else:
+                            n_constraints = len(target_joints)
+                    else:  # frame
+                        n_constraints = 3  # x, y, z for frame constraints
+                    
+                    bezier_degree = constraint_config.get('bezier_degree', 5)
+                    
+                    # Calculate number of coefficients needed
+                    n_coefficients = n_constraints * (bezier_degree + 1)
+                    aux_vars["bezier_coeffs"] = n_coefficients
+        
         domain.index_key = domain.generate_variable_idx_dict(
             auxiliary_variables=aux_vars
         )

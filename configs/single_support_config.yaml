@@ -1,7 +1,7 @@
 # Standing Configuration
 domain:
   name: "single_support"
-  num_nodes: 20 #2
+  num_nodes: 10 #2
   force_dof: 3
   contact_frames: ["right_toe","right_heel"]
   desired_pos:
@@ -17,7 +17,7 @@ domain:
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-0.2, -0.5, 0.7]
+      lower: [-0.2, -0.5, 0.5]
       upper: [1, 0.5, 1.2]
     
     # Domain time bounds
@@ -102,6 +102,26 @@ domain:
       active_nodes: "all"
       enabled: true
       # Parameters will be set dynamically based on desired_pos
+
+    # Virtual constraint for joint-level trajectory tracking
+    - name: "all_joints_virtual_constraint"
+      type: "virtual_constraint"
+      target_type: "joint"
+      target_joints: "all"  # Target all actuated joints
+      bezier_degree: 5
+      enforce_velocity: false
+      active_nodes: "all"
+      enabled: true
+
+    # Virtual constraint for frame-level (end-effector) trajectory tracking
+    # - name: "swing_foot_virtual_constraint"
+    #   type: "virtual_constraint"
+    #   target_type: "frame"
+    #   target_frame: "left_toe"  # Swing foot end-effector
+    #   bezier_degree: 5
+    #   enforce_velocity: true
+    #   active_nodes: "all"
+    #   enabled: true
 
     - name: "frame_orientation"
       type: "frame_orientation"

@@ -185,6 +185,47 @@ def _create_joint_limit_constraint(robot, config: Dict, domain, **kwargs):
     
     return constraint
 
+def _create_virtual_constraint(robot, config: Dict, domain, **kwargs):
+    """Create virtual constraint for Bezier polynomial trajectory tracking."""
+    from .auxiliary.virtual_constraint import JointVirtualConstraint, FrameVirtualConstraint
+    
+    target_type = config.get('target_type', 'joint')
+    bezier_degree = config.get('bezier_degree', 5)
+    enforce_velocity = config.get('enforce_velocity', True)
+    
+    # Add parameters needed for the constraint
+    parameters = {"nodes": domain.num_nodes}
+    
+    if target_type == 'joint':
+        target_joints = config.get('target_joints', [])
+        
+        # Handle "all" case - use all actuated joints
+        if target_joints == "all":
+            target_joints = list(range(robot.nj_act))
+        
+        return JointVirtualConstraint(
+            name=config['name'],
+            robot=robot,
+            index_key=domain.index_key,
+            target_joints=target_joints,
+            bezier_degree=bezier_degree,
+            enforce_velocity=enforce_velocity,
+            parameters=parameters
+        )
+    elif target_type == 'frame':
+        target_frame = config.get('target_frame')
+        return FrameVirtualConstraint(
+            name=config['name'],
+            robot=robot,
+            index_key=domain.index_key,
+            target_frame=target_frame,
+            bezier_degree=bezier_degree,
+            enforce_velocity=enforce_velocity,
+            parameters=parameters
+        )
+    else:
+        raise ValueError(f"Unknown target_type '{target_type}' for virtual constraint")
+
 # --- The Main Factory Map ---
 
 # A map from constraint type names to their creation functions.
@@ -198,6 +239,7 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "holonomic": _create_holonomic_constraint,
     "contact_force_limit": _create_contact_force_limit_constraint,
     "joint_limit": _create_joint_limit_constraint,
+    "virtual_constraint": _create_virtual_constraint,
     
     # Constraints that can use the generic factory
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),

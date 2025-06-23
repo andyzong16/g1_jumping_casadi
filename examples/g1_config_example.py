@@ -103,7 +103,13 @@ def main():
     # 3D visualization for each domain
     for domain_name, domain_data in sol.items():
         N = domain_data['x'].shape[1]
-        dt = domain_data['S']/N
+        # Extract time from auxiliary variables (first element is time T)
+        S = domain_data['S']
+        if isinstance(S, (list, np.ndarray)) and len(S) > 0:
+            time_value = float(S[0])
+        else:
+            time_value = float(S)
+        dt = time_value / N
         print(f"Domain {domain_name}: {N} nodes, dt={dt:.3f}s")
         g1.display_trajectory(domain_data['x'], dt)
         

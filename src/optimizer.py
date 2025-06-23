@@ -80,6 +80,44 @@ class TrajectoryOptimizer:
                 else:
                     raise ValueError("Invalid x_guess shape!")
 
+            # Set initial values for auxiliary variables
+            if domain.aux_index > 0:
+                S_init = np.zeros(domain.aux_index)
+                
+                # Set initial value for time variable T
+                if "T" in domain.index_key:
+                    T_idx = domain.index_key["T"]
+                    S_init[T_idx[0]:T_idx[1]] = 0.4  # Default time of 0.4 seconds
+                
+                # Set initial values for Bezier coefficients
+                if "bezier_coeffs" in domain.index_key:
+                    bezier_idx = domain.index_key["bezier_coeffs"]
+                    n_bezier = bezier_idx[1] - bezier_idx[0]
+                    
+                    # Get initial joint positions from x_guess for Bezier coefficients
+                    if domain.x_guess is not None:
+                        # Extract joint positions from initial guess
+                        base_size = self.robot.FLOATING_POS if not self.robot.planar else self.robot.PLANAR_FLOATING_POS
+                        q_init = domain.x_guess[base_size:base_size + self.robot.nj_act]
+                        
+                        # Set all Bezier coefficients to the initial joint positions
+                        # This creates a constant trajectory as initial guess
+                        bezier_degree = 5  # Default degree
+                        n_constraints = n_bezier // (bezier_degree + 1)
+                        
+                        for i in range(n_constraints):
+                            if i < len(q_init):
+                                joint_val = q_init[i]
+                            else:
+                                joint_val = 0.0
+                            
+                            # Set all coefficients for this joint to the same value
+                            start_coeff = i * (bezier_degree + 1)
+                            end_coeff = (i + 1) * (bezier_degree + 1)
+                            S_init[bezier_idx[0] + start_coeff:bezier_idx[0] + end_coeff] = joint_val
+                
+                self.opti.set_initial(S, S_init)
+
             # Iterate through the nodes for this domain
             for i in range(*domain_node_ranges[name]):
                 # --------------------------------- #
@@ -118,11 +156,12 @@ class TrajectoryOptimizer:
                             # Only set the auxiliary constraints once in a domain
                             if constraint.is_equality:
                                 lb, ub = constraint.get_bounds()
-                                self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(S), ub))
+                                self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub))
                             else:
                                 lb, ub = constraint.get_bounds()
                                 self.opti.subject_to(
-                                    self.opti.bounded(lb, constraint.evaluate(S), ub)
+
+                                    self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub)
                                 )
                     else:
                         raise NotImplementedError

@@ -12,6 +12,6 @@ class DomainTimeConstraint(AuxiliaryConstraint):
                          ub=max_time,
                          index_key=index_key)
 
-    def constraint_function(self, S):
+    def constraint_function(self, x,u,S,i):
         """Constraint the domain time which is assumed to be named `T`."""
         return S[self.index_key["T"][0]:self.index_key["T"][1]]

@@ -48,7 +48,45 @@ class TrajectoryManager:
                 
                 # Write header and time
                 f.write(f"{domain_name}:\n")
-                f.write(f"  time: {float(domain_data['S'])}\n")
+                
+                # Extract time from auxiliary variables
+                S = domain_data['S']
+                if isinstance(S, (list, np.ndarray)) and len(S) > 0:
+                    # S is now an array, first element is time T
+                    time_value = float(S[0])
+                else:
+                    # Fallback for old format where S was just time
+                    time_value = float(S)
+                
+                f.write(f"  time: {time_value}\n")
+                
+                # Export Bezier coefficients if present
+                if isinstance(S, (list, np.ndarray)) and len(S) > 1:
+                    # Check if we have Bezier coefficients (after time variable)
+                    f.write("  bezier_coefficients:\n")
+                    
+                    # Get joint names for labeling
+                    actuated_joint_names = self.robot.model.names[2:]
+                    
+                    # Extract Bezier coefficients (skip first element which is time)
+                    bezier_coeffs = S[1:]
+                    
+                    # Assuming 5-degree Bezier polynomials (6 coefficients per joint)
+                    bezier_degree = 5
+                    n_coeffs_per_joint = bezier_degree + 1
+                    n_joints = len(bezier_coeffs) // n_coeffs_per_joint
+                    
+                    for i in range(n_joints):
+                        joint_name = actuated_joint_names[i] if i < len(actuated_joint_names) else f"joint_{i}"
+                        start_idx = i * n_coeffs_per_joint
+                        end_idx = start_idx + n_coeffs_per_joint
+                        joint_coeffs = bezier_coeffs[start_idx:end_idx]
+                        
+                        f.write(f"    {joint_name}:\n")
+                        f.write("      coefficients: [")
+                        coeff_str = ", ".join(f"{c:.6f}" for c in joint_coeffs)
+                        f.write(coeff_str)
+                        f.write("]\n")
                 
                 # Write position trajectories
                 f.write("  q:\n")
