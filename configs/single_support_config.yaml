@@ -3,10 +3,12 @@ domain:
   name: "single_support"
   num_nodes: 10 #2
   force_dof: 6
-  contact_frames: ["right_toe","right_heel"]
+  contact_frames: ["right_toe"]
   desired_pos:
     right_toe: [0.11999767, -0.11850645, 0.0]
-    right_heel: [-0.05000233, -0.11850645, 0.0]
+  desired_ori:
+    right_toe: [0.0, 0.0, 0.0]
+    # right_heel: [-0.05000233, -0.11850645, 0.0]
   # Decision variable bounds
   bounds:
     # Torque limits are now read from URDF file
@@ -129,7 +131,7 @@ domain:
     - name: "frame_orientation"
       type: "frame_orientation"
       active_nodes: "all"
-      enabled: true  # Disabled by default
+      enabled: false  # Disabled by default; this should already be included in holonomic constraint
       frame: "right_toe"
       axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
       lb: [0.0,0.0,0.0]  # Lower bound for yaw (radians)

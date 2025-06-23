@@ -32,7 +32,8 @@ class ConfigParser:
             return yaml.safe_load(file)
     
     def create_domain_from_config(self, config: Dict,
-                                 desired_pos: Dict[str, np.ndarray] = None) -> Domain:
+                                 desired_pos: Dict[str, np.ndarray] = None,
+                                 desired_ori: Dict[str, np.ndarray] = None) -> Domain:
         """Create a domain from configuration."""
         domain_config = config['domain']
         
@@ -42,8 +43,17 @@ class ConfigParser:
         else:
             desired_pos = {**config_desired_pos, **desired_pos}
         
+        config_desired_ori = domain_config.get('desired_ori', {})
+        if desired_ori is None:
+            desired_ori = config_desired_ori
+        else:
+            desired_ori = {**config_desired_ori, **desired_ori}
+        
         if len(desired_pos) != len(domain_config['contact_frames']):
             raise ValueError("Length of desired_pos must match length of contact_frames")
+        
+        if len(desired_ori) != len(domain_config['contact_frames']):
+            raise ValueError("Length of desired_ori must match length of contact_frames")
         
         reference = domain_config.get('reference', {})
         x0_list = reference.get('initial_guess', [])
@@ -93,7 +103,7 @@ class ConfigParser:
         for constraint_config in domain_config.get('constraints', []):
             if constraint_config.get('enabled', True):
                 constraint = self._create_constraint_from_config(
-                    constraint_config, domain, x0, desired_pos, reference
+                    constraint_config, domain, x0, desired_pos, desired_ori, reference
                 )
                 if constraint:
                     active_nodes = constraint_config.get('active_nodes', 'all')
@@ -141,12 +151,13 @@ class ConfigParser:
     
     def create_hybrid_system_from_config(self, config: Dict, 
                                         relabel_matrix: Dict[str, np.ndarray] = None,
-                                        desired_pos: Dict[str, np.ndarray] = None) -> HybridSystem:
+                                        desired_pos: Dict[str, np.ndarray] = None,
+                                        desired_ori: Dict[str, np.ndarray] = None) -> HybridSystem:
         """Create a complete hybrid system from configuration."""
         hybrid_system = HybridSystem()
         
         domains = {}
-        domain = self.create_domain_from_config(config, desired_pos)
+        domain = self.create_domain_from_config(config, desired_pos, desired_ori)
         domains[domain.name] = domain
         hybrid_system.add_domain(domain)
         
@@ -167,6 +178,7 @@ class ConfigParser:
     def _create_constraint_from_config(self, constraint_config: Dict, 
                                       domain: Domain, x0: np.ndarray, 
                                       desired_pos: Dict[str, np.ndarray] = None,
+                                      desired_ori: Dict[str, np.ndarray] = None,
                                       reference: Dict = None):
         """Create a constraint from configuration."""
         constraint_type = constraint_config['type']
@@ -181,6 +193,7 @@ class ConfigParser:
             domain=domain, 
             x0=x0, 
             desired_pos=desired_pos, 
+            desired_ori=desired_ori,
             reference=reference
         )
     
@@ -204,8 +217,9 @@ class ConfigParser:
 
 def create_hybrid_system_from_config_file(config_path: Union[str, Path], 
                                          robot: Robot, x0: np.ndarray, 
-                                         desired_pos: Dict[str, np.ndarray] = None) -> HybridSystem:
+                                         desired_pos: Dict[str, np.ndarray] = None,
+                                         desired_ori: Dict[str, np.ndarray] = None) -> HybridSystem:
     """Convenience function to create hybrid system from config file."""
     parser = ConfigParser(robot)
     config = parser.load_config(config_path)
-    return parser.create_hybrid_system_from_config(config, x0, desired_pos) 
+    return parser.create_hybrid_system_from_config(config, x0, desired_pos, desired_ori) 

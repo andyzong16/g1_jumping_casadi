@@ -122,7 +122,7 @@ def _create_friction_cone_constraint(robot, config: Dict, domain, **kwargs):
         parameters={"contact_frames": domain.contact_frames, "mu": mu, "gamma": gamma}
     )
 
-def _create_holonomic_constraint(robot, config: Dict, domain, desired_pos, **kwargs):
+def _create_holonomic_constraint(robot, config: Dict, domain, desired_pos, desired_ori, **kwargs):
     """Create holonomic constraint."""
     if not desired_pos:
         print("Warning: desired_pos not provided for holonomic constraint")
@@ -135,7 +135,7 @@ def _create_holonomic_constraint(robot, config: Dict, domain, desired_pos, **kwa
         if frame in desired_pos:
             constraint = HolonomicConstraint(
                 name=f"{config['name']}_{frame}", robot=robot, frame=frame, relaxation=relaxation,
-                index_key=domain.index_key, desired_pos=desired_pos[frame]
+                index_key=domain.index_key, desired_pos=desired_pos[frame], desired_ori=desired_ori[frame]
             )
             constraints.append(constraint)
     

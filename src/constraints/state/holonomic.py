@@ -7,16 +7,18 @@ from src.constraints.base import Constraint, StateConstraint
 from src.robot import Robot
 import numpy as np
 
+from src.constraints.state.frame_orientation import matrix_to_rpy_symbolic
+
 class HolonomicConstraint(StateConstraint):
     """Holonomic constraint."""
 
-    def __init__(self, name: str, robot: Robot, frame: str, relaxation: float, index_key: Dict, desired_pos: np.ndarray):
+    def __init__(self, name: str, robot: Robot, frame: str, relaxation: float, index_key: Dict, desired_pos: np.ndarray, desired_ori: np.ndarray):
         """Initialize the holonomic constraint."""
         if relaxation < 0:
             raise ValueError("Relaxation must be positive!")
 
-        lb = -relaxation*np.ones(6)
-        ub = relaxation*np.ones(6)
+        lb = -relaxation*np.ones(12)
+        ub = relaxation*np.ones(12)
 
         super().__init__(name=name,
                          is_equality=False, #True,
@@ -27,6 +29,7 @@ class HolonomicConstraint(StateConstraint):
         self.frame = frame
         self.robot = robot
         self.desired_pos = desired_pos
+        self.desired_ori = desired_ori
         self.constraint = None
 
         self.create_constraint()
@@ -48,13 +51,19 @@ class HolonomicConstraint(StateConstraint):
         # Get the frame velocity
         # cpin.frameforwardkinematics(self.robot.cmodel, self.robot.cdata, q, v)
         frame_pos = self.robot.cdata.oMf[frame_id].translation
-
+        frame_ori = self.robot.cdata.oMf[frame_id].rotation
         
         frame_vel = cpin.getFrameVelocity(self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL)
 
         foot_pos_err = (frame_pos - self.desired_pos)
+
+
+        frame_euler = matrix_to_rpy_symbolic(frame_ori)
+        foot_ori_err = frame_euler - self.desired_ori
         foot_vel_err = frame_vel.linear 
-        err = ca.vertcat(foot_pos_err, foot_vel_err)
+        foot_ori_vel_err = frame_vel.angular 
+
+        err = ca.vertcat(foot_pos_err, foot_vel_err, foot_ori_err, foot_ori_vel_err)
         # err = frame_pos 
         # - self.desired_pos
         # import pdb; pdb.set_trace()
