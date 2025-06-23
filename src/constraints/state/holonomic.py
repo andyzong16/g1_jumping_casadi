@@ -10,11 +10,13 @@ import numpy as np
 class HolonomicConstraint(StateConstraint):
     """Holonomic constraint."""
 
-    def __init__(self, name: str, robot: Robot, frame: str, index_key: Dict, desired_pos: np.ndarray):
+    def __init__(self, name: str, robot: Robot, frame: str, relaxation: float, index_key: Dict, desired_pos: np.ndarray):
         """Initialize the holonomic constraint."""
-        sc = 0.001
-        lb = -sc*np.ones(6)
-        ub = sc*np.ones(6)
+        if relaxation < 0:
+            raise ValueError("Relaxation must be positive!")
+
+        lb = -relaxation*np.ones(6)
+        ub = relaxation*np.ones(6)
 
         super().__init__(name=name,
                          is_equality=False, #True,

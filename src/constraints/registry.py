@@ -126,12 +126,14 @@ def _create_holonomic_constraint(robot, config: Dict, domain, desired_pos, **kwa
     if not desired_pos:
         print("Warning: desired_pos not provided for holonomic constraint")
         return None
-    
+
+    relaxation = config['relaxation'] if 'relaxation' in config else 0.0
+
     constraints = []
     for frame in domain.contact_frames:
         if frame in desired_pos:
             constraint = HolonomicConstraint(
-                name=f"{config['name']}_{frame}", robot=robot, frame=frame,
+                name=f"{config['name']}_{frame}", robot=robot, frame=frame, relaxation=relaxation,
                 index_key=domain.index_key, desired_pos=desired_pos[frame]
             )
             constraints.append(constraint)

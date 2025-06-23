@@ -94,7 +94,6 @@ class DynamicsConstraint(Constraint):
         u = ca.SX.sym("u", nj_act)
 
         B = np.concatenate((np.zeros((nv - nj_act, nj_act)), np.eye(nj_act)))
-        print(f"[DYNAMICS] B shape: {B.shape}")
         tau =  B @ u
 
         if self.contacts:

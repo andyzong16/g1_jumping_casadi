@@ -101,6 +101,7 @@ domain:
       type: "holonomic"
       active_nodes: "all"
       enabled: true
+      relaxation: 0.01
       # Parameters will be set dynamically based on desired_pos
 
     - name: "frame_orientation"
@@ -207,6 +208,7 @@ edges:
     to_domain: "single_support"  # Self-transition for now
     type: "impact"
     enabled: true
+    relaxation: 0.01
 
 # Hybrid system configuration
 hybrid_system:

@@ -101,10 +101,12 @@ class ConfigParser:
         )
         
         if edge_config.get('type') == 'impact':
+            relaxation = edge_config.get('relaxation') if 'relaxation' in edge_config else 0.0
             impact_constraint = DiscreteMap(
                 name="impact",
                 robot=from_domain.robot,
                 frame=to_domain.contact_frames[0],
+                relaxation=relaxation,
                 relabel_matrix=edge_config.get('relabel_matrix'),
                 index_key=from_domain.index_key,
                 contact_frames=to_domain.contact_frames
