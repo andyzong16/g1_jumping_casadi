@@ -162,8 +162,8 @@ class BezierVirtualConstraint(AuxiliaryConstraint):
         v = x[self.index_key["v"][0]:self.index_key["v"][1]]
         
         # Get target joint positions and velocities
-        q_target = q[self.target_joints]
-        v_target = v[self.target_joints]
+        q_target = q[self.robot.FLOATING_POS + np.array(self.target_joints)]
+        v_target = v[self.robot.FLOATING_VEL + np.array(self.target_joints)]
         
         # Get Bezier coefficients
         bezier_coeffs = self._get_bezier_coefficients(S)

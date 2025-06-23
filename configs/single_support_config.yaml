@@ -103,7 +103,7 @@ domain:
       type: "holonomic"
       active_nodes: "all"
       enabled: true
-      relaxation: 0.01
+      relaxation: 0.005
       # Parameters will be set dynamically based on desired_pos
 
     # Virtual constraint for joint-level trajectory tracking
@@ -112,7 +112,7 @@ domain:
       target_type: "joint"
       target_joints: "all"  # Target all actuated joints
       bezier_degree: 5
-      enforce_velocity: false
+      enforce_velocity: true
       active_nodes: "all"
       enabled: true
 
