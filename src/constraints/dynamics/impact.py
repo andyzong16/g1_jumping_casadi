@@ -7,13 +7,13 @@ from src.robot import Robot
 from src.constraints.base import Constraint, ConstraintType
 
 class DiscreteMap(Constraint):
-    def __init__(self, name: str, robot: Robot, frame: str, 
+    def __init__(self, name: str, robot: Robot, frame: str, relaxation: float,
                  relabel_matrix: np.ndarray, index_key: Dict, 
                  contact_frames: List[str] = None):
-        
-        sc = 0.001
-        lb = -sc*np.ones(2*robot.nj_act)
-        ub = sc*np.ones(2*robot.nj_act)
+        if relaxation < 0:
+            raise ValueError("Relaxation must be positive!")
+        lb = -relaxation*np.ones(2*robot.nj_act)
+        ub = relaxation*np.ones(2*robot.nj_act)
 
         super().__init__(name=name,
                          is_equality=False, #True,

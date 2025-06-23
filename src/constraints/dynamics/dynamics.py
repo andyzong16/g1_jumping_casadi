@@ -37,6 +37,14 @@ class DynamicsConstraint(Constraint):
             self.contacts = True
             print(f"Contact frames: {self.parameters['contact_frames']}")
             self.force_dof = self.index_key[self.parameters['contact_frames'][0]][1] - self.index_key[self.parameters['contact_frames'][0]][0]
+            print(f"Force DoF: {self.force_dof}")
+
+        if "contact_type" not in self.parameters:
+            self.contact_type = "point"
+            print("No `contact_type` specified in the dynamics parameters -- using point contacts.")
+        else:
+            self.contact_type = self.parameters['contact_type']
+            print(f"Contact type: {self.contact_type}")
 
         self.create_constraint()
 
@@ -66,21 +74,29 @@ class DynamicsConstraint(Constraint):
             frame_idx = self.robot.get_frame_id(frames[i])
             jnt_idx = self.robot.cmodel.frames[frame_idx].parentJoint
 
-            # Translation from joint to contact frame (in joint frame)
-            translation_contact_to_joint = self.robot.cmodel.frames[frame_idx].placement.translation
+            # TODO: Delete when we know we don't want it anymore
+            # # Translation from joint to contact frame (in joint frame)
+            # translation_contact_to_joint = self.robot.cmodel.frames[frame_idx].placement.translation
+            #
+            # # Rotation from world to joint frame (transpose of joint-to-world)
+            # rotation_world_to_joint = self.robot.cdata.oMi[jnt_idx].rotation.T
+            #
+            # if self.contact_type == "point":
+            #     # Contact force in joint frame
+            #     f = F[i]
+            #     contact_force = rotation_world_to_joint @ f
+            #     forces[jnt_idx].linear += contact_force
+            #
+            #     # Torque from the contact point (cross product)
+            #     forces[jnt_idx].angular += _casadi_cross(translation_contact_to_joint, contact_force)
+            # else:
+            #     forces[jnt_idx] += self.robot.cdata.oMi[jnt_idx].act(F[i])
+            forcetpl = cpin.Force.Zero()
+            forcetpl.linear = F[i][:3]
+            if self.force_dof == 6:
+                forcetpl.angular = F[i][3:]
 
-            # Rotation from world to joint frame (transpose of joint-to-world)
-            rotation_world_to_joint = self.robot.cdata.oMi[jnt_idx].rotation.T
-
-            # Contact force in joint frame
-            f = F[i]
-            # if self.robot.planar:
-            #     f = ca.vertcat(f[0], 0.0, f[1])
-            contact_force = rotation_world_to_joint @ f
-            forces[jnt_idx].linear += contact_force
-
-            # Torque from the contact point (cross product)
-            forces[jnt_idx].angular += _casadi_cross(translation_contact_to_joint, contact_force)
+            forces[jnt_idx] += self.robot.cdata.oMi[jnt_idx].act(forcetpl)
 
         return forces
 
@@ -94,7 +110,6 @@ class DynamicsConstraint(Constraint):
         u = ca.SX.sym("u", nj_act)
 
         B = np.concatenate((np.zeros((nv - nj_act, nj_act)), np.eye(nj_act)))
-        print(f"[DYNAMICS] B shape: {B.shape}")
         tau =  B @ u
 
         if self.contacts:

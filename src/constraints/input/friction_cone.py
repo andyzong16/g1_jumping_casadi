@@ -31,10 +31,13 @@ class FrictionConeConstraint(InputConstraint):
         self.robot: Robot = robot
         self.contact_frames: List[str] = parameters["contact_frames"]
         self.mu_val: float = float(parameters["mu"])
+        self.gamma_val: float = float(parameters["gamma"])
+
+        self.force_dof = index_key[self.contact_frames[0]][1] - index_key[self.contact_frames[0]][0]
 
         # --- bounds: g(x) >= 0  →  lb = 0, ub = +∞ ---------------------------
         # Three constraints per planar contact, five per 3-D point contact
-        n_per = 3 if robot.planar else 5
+        n_per = 5 if self.force_dof == 3 else 7
         if lb is None:
             lb = np.zeros(len(self.contact_frames) * n_per)
         if ub is None:
@@ -78,6 +81,7 @@ class FrictionConeConstraint(InputConstraint):
         so we don't rebuild symbolic graphs every time `evaluate` is called.
         """
         if self.robot.planar:
+            raise NotImplementedError
             # F = [fx, fz]  (in the robot's local X–Z plane)
             Fsym = ca.SX.sym("F", 2)
             fx, fz = Fsym[0], Fsym[1]
@@ -88,10 +92,16 @@ class FrictionConeConstraint(InputConstraint):
                 -fx + (mu / ca.sqrt(2)) * fz,
             )
         else:
-            # F = [fx, fy, fz]
-            Fsym = ca.SX.sym("F", 3)
+            if self.force_dof == 3:
+                # F = [fx, fy, fz]
+                Fsym = ca.SX.sym("F", 3)
+            elif self.force_dof == 6:
+                Fsym = ca.SX.sym("F", 6)
+            else:
+                raise NotImplementedError
             fx, fy, fz = Fsym[0], Fsym[1], Fsym[2]
             mu = self.mu_val
+            gamma = self.gamma_val
             gsym = ca.vertcat(
                 fz,
                 fx + (mu / ca.sqrt(2)) * fz,
@@ -99,6 +109,11 @@ class FrictionConeConstraint(InputConstraint):
                 fy + (mu / ca.sqrt(2)) * fz,
                 -fy + (mu / ca.sqrt(2)) * fz,
             )
+            if self.force_dof == 6:
+                # Add the torsional friction
+                gsym = ca.vertcat(gsym,
+                                  Fsym[5] + (gamma * fz),
+                                  -Fsym[5] + (gamma * fz))
 
         # cached callable:  g(F) → ℝⁿ   (n = 3 or 5)
         self._cone_fun = ca.Function("cone", [Fsym], [gsym], ["F"], ["g"])
