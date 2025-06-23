@@ -115,10 +115,11 @@ def _create_friction_cone_constraint(robot, config: Dict, domain, **kwargs):
     """Create friction cone constraint."""
     friction_bounds = domain.config_bounds.get('friction_cone', {})
     mu = friction_bounds.get('mu', 0.5)
-    
+    gamma = friction_bounds.get('gamma', 0.5)
+
     return FrictionConeConstraint(
         name=config['name'], robot=robot, index_key=domain.index_key,
-        parameters={"contact_frames": domain.contact_frames, "mu": mu}
+        parameters={"contact_frames": domain.contact_frames, "mu": mu, "gamma": gamma}
     )
 
 def _create_holonomic_constraint(robot, config: Dict, domain, desired_pos, **kwargs):

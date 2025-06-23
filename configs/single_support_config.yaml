@@ -2,7 +2,7 @@
 domain:
   name: "single_support"
   num_nodes: 10 #2
-  force_dof: 3
+  force_dof: 6
   contact_frames: ["right_toe","right_heel"]
   desired_pos:
     right_toe: [0.11999767, -0.11850645, 0.0]
@@ -26,8 +26,10 @@ domain:
       max_time: 0.5
     
     contact_force:
-      lower: [-100, -100, 0.0]
-      upper: [100, 100, 1000]
+      lower: [-100, -100, 0.0, -100, -100, -100]
+      upper: [100, 100, 1000, 100, 100, 100]
+#      lower: [-100, -100, 0.0]
+#      upper: [100, 100, 1000]
     # Friction cone parameters
     friction_cone:
       mu: 0.5
