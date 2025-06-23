@@ -187,18 +187,19 @@ class BezierTrajectoryExporter:
         Plot comparison between original trajectory and Bezier fit.
         
         Args:
-            original_traj: Original trajectory data
+            original_traj: Original trajectory data (discrete optimization points)
             control_points: Bezier control points
-            times: Time points
+            times: Time points for original trajectory
             joint_names: Optional joint names for labels
             save_path: Optional path to save plot
         """
         if joint_names is None:
             joint_names = [f"Joint {i}" for i in range(self.n_joints)]
         
-        # Evaluate Bezier trajectory
+        # Evaluate Bezier trajectory at fine grid for smooth curve
+        n_fine = 200  # Much finer grid for smooth Bezier curve
         bezier_times, bezier_traj = self.evaluate_bezier_trajectory(
-            control_points, times[0], times[-1], len(times)
+            control_points, times[0], times[-1], n_fine
         )
         
         # Create subplots
@@ -214,16 +215,19 @@ class BezierTrajectoryExporter:
         for joint_idx in range(self.n_joints):
             ax = axes[joint_idx]
             
-            # Plot original trajectory
-            ax.plot(times, original_traj[joint_idx, :], 'b-', linewidth=2, label='Original')
+            # Plot original discrete trajectory points
+            ax.plot(times, original_traj[joint_idx, :], 'ko', 
+                   markersize=4, linewidth=1, label='Optimization Points', alpha=0.7)
             
-            # Plot Bezier fit
-            ax.plot(bezier_times, bezier_traj[joint_idx, :], 'r--', linewidth=2, label='Bezier Fit')
+            # Plot smooth Bezier curve
+            ax.plot(bezier_times, bezier_traj[joint_idx, :], 'b-', 
+                   linewidth=2, label='Bezier Fit')
             
             # Plot control points
             t_norm = np.linspace(0, 1, self.degree + 1)
             t_control = times[0] + t_norm * (times[-1] - times[0])
-            ax.plot(t_control, control_points[joint_idx, :], 'ko', markersize=6, label='Control Points')
+            ax.plot(t_control, control_points[joint_idx, :], 'ro', 
+                   markersize=6, label='Control Points')
             
             ax.set_xlabel('Time (s)')
             ax.set_ylabel('Joint Position (rad)')
