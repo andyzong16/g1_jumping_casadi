@@ -169,10 +169,10 @@ class AuxiliaryConstraint(Constraint):
         return ConstraintType.AUXILIARY
 
     @abstractmethod
-    def constraint_function(self, S):
+    def constraint_function(self, x, u, S, i):
         """Constraint function for auxiliary constraint."""
         pass
 
-    def evaluate(self, S):
-        """Evaluate auxiliary constraint: function(S)."""
-        return self.constraint_function(S)
+    def evaluate(self, x, u, S, i):
+        """Evaluate auxiliary constraint: function(x, u, S, i)."""
+        return self.constraint_function(x, u, S, i)
