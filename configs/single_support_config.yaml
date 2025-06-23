@@ -225,6 +225,13 @@ domain:
       active_nodes: "all"
       enabled: true
 
+    - name: "cost_of_transport"
+      type: "cost_of_transport"
+      weight: 0.001
+      movement_frame: "pelvis_link"
+      local_movement_dir: "x"
+      active_nodes: "all"
+      enabled: true
 # Edge configuration (for transitions between domains)
 edges:
   - name: "impact"

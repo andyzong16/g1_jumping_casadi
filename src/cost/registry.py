@@ -8,6 +8,7 @@ from .torque_cost import TorqueCost
 from .configuration_cost import ConfigurationCost
 from .velocity_cost import VelocityCost
 from .force_cost import ForceCost
+from .cost_of_transport import CostOfTransport
 
 # --- Generic Cost Factory ---
 
@@ -57,10 +58,25 @@ def _create_configuration_cost(robot, config: Dict, domain, x0, reference, **kwa
         index_key=domain.index_key
     )
 
+def _create_cost_of_transport(robot, config: Dict, domain, **kwargs):
+    """Create cost of transport cost."""
+    movement_frame = config.get('movement_frame', 'base_link')
+    local_movement_dir = config.get('local_movement_dir', 'x')
+    
+    return CostOfTransport(
+        name=config['name'],
+        robot=robot,
+        movement_frame=movement_frame,
+        local_movement_dir=local_movement_dir,
+        weight=config.get('weight', 1.0),
+        index_key=domain.index_key
+    )
+
 # --- The Main Factory Map ---
 
 COST_FACTORY_MAP: Dict[str, Callable] = {
     "configuration_cost": _create_configuration_cost,
+    "cost_of_transport": _create_cost_of_transport,
     
     # Costs that can use the generic factory
     "torque_cost": functools.partial(_create_generic_cost, cost_class=TorqueCost),
