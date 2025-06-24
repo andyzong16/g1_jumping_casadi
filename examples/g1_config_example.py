@@ -81,7 +81,7 @@ def main():
     print(f"Cost: {cost}")
     
     traj_manager = TrajectoryManager(g1)
-    traj_manager.export_trajectory(sol, "results/g1_solution.yaml")
+    traj_manager.export_trajectory(sol, hybrid_system,"results/g1_solution.yaml")
     # traj_manager.visualize_trajectory(sol, save_path="results/g1_solution.png")
 
     

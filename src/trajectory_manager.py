@@ -1,7 +1,9 @@
+from typing import Dict
 import numpy as np
 import yaml
 import matplotlib.pyplot as plt
 from src.plotter import TrajectoryPlotter
+from test_dynamics import index_key
 
 
 class TrajectoryManager:
@@ -16,7 +18,7 @@ class TrajectoryManager:
         self.robot = robot
         self.plotter = TrajectoryPlotter(robot)
     
-    def export_trajectory(self, sol, filename="trajectory.yaml", domain_info=None):
+    def export_trajectory(self, sol, hybrid_system, filename="trajectory.yaml"):
         """Export trajectory data to a YAML file.
         
         Args:
@@ -37,14 +39,21 @@ class TrajectoryManager:
                 
                 # Get state trajectories
                 x_traj = domain_data['x']
-                q_traj = x_traj[:nq, :].T  # Position trajectories
-                v_traj = x_traj[nq:, :].T  # Velocity trajectories
                 u_traj = domain_data['u'].T  # Input trajectories
-                
+                S = domain_data['S']
+
+                # Go through the index key
+                index_key = hybrid_system.domains[domain_name].index_key
+                vars : Dict[str, np.ndarray] = {}
+                vars["q"] = x_traj[index_key["q"][0]:index_key["q"][1], :].T  # Position trajectories
+                vars["v"] = x_traj[index_key["v"][0]:index_key["v"][1], :].T # Velocity trajectories
+                vars["u"] = u_traj[index_key["u"][0]:index_key["u"][1]]
+
+                for key, value in index_key.items():
+                    vars[key] = u_traj[value[0]:value[1]] if key in hybrid_system.domains[domain_name] else S[value[0]:value[1]]
+
                 # Get contact frame information if available
-                contact_frames = []
-                if domain_info and domain_name in domain_info:
-                    contact_frames = domain_info[domain_name].get('contact_frames', [])
+                contact_frames = hybrid_system.domains[domain_name].contact_frames
                 
                 # Write header and time
                 f.write(f"{domain_name}:\n")
@@ -90,37 +99,36 @@ class TrajectoryManager:
                 
                 # Write position trajectories
                 f.write("  q:\n")
-                if self.robot.planar:
-                    f.write("    base_x:\n")
-                    write_trajectory_data(f, q_traj[:, 0:1], "    ")
-                    f.write("    base_z:\n")
-                    write_trajectory_data(f, q_traj[:, 1:2], "    ")
-                    f.write("    base_theta:\n")
-                    # Convert sin/cos to angle
-                    theta = np.arctan2(q_traj[:, 2], q_traj[:, 3])
-                    write_trajectory_data(f, theta.reshape(-1, 1), "    ")
-                    # Write joint positions
-                    # Skip floating base (index 0) and fixed joint (index 1)
-                    actuated_joint_names = self.robot.model.names[2:]
-                    for i, name in enumerate(actuated_joint_names):
-                        f.write(f"    {name}:\n")
-                        write_trajectory_data(f, q_traj[:, i+4:i+5], "    ")
-                
+                f.write("    base_x:\n")
+                write_trajectory_data(f, vars["q"][:, 0:1], "    ")
+                f.write("    base_z:\n")
+                write_trajectory_data(f, vars["q"][:, 1:2], "    ")
+                f.write("    base_theta:\n")
+                # Convert sin/cos to angle
+                theta = np.arctan2(vars["q"][:, 2], vars["q"][:, 3])
+                write_trajectory_data(f, theta.reshape(-1, 1), "    ")
+                # Write joint positions
+                # Skip floating base (index 0) and fixed joint (index 1)
+                actuated_joint_names = self.robot.model.names[2:]
+                for i, name in enumerate(actuated_joint_names):
+                    f.write(f"    {name}:\n")
+                    write_trajectory_data(f, vars["q"][:, i+4:i+5], "    ")
+                # TODO: Add else
+
                 # Write velocity trajectories
                 f.write("  v:\n")
-                if self.robot.planar:
-                    f.write("    base_dx:\n")
-                    write_trajectory_data(f, v_traj[:, 0:1], "    ")
-                    f.write("    base_dz:\n")
-                    write_trajectory_data(f, v_traj[:, 1:2], "    ")
-                    f.write("    base_dtheta:\n")
-                    write_trajectory_data(f, v_traj[:, 2:3], "    ")
-                    # Write joint velocities (skip base joints)
-                    # Skip floating base (index 0) and fixed joint (index 1)
-                    actuated_joint_names = self.robot.model.names[2:]
-                    for i, name in enumerate(actuated_joint_names):
-                        f.write(f"    {name}_dot:\n")
-                        write_trajectory_data(f, v_traj[:, i+3:i+4], "    ")
+                f.write("    base_dx:\n")
+                write_trajectory_data(f, vars["v"][:, 0:1], "    ")
+                f.write("    base_dz:\n")
+                write_trajectory_data(f, vars["v"][:, 1:2], "    ")
+                f.write("    base_dtheta:\n")
+                write_trajectory_data(f, vars["v"][:, 2:3], "    ")
+                # Write joint velocities (skip base joints)
+                # Skip floating base (index 0) and fixed joint (index 1)
+                actuated_joint_names = self.robot.model.names[2:]
+                for i, name in enumerate(actuated_joint_names):
+                    f.write(f"    {name}_dot:\n")
+                    write_trajectory_data(f, vars["v"][:, i+3:i+4], "    ")
                 
                 # Write control inputs (torques)
                 f.write("  u:\n")
