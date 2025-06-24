@@ -3,11 +3,11 @@ domain:
   name: "single_support"
   num_nodes: 10 #2
   force_dof: 6
-  contact_frames: ["right_toe"]
+  contact_frames: ["right_foot_middle"]
   desired_pos:
-    right_toe: [0.11999767, -0.11850645, 0.0]
+    right_foot_middle: [0.0, -0.11850645, 0.0]
   desired_ori:
-    right_toe: [0.0, 0.0, 0.0]
+    right_foot_middle: [0.0, 0.0, 0.0]
     # right_heel: [-0.05000233, -0.11850645, 0.0]
   # Decision variable bounds
   bounds:
@@ -28,8 +28,8 @@ domain:
       max_time: 0.4
     
     contact_force:
-      lower: [-100, -100, 0.0, -100, -100, -100]
-      upper: [100, 100, 1000, 100, 100, 100]
+      lower: [-100, -100, 0.0, -80, -100, -40]
+      upper: [100, 100, 1000, 80, 100, 40]
 #      lower: [-100, -100, 0.0]
 #      upper: [100, 100, 1000]
     # Friction cone parameters
@@ -118,25 +118,6 @@ domain:
       active_nodes: "all"
       enabled: true
 
-    # Virtual constraint for frame-level (end-effector) trajectory tracking
-    # - name: "swing_foot_virtual_constraint"
-    #   type: "virtual_constraint"
-    #   target_type: "frame"
-    #   target_frame: "left_toe"  # Swing foot end-effector
-    #   bezier_degree: 5
-    #   enforce_velocity: true
-    #   active_nodes: "all"
-    #   enabled: true
-
-    - name: "frame_orientation"
-      type: "frame_orientation"
-      active_nodes: "all"
-      enabled: false  # Disabled by default; this should already be included in holonomic constraint
-      frame: "right_toe"
-      axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
-      lb: [0.0,0.0,0.0]  # Lower bound for yaw (radians)
-      ub: [0.0,0.0,0.0]  # Upper bound for yaw (radians) - creates equality constraint
-
 
     - name: "swing_frame_orientation"
       type: "frame_orientation"
@@ -156,11 +137,11 @@ domain:
       lb: [-0.1,-0.3,-0.01]  # Lower bound for yaw (radians)
       ub: [0.1,0.3,0.01]  # Upper bound for yaw (radians) - creates equality constraint
 
-    - name: "right_toe_contact_force"
+    - name: "right_foot_middle_contact_force"
       type: "contact_force_limit"
       active_nodes: "all"
       enabled: true
-      contact_frame: "right_toe"
+      contact_frame: "right_foot_middle"
 
     - name: "swing_toe_clearance"
       type: "frame_position"
@@ -199,6 +180,17 @@ domain:
       axes: [1]  # Only constrain x-axis (forward direction)
       lb: [0.2]  # Minimum step length (meters) - REQUIRED
       ub: [0.3] 
+
+    - name: "zmp_constraint"
+      type: "zmp"
+      active_nodes: "all"
+      enabled: true
+      foot_dimensions:
+        la: 0.09  # front half-length (m)
+        lb: 0.09  # back half-length (m)
+        La: 0.085  # left half-width (m)
+        Lb: 0.085  # right half-width (m)
+
   # Costs to include
   costs:
     - name: "torque_minimization"
@@ -227,7 +219,7 @@ domain:
 
     - name: "cost_of_transport"
       type: "cost_of_transport"
-      weight: 0.001
+      weight: 0.01
       movement_frame: "pelvis_link"
       local_movement_dir: "x"
       active_nodes: "all"

@@ -8,6 +8,11 @@ from .state import *
 from .input import *
 from .dynamics import *
 from .auxiliary import *
+from src.constraints.input.friction_cone import FrictionConeConstraint
+from src.constraints.input.contact_force_limit import ContactForceLimitConstraint
+from src.constraints.state.joint_limit import JointLimitConstraints
+from src.constraints.auxiliary.virtual_constraint import JointVirtualConstraint, FrameVirtualConstraint
+from src.constraints.input.zmp import ZMPConstraint
 
 # --- Generic Constraint Factory ---
 
@@ -229,6 +234,25 @@ def _create_virtual_constraint(robot, config: Dict, domain, **kwargs):
     else:
         raise ValueError(f"Unknown target_type '{target_type}' for virtual constraint")
 
+def _create_zmp_constraint(robot, config: Dict, domain, **kwargs):
+    """Create ZMP constraint."""
+    if 'foot_dimensions' not in config:
+        print("Warning: foot_dimensions not specified for ZMP constraint")
+        return None
+    
+    # Prepare parameters for ZMP constraint
+    parameters = {
+        "contact_frames": domain.contact_frames,
+        "foot_dimensions": config['foot_dimensions']
+    }
+    
+    return ZMPConstraint(
+        name=config['name'],
+        robot=robot,
+        index_key=domain.index_key,
+        parameters=parameters
+    )
+
 # --- The Main Factory Map ---
 
 # A map from constraint type names to their creation functions.
@@ -243,6 +267,7 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "contact_force_limit": _create_contact_force_limit_constraint,
     "joint_limit": _create_joint_limit_constraint,
     "virtual_constraint": _create_virtual_constraint,
+    "zmp": _create_zmp_constraint,
     
     # Constraints that can use the generic factory
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),
