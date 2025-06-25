@@ -11,7 +11,7 @@ from .auxiliary import *
 from src.constraints.input.friction_cone import FrictionConeConstraint
 from src.constraints.input.contact_force_limit import ContactForceLimitConstraint
 from src.constraints.state.joint_limit import JointLimitConstraints
-from src.constraints.auxiliary.virtual_constraint import JointVirtualConstraint, FrameVirtualConstraint
+from src.constraints.state.com_position import CoMPositionConstraint
 from src.constraints.input.zmp import ZMPConstraint
 
 # --- Generic Constraint Factory ---
@@ -39,9 +39,10 @@ def _create_generic_constraint(constraint_class: type, robot, config: Dict, doma
         'ub': 'upper_bound',
     }
     
+    
     # Populate kwargs from the context and the config file
     for param_name, param in params.items():
-        if param_name in ('self', 'kwargs'):
+        if param_name in ('self', 'kwargs', 'parameters'):
             continue
         
         # Prioritize arguments passed directly from the calling context
@@ -52,13 +53,13 @@ def _create_generic_constraint(constraint_class: type, robot, config: Dict, doma
             value = config[param_name]
             # Convert lists to numpy arrays unless they are lists of strings
             if isinstance(value, list) and value and not isinstance(value[0], str):
-                 value = np.array(value)
+                value = np.array(value)
             creation_kwargs[param_name] = value
         # Check for aliases in the config
         elif param_name in alias_map and alias_map[param_name] in config:
             value = config[alias_map[param_name]]
             if isinstance(value, list) and value and not isinstance(value[0], str):
-                 value = np.array(value)
+                value = np.array(value)
             creation_kwargs[param_name] = value
 
     return constraint_class(**creation_kwargs)
@@ -274,4 +275,5 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "frame_orientation": functools.partial(_create_generic_constraint, constraint_class=FrameOrientationConstraint),
     "frame_position": functools.partial(_create_generic_constraint, constraint_class=FramePositionConstraint),
     "step_length": functools.partial(_create_generic_constraint, constraint_class=StepLengthConstraint),
+    "com_position": functools.partial(_create_generic_constraint, constraint_class=CoMPositionConstraint),
 }

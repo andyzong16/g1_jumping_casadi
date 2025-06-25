@@ -1,0 +1,245 @@
+# Standing Configuration
+domain:
+  name: "single_support"
+  num_nodes: 10 #2
+  force_dof: 6
+  contact_frames: ["right_foot_middle"]
+  desired_pos:
+    right_foot_middle: [0.0, -0.11850645, 0.0]
+  desired_ori:
+    right_foot_middle: [0.0, 0.0, 0.0]
+    # right_heel: [-0.05000233, -0.11850645, 0.0]
+  # Decision variable bounds
+  bounds:
+    # Torque limits are now read from URDF file
+    # Velocity limits (for all actuated joints)
+    velocity:
+      lower: -1.0
+      upper: 1.0
+    
+    # Base position limits [z, x, theta]
+    base:
+      lower: [-0.2, -0.5, 0.5]
+      upper: [1, 0.5, 1.2]
+    
+    # Domain time bounds
+    domain_time:
+      min_time: 0.4
+      max_time: 0.4
+    
+    contact_force:
+      lower: [-100, -100, 0.0, -80, -100, -40]
+      upper: [100, 100, 1000, 80, 100, 40]
+#      lower: [-100, -100, 0.0]
+#      upper: [100, 100, 1000]
+    # Friction cone parameters
+    friction_cone:
+      mu: 0.5
+
+  reference:
+    initial_guess: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
+                  -0.1, 0, 0, 0.3, -0.2, 0,
+                  0,
+                  0.1, 0.27, 0, 1.2,
+                  0.1, -0.27, 0, 1.2]
+    configuration: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
+                  -0.1, 0, 0, 0.3, -0.2, 0,
+                  0,
+                  0.1, 0.27, 0, 1.2,
+                  0.1, -0.27, 0, 1.2]
+    #configuration cost reference
+
+  # Constraints to include
+  constraints:
+    - name: "torque_limit"
+      type: "torque_limit"
+      active_nodes: "all"
+      enabled: true
+    
+    - name: "velocity_limit"
+      type: "velocity_limit"
+      active_nodes: "all"
+      enabled: true
+    
+    - name: "dynamics_constraint"
+      type: "dynamics"
+      active_nodes: "all"
+      enabled: true
+    
+    - name: "joint_limit"
+      type: "joint_limit"
+      active_nodes: "all"
+      enabled: true
+      # Custom joint limits using joint group names or indices
+      custom_limits:
+        # Arm joint limits using group name
+        - joint_group: "arm"  # Will use g1.arm_idx
+          lb: [0.05, 0.20, -0.1, 0.8,
+               0.05, -0.27, -0.1, 0.8]
+          ub: [0.1, 0.27, 0, 1.2,
+               0.1, -0.20, 0, 1.2]
+        
+        # Waist joint limit using group name
+        - joint_group: "waist"  # Will use g1.waist_idx
+          lb: [-0.2]
+          ub: [0.2]
+        
+    
+    - name: "base_limit"
+      type: "base_limit"
+      active_nodes: "all"
+      enabled: true  # Disabled by default
+    
+    
+    - name: "domain_time"
+      type: "domain_time"
+      active_nodes: "all"
+      enabled: true
+    
+    - name: "friction_cone"
+      type: "friction_cone"
+      active_nodes: "all"
+      enabled: true  # Not used in current example
+    
+    - name: "holonomic"
+      type: "holonomic"
+      active_nodes: "all"
+      enabled: true
+      relaxation: 0.005
+      # Parameters will be set dynamically based on desired_pos
+
+    - name: "com_position"
+      type: "com_position"
+      active_nodes: "all"
+      enabled: true
+      axes: [0]  # Constrain x, y, z axes
+      lower_bound: [-0.2]  # Lower bounds for CoM position
+      upper_bound: [0.2]    # Upper bounds for CoM position
+
+    - name: "all_joints_virtual_constraint"
+      type: "virtual_constraint"
+      target_type: "joint"
+      target_joints: "all"  # Target all actuated joints
+      bezier_degree: 5
+      enforce_velocity: true
+      active_nodes: "all"
+      enabled: true
+
+
+    - name: "swing_frame_orientation"
+      type: "frame_orientation"
+      active_nodes: "all"
+      enabled: true  # Disabled by default
+      frame: "left_heel"
+      axes: [0,2]
+      lb: [-0.01,-0.1]  # Lower bound for yaw (radians)
+      ub: [0.01,0.1]  # Upper bound for yaw (radians) - creates equality constraint
+
+    - name: "pelvis_frame_orientation"
+      type: "frame_orientation"
+      active_nodes: "all"
+      enabled: true
+      frame: "pelvis_link"
+      axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
+      lb: [-0.1,-0.3,-0.01]  # Lower bound for yaw (radians)
+      ub: [0.1,0.3,0.01]  # Upper bound for yaw (radians) - creates equality constraint
+
+    - name: "right_foot_middle_contact_force"
+      type: "contact_force_limit"
+      active_nodes: "all"
+      enabled: true
+      contact_frame: "right_foot_middle"
+
+    - name: "swing_toe_clearance"
+      type: "frame_position"
+      active_nodes: "all"
+      enabled: true
+      frame: "left_toe"
+      axes: [2]
+      lower_bound: [0.0]
+      upper_bound: [1.0]
+
+    - name: "swing_heel_clearance"
+      type: "frame_position"
+      active_nodes: "all"
+      enabled: true
+      frame: "left_heel"
+      axes: [2]
+      lower_bound: [0.0]
+      upper_bound: [1.0]
+
+    - name: "step_length"
+      type: "step_length"
+      active_nodes: "last"
+      enabled: true
+      frame1: "right_toe"
+      frame2: "left_toe"
+      axes: [0,1,2]  # Only constrain x-axis (forward direction)
+      lb: [0.2,0.2,0.15]  # Minimum step length (meters) - REQUIRED
+      ub: [0.4,0.3,0.2]  # Maximum step length (meters) - REQUIRED
+
+    - name: "swing_y"
+      type: "step_length"
+      active_nodes: "all"
+      enabled: true
+      frame1: "right_toe"
+      frame2: "left_toe"
+      axes: [1]  # Only constrain x-axis (forward direction)
+      lb: [0.2]  # Minimum step length (meters) - REQUIRED
+      ub: [0.3] 
+
+    - name: "zmp_constraint"
+      type: "zmp"
+      active_nodes: "all"
+      enabled: true
+      foot_dimensions:
+        la: 0.09  # front half-length (m)
+        lb: 0.09  # back half-length (m)
+        La: 0.085  # left half-width (m)
+        Lb: 0.085  # right half-width (m)
+
+  # Costs to include
+  costs:
+    - name: "torque_minimization"
+      type: "torque_cost"
+      weight: 0.001
+      active_nodes: "all"
+      enabled: true  # Disabled by default
+    
+    - name: "configuration_cost"
+      type: "configuration_cost"
+      weight: 1.0
+      active_nodes: "all"
+      enabled: false
+
+    - name: "velocity_cost"
+      type: "velocity_cost"
+      weight: 0.1
+      active_nodes: "all"
+      enabled: true
+
+    - name: "force_cost"
+      type: "force_cost"
+      weight: 0.001
+      active_nodes: "all"
+      enabled: true
+
+    - name: "cost_of_transport"
+      type: "cost_of_transport"
+      weight: 0.01
+      movement_frame: "pelvis_link"
+      local_movement_dir: "x"
+      active_nodes: "all"
+      enabled: true
+# Edge configuration (for transitions between domains)
+edges:
+  - name: "impact"
+    from_domain: "single_support"
+    to_domain: "single_support"  # Self-transition for now
+    type: "impact"
+    enabled: true
+    relaxation: 0.01
+
+# Hybrid system configuration
+hybrid_system:
+  domain_sequence: ["single_support"] 

@@ -61,6 +61,15 @@ domain:
       active_nodes: "all"
       enabled: true
     
+
+    - name: "com_position"
+      type: "com_position"
+      active_nodes: "all"
+      enabled: true
+      axes: [1]  # Constrain x, y, z axes
+      lower_bound: [-0.1]  # Lower bounds for CoM position
+      upper_bound: [0.1]    # Upper bounds for CoM position
+
     - name: "dynamics_constraint"
       type: "dynamics"
       active_nodes: "all"
