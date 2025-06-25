@@ -1,3 +1,4 @@
+from typing import Dict, Any
 import numpy as np
 import yaml
 import matplotlib.pyplot as plt
@@ -16,7 +17,7 @@ class TrajectoryManager:
         self.robot = robot
         self.plotter = TrajectoryPlotter(robot)
     
-    def export_trajectory(self, sol, filename="trajectory.yaml", domain_info=None):
+    def export_trajectory(self, sol, hybrid_system, robot, filename="trajectory.yaml"):
         """Export trajectory data to a YAML file.
         
         Args:
@@ -37,115 +38,63 @@ class TrajectoryManager:
                 
                 # Get state trajectories
                 x_traj = domain_data['x']
-                q_traj = x_traj[:nq, :].T  # Position trajectories
-                v_traj = x_traj[nq:, :].T  # Velocity trajectories
-                u_traj = domain_data['u'].T  # Input trajectories
-                
-                # Get contact frame information if available
-                contact_frames = []
-                if domain_info and domain_name in domain_info:
-                    contact_frames = domain_info[domain_name].get('contact_frames', [])
-                
-                # Write header and time
-                f.write(f"{domain_name}:\n")
-                
-                # Extract time from auxiliary variables
+                u_traj = domain_data['u']  # Input trajectories
                 S = domain_data['S']
-                if isinstance(S, (list, np.ndarray)) and len(S) > 0:
-                    # S is now an array, first element is time T
-                    time_value = float(S[0])
-                else:
-                    # Fallback for old format where S was just time
-                    time_value = float(S)
-                
-                f.write(f"  time: {time_value}\n")
-                
-                # Export Bezier coefficients if present
-                if isinstance(S, (list, np.ndarray)) and len(S) > 1:
-                    # Check if we have Bezier coefficients (after time variable)
-                    f.write("  bezier_coefficients:\n")
-                    
-                    # Get joint names for labeling
-                    actuated_joint_names = self.robot.model.names[2:]
-                    
-                    # Extract Bezier coefficients (skip first element which is time)
-                    bezier_coeffs = S[1:]
-                    
-                    # Assuming 5-degree Bezier polynomials (6 coefficients per joint)
-                    bezier_degree = 5
-                    n_coeffs_per_joint = bezier_degree + 1
-                    n_joints = len(bezier_coeffs) // n_coeffs_per_joint
-                    
-                    for i in range(n_joints):
-                        joint_name = actuated_joint_names[i] if i < len(actuated_joint_names) else f"joint_{i}"
-                        start_idx = i * n_coeffs_per_joint
-                        end_idx = start_idx + n_coeffs_per_joint
-                        joint_coeffs = bezier_coeffs[start_idx:end_idx]
-                        
-                        f.write(f"    {joint_name}:\n")
-                        f.write("      coefficients: [")
-                        coeff_str = ", ".join(f"{c:.6f}" for c in joint_coeffs)
-                        f.write(coeff_str)
-                        f.write("]\n")
-                
-                # Write position trajectories
-                f.write("  q:\n")
-                if self.robot.planar:
-                    f.write("    base_x:\n")
-                    write_trajectory_data(f, q_traj[:, 0:1], "    ")
-                    f.write("    base_z:\n")
-                    write_trajectory_data(f, q_traj[:, 1:2], "    ")
-                    f.write("    base_theta:\n")
-                    # Convert sin/cos to angle
-                    theta = np.arctan2(q_traj[:, 2], q_traj[:, 3])
-                    write_trajectory_data(f, theta.reshape(-1, 1), "    ")
-                    # Write joint positions
-                    # Skip floating base (index 0) and fixed joint (index 1)
-                    actuated_joint_names = self.robot.model.names[2:]
-                    for i, name in enumerate(actuated_joint_names):
-                        f.write(f"    {name}:\n")
-                        write_trajectory_data(f, q_traj[:, i+4:i+5], "    ")
-                
-                # Write velocity trajectories
-                f.write("  v:\n")
-                if self.robot.planar:
-                    f.write("    base_dx:\n")
-                    write_trajectory_data(f, v_traj[:, 0:1], "    ")
-                    f.write("    base_dz:\n")
-                    write_trajectory_data(f, v_traj[:, 1:2], "    ")
-                    f.write("    base_dtheta:\n")
-                    write_trajectory_data(f, v_traj[:, 2:3], "    ")
-                    # Write joint velocities (skip base joints)
-                    # Skip floating base (index 0) and fixed joint (index 1)
-                    actuated_joint_names = self.robot.model.names[2:]
-                    for i, name in enumerate(actuated_joint_names):
-                        f.write(f"    {name}_dot:\n")
-                        write_trajectory_data(f, v_traj[:, i+3:i+4], "    ")
-                
-                # Write control inputs (torques)
-                f.write("  u:\n")
-                # Skip floating base (index 0) and fixed joint (index 1)
-                actuated_joint_names = self.robot.model.names[2:]
-                for i, name in enumerate(actuated_joint_names):
-                    f.write(f"    {name}_tau:\n")
-                    write_trajectory_data(f, u_traj[:, i:i+1], "    ")
-                
-                # Write contact forces if present
-                if contact_frames:
-                    f.write("  contact_forces:\n")
-                    nj_act = len(actuated_joint_names)
-                    for i, frame_name in enumerate(contact_frames):
-                        # Contact forces start after torques
-                        force_start_idx = nj_act + i * 3
-                        force_end_idx = force_start_idx + 3
-                        f.write(f"    {frame_name}:\n")
-                        f.write("      fx:\n")
-                        write_trajectory_data(f, u_traj[:, force_start_idx:force_start_idx+1], "      ")
-                        f.write("      fy:\n")
-                        write_trajectory_data(f, u_traj[:, force_start_idx+1:force_start_idx+2], "      ")
-                        f.write("      fz:\n")
-                        write_trajectory_data(f, u_traj[:, force_start_idx+2:force_start_idx+3], "      ")
-    
+
+                # Go through the index key
+                index_key = hybrid_system.domains[domain_name].index_key
+                vars : Dict[str, np.ndarray] = {}
+                vars["q"] = x_traj[index_key["q"][0]:index_key["q"][1], :].T    # Position trajectories
+                vars["v"] = x_traj[index_key["v"][0]:index_key["v"][1], :].T    # Velocity trajectories
+                vars["u"] = u_traj[index_key["u"][0]:index_key["u"][1], :].T    # Torque trajectory
+
+                for key, value in index_key.items():
+                    if key != "q" and key != "v" and key != "u":
+                        print(f"{key}: {value}")
+                        vars[key] = u_traj[value[0]:value[1], :].T if key in hybrid_system.domains[domain_name].contact_frames else S[value[0]:value[1]]
+
+                # Convert for YAML: represent 2D arrays as dicts with row indices
+                def format_for_yaml(val):
+                    if isinstance(val, np.ndarray):
+                        if val.ndim == 2:
+                            return {i: row.tolist() for i, row in enumerate(val)}
+                        else:
+                            return val.tolist()
+                    return val
+
+                vars_serializable = {k: format_for_yaml(v) for k, v in vars.items()}
+
+                class InlineListDumper(yaml.SafeDumper):
+                    pass
+
+                def represent_inline_list(dumper, data):
+                    return dumper.represent_sequence('tag:yaml.org,2002:seq', data, flow_style=True)
+
+                InlineListDumper.add_representer(list, represent_inline_list)
+
+                # Dump to YAML
+                yaml.dump(vars_serializable, f, Dumper=InlineListDumper, default_flow_style=False)
+
+                # Dump metadata
+                metadata : Dict[str, Any] = {}
+                constraint = hybrid_system.domains[domain_name].get_constraint_by_name("all_joints_virtual_constraint")
+                if constraint:
+                    metadata["spline_order"] = constraint.bezier_degree
+
+                joint_names = list(robot.model.names)[2:]
+
+                # Custom Dumper to force just 'joint_order' to be inline
+                class FlowStyleList(list):
+                    pass
+
+                def represent_flow_style_list(dumper, data):
+                    return dumper.represent_sequence('tag:yaml.org,2002:seq', data, flow_style=True)
+
+                yaml.add_representer(FlowStyleList, represent_flow_style_list)
+                metadata["joint_order"] = FlowStyleList(joint_names)
+
+                yaml.dump(metadata, f, default_flow_style=False)
+
     def load_trajectory(self, filename):
         """Load trajectory data from a YAML file.
         
