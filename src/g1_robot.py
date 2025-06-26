@@ -1,6 +1,7 @@
 import numpy as np
 import pinocchio as pin
 from typing import Union, List
+import yaml
 from .robot import Robot
 
 
@@ -134,3 +135,19 @@ class G1Robot(Robot):
     def get_relabel_matrix(self) -> np.ndarray:
         """Get the relabel matrix for G1."""
         return self.relabel_matrix 
+    
+    def export_relabel_matrix(self, output_path="results/g1_relabel_matrix.yaml", 
+                             key_name="relabel_matrix", precision=6):
+        """
+        Build and export the relabel matrix to a YAML file with improved formatting.
+        """
+        R = self._build_relabel_matrix()
+        # Optionally round for compactness
+        R_rounded = np.round(R, precision)
+        # Convert to list for YAML
+        R_serializable = R_rounded.tolist()
+        # Structure as a dict for a top-level key
+        data = {key_name: R_serializable}
+        with open(output_path, "w") as f:
+            yaml.dump(data, f, default_flow_style=False)
+        print(f"Relabel matrix exported to {output_path} (key: {key_name})")

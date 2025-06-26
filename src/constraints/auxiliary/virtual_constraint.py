@@ -54,6 +54,11 @@ class JointVirtualConstraint(AuxiliaryConstraint):
             
         lb = np.zeros(constraint_size)
         ub = np.zeros(constraint_size)
+
+        #relax the velocity constraints
+        if enforce_velocity:
+            lb[self.n_constraints:] = -1e-3
+            ub[self.n_constraints:] = 1e-3
         
         super().__init__(
             name=name,

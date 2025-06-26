@@ -71,15 +71,8 @@ class DiscreteMap(Constraint):
         for i, frame_name in enumerate(self.contact_frames):
             fid = self.robot.model.getFrameId(frame_name)
             J6 = cpin.computeFrameJacobian(self.robot.cmodel, self.robot.cdata, q, fid, pin.LOCAL)
-            Jlin = J6[:3, :]  # take linear part
+            Jc_rows.append(J6)
 
-            if i == 0:  # toe → keep x, y, z
-                Jc_rows.append(Jlin[0, :])  # x
-                Jc_rows.append(Jlin[1, :])  # y
-                Jc_rows.append(Jlin[2, :])  # z
-            # elif i == 1:  # heel → keep x, z only
-            #     Jc_rows.append(Jlin[0, :])  # x
-            #     Jc_rows.append(Jlin[2, :])  # z
 
         Jc = ca.vertcat(*Jc_rows)  # shape: (5, nv)
 

@@ -1,15 +1,126 @@
 #!/usr/bin/env python3
-"""Simple example of Bezier trajectory export and usage."""
+"""Simple example of Bezier trajectory export and usage from YAML solution."""
 
 import os
 import numpy as np
 import matplotlib.pyplot as plt
+import yaml
+import argparse
 from src.g1_robot import G1Robot
 from src.export_utils import BezierTrajectoryExporter
 
 
+def load_yaml_solution(yaml_path):
+    """Load solution data from YAML file."""
+    with open(yaml_path, 'r') as file:
+        data = yaml.safe_load(file)
+    
+    # Extract key data
+    T = data['T'][0]  # Duration
+    bezier_coeffs = np.array(data['bezier_coeffs'])
+    joint_order = data['joint_order']
+    spline_order = data['spline_order']
+    
+    # Extract trajectory data
+    q_data = data['q']
+    v_data = data['v']
+    
+    # Convert to numpy arrays
+    num_nodes = len(q_data)
+    num_joints = len(joint_order)  # 21 actuated joints
+    
+    q_traj = np.zeros((num_joints, num_nodes))
+    v_traj = np.zeros((num_joints, num_nodes))
+    
+    # Extract only actuated joint data (skip floating base)
+    # G1 has 7 floating base DOFs + 21 actuated joints = 28 total
+    floating_base_size = 7  # 3 pos + 4 quat for floating base
+    vel_floating_base_size = 6  # 4 quat for floating base
+    for i in range(num_nodes):
+        # Skip floating base, take only actuated joints
+        start_idx = floating_base_size
+        end_idx = floating_base_size + num_joints
+        q_traj[:, i] = q_data[i][start_idx:end_idx]
+
+        vel_start_idx = vel_floating_base_size
+        vel_end_idx = vel_floating_base_size + num_joints
+        v_traj[:, i] = v_data[i][vel_start_idx:vel_end_idx]
+    
+    # Create solution dictionary similar to NPZ format
+    solution = {
+        'T': T,
+        'bezier_coeffs': bezier_coeffs,
+        'joint_order': joint_order,
+        'spline_order': spline_order,
+        'q_traj': q_traj,
+        'v_traj': v_traj,
+        'num_nodes': num_nodes,
+        'num_joints': num_joints
+    }
+    
+    return solution
+
+
+def fit_bezier_to_trajectory(trajectory, times, degree=5):
+    """Fit Bezier curve to trajectory data using least squares."""
+    from scipy.optimize import least_squares
+    
+    def bezier_function(t, coeffs):
+        """Evaluate Bezier curve at time t."""
+        n = len(coeffs) - 1
+        val = 0.0
+        for i, c in enumerate(coeffs):
+            # Bernstein polynomial
+            binom = np.math.comb(n, i)
+            val += c * binom * (t**i) * ((1-t)**(n-i))
+        return val
+    
+    def objective(coeffs):
+        """Objective function for least squares fitting."""
+        residuals = []
+        for i, t in enumerate(times):
+            predicted = bezier_function(t, coeffs)
+            residuals.append(predicted - trajectory[i])
+        return np.array(residuals)
+    
+    # Initial guess: linear interpolation
+    coeffs_init = np.linspace(trajectory[0], trajectory[-1], degree + 1)
+    
+    # Fit using least squares
+    result = least_squares(objective, coeffs_init)
+    return result.x
+
+
 def main():
-    """Simple Bezier export example."""
+    """Main function with command line argument parsing."""
+    parser = argparse.ArgumentParser(
+        description='Load YAML solution and plot Bezier trajectories'
+    )
+    parser.add_argument(
+        '--yaml-path', 
+        default='results/g1_solution.yaml',
+        help='Path to YAML solution file'
+    )
+    parser.add_argument(
+        '--fit-bezier', 
+        action='store_true',
+        default=False,
+        help=('Fit Bezier curves to trajectory data instead of using '
+              'existing coefficients')
+    )
+    parser.add_argument(
+        '--degree', 
+        type=int, 
+        default=5,
+        help='Bezier curve degree for fitting (default: 5)'
+    )
+    parser.add_argument(
+        '--output-dir', 
+        default='results',
+        help='Output directory for plots'
+    )
+    
+    args = parser.parse_args()
     
     # Set matplotlib backend for interactive display without Qt
     import matplotlib
@@ -21,171 +132,180 @@ def main():
     mesh_dir = repo_root + "/rsc/g1"
     
     g1 = G1Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
-    
-    # Load pre-solved solution
-    solution_path = "results/g1_raw_solution.npz"
-    
-    if not os.path.exists(solution_path):
-        print(f"Solution file {solution_path} not found!")
-        print("Please run g1_config_example.py first.")
+
+    # Load YAML solution
+    if not os.path.exists(args.yaml_path):
+        print(f"Solution file {args.yaml_path} not found!")
         return
     
-    print("=== Loading Solution ===")
-    data = np.load(solution_path, allow_pickle=True)
-    sol = data['solution'].item()
+    print("=== Loading YAML Solution ===")
+    solution = load_yaml_solution(args.yaml_path)
     
-    import pdb; pdb.set_trace()
+    # Extract data
+    T = solution['T']
+    bezier_coeffs = solution['bezier_coeffs']
+    joint_order = solution['joint_order']
+    spline_order = solution['spline_order']
+    q_traj = solution['q_traj']
+    v_traj = solution['v_traj']
+    num_nodes = solution['num_nodes']
+    num_joints = solution['num_joints']
+    
+    print(f"Trajectory duration: {T:.3f}s")
+    print(f"Number of nodes: {num_nodes}")
+    print(f"Number of joints: {num_joints}")
+    print(f"Bezier degree: {spline_order}")
+    
+    # Create time array
+    node_idx = np.arange(num_nodes)
+    times = node_idx / (num_nodes - 1) * T
+    
     # Create Bezier exporter
-    exporter = BezierTrajectoryExporter(g1, degree=5)
+    exporter = BezierTrajectoryExporter(g1, degree=spline_order)
     
-    # Get joint names
-    base_joints = 2  # G1 is fixed-base
-    joint_names = []
-    for i in range(g1.nj_act):
-        joint_id = i + base_joints
-        if joint_id < len(g1.model.names):
-            joint_names.append(g1.model.names[joint_id])
-        else:
-            joint_names.append(f"joint_{i}")
+    if args.fit_bezier:
+        print("\n=== Fitting Bezier Curves to Trajectory ===")
+        # Fit Bezier curves to the trajectory data
+        fitted_coeffs = np.zeros_like(bezier_coeffs)
+        
+        for i in range(num_joints):
+            joint_traj = q_traj[i, :]
+            # Normalize times to [0, 1] for Bezier fitting
+            t_norm = times / T
+            start_idx = i * (spline_order + 1)
+            end_idx = (i + 1) * (spline_order + 1)
+            fitted_coeffs[start_idx:end_idx] = \
+                fit_bezier_to_trajectory(joint_traj, t_norm, args.degree)
+        
+        bezier_coeffs = fitted_coeffs
+        print("Bezier curves fitted to trajectory data")
+    else:
+        print("\n=== Using Existing Bezier Coefficients ===")
     
-    # Export to YAML
-    print("\n=== Exporting to YAML ===")
-    output_path = "results/g1_bezier_trajectory.yaml"
-    exporter.export_trajectory_to_yaml(sol, output_path, joint_names)
+    # Reshape coefficients for plotting
+    control_points = bezier_coeffs.reshape((num_joints, spline_order + 1))
     
-    # Load back and test
-    print("\n=== Testing Loaded Trajectory ===")
-    trajectory_data = exporter.load_trajectory_from_yaml(output_path)
+    # Create plots
+    print("\n=== Creating Plots ===")
     
-    # Test evaluation at different times
-    domain_name = list(trajectory_data['domains'].keys())[0]
-    duration = trajectory_data['domains'][domain_name]['duration']
-    
-    print(f"Trajectory duration: {duration:.3f}s")
-    
-    # Evaluate at a few time points
-    test_times = [0.0, duration/2, duration]
-    for t in test_times:
-        positions = exporter.evaluate_trajectory_at_time(
-            trajectory_data, domain_name, t
-        )
-        print(f"t={t:.3f}s: {positions[:3]}...")  # Show first 3 joints
-    
-    # Create a simple plot
-    print("\n=== Creating Plot ===")
-    
-    # Get original trajectory data for comparison
-    domain_data = sol[domain_name]
-    x_traj = domain_data['x']
-    S = domain_data['S']
-    N = x_traj.shape[1]
-    original_times = np.linspace(0, S, N)
-    base_size = g1.FLOATING_POS if not g1.planar else g1.PLANAR_FLOATING_POS
-    original_joint_trajectories = x_traj[base_size:base_size+g1.nj_act, :]
-    
-    # Get control points for plotting
-    control_points = np.zeros((g1.nj_act, exporter.degree + 1))
-    for i, joint_name in enumerate(joint_names):
-        domain_joints = trajectory_data['domains'][domain_name]['joints']
-        joint_data = domain_joints[joint_name]
-        control_points[i, :] = joint_data['control_points']
-    
-    # Use the plot_trajectory_comparison function from export_utils
+    # Position comparison plot
     exporter.plot_trajectory_comparison(
-        original_joint_trajectories, 
+        q_traj, 
         control_points, 
-        original_times, 
-        joint_names, 
-        "results/g1_bezier_plot.png"
+        times, 
+        joint_order, 
+        f"{args.output_dir}/g1_bezier_position_comparison.png"
     )
     
-    # --- Velocity Comparison ---
-    # Extract original joint velocities (actuated joints only)
-    nq = g1.model.nq
-    print(f"Debug: nq={nq}, base_size={base_size}, "
-          f"g1.nj_act={g1.nj_act}")
-    print(f"Debug: x_traj shape={x_traj.shape}")
+    # Velocity comparison
+    print("\n=== Creating Velocity Comparison ===")
     
-    # Check array bounds
-    # For velocities, use base_size=6 (not 7) since velocities 
-    # don't use quaternions
-    velocity_base_size = 6  # 3 pos + 3 vel for floating base
-    start_idx = nq + velocity_base_size
-    end_idx = nq + velocity_base_size + g1.nj_act
-    print(f"Debug: velocity slice indices: {start_idx}:{end_idx}")
-    
-    if end_idx > x_traj.shape[0]:
-        print(f"Warning: end_idx {end_idx} exceeds x_traj rows "
-              f"{x_traj.shape[0]}")
-        # Adjust to fit within bounds
-        end_idx = x_traj.shape[0]
-        actual_nj = end_idx - start_idx
-        print(f"Adjusted to use {actual_nj} joints instead of {g1.nj_act}")
-    else:
-        actual_nj = g1.nj_act
-    
-    original_joint_velocities = x_traj[start_idx:end_idx, :]
-
-    # Compute Bezier velocities analytically at the same time points
+    # Compute Bezier velocities analytically
     def bezier_derivative(control_points, t):
-        # control_points: (degree+1,)
+        """Compute derivative of Bezier curve."""
         n = len(control_points) - 1
         dcp = n * (control_points[1:] - control_points[:-1])
-        # Evaluate Bezier of degree n-1 at t
         val = 0.0
         for i, cp in enumerate(dcp):
-            val += cp * exporter.bernstein_poly(t, i, n-1)
+            binom = np.math.comb(n-1, i)
+            val += cp * binom * (t**i) * ((1-t)**(n-1-i))
         return val
-
-    bezier_velocities = np.zeros_like(original_joint_velocities)
-    t_norms = (original_times - original_times[0]) / (original_times[-1] - original_times[0])
-    duration = original_times[-1] - original_times[0]
     
-    for j in range(actual_nj):
+    bezier_velocities = np.zeros_like(v_traj)
+    t_norms = times / T
+    
+    for j in range(num_joints):
         cp = control_points[j, :]
         for k, t in enumerate(t_norms):
-            # The derivative needs to be scaled by the duration
-            bezier_velocities[j, k] = bezier_derivative(cp, t) / duration
-
+            # Scale by duration since Bezier is parameterized on [0, 1]
+            bezier_velocities[j, k] = bezier_derivative(cp, t) / T
+    
     # Plot velocity comparison
-    n_cols = min(4, actual_nj)
-    n_rows = (actual_nj + n_cols - 1) // n_cols
+    n_cols = min(4, num_joints)
+    n_rows = (num_joints + n_cols - 1) // n_cols
     fig, axes = plt.subplots(n_rows, n_cols, figsize=(15, 3*n_rows))
+    
     if n_rows == 1:
         axes = [axes] if n_cols == 1 else axes
     else:
         axes = axes.flatten()
-    for j in range(actual_nj):
+    
+    for j in range(num_joints):
         ax = axes[j]
         ax.plot(
-            original_times, original_joint_velocities[j, :], 'ko-',
-            markersize=4, label='Opt Velocity', alpha=0.7
+            times, v_traj[j, :], 'ko-',
+            markersize=4, label='Original Velocity', alpha=0.7
         )
         ax.plot(
-            original_times, bezier_velocities[j, :], 'b-',
+            times, bezier_velocities[j, :], 'b-',
             label='Bezier Velocity'
         )
-        ax.set_title(f'{joint_names[j]}')
+        ax.set_title(f'{joint_order[j]}')
         ax.set_xlabel('Time (s)')
         ax.set_ylabel('Velocity (rad/s)')
         ax.legend()
         ax.grid(True, alpha=0.3)
-    for j in range(actual_nj, len(axes)):
+    
+    # Hide unused subplots
+    for j in range(num_joints, len(axes)):
         axes[j].set_visible(False)
+    
     plt.tight_layout()
     plt.savefig(
-        'results/g1_bezier_velocity_comparison.png',
+        f'{args.output_dir}/g1_bezier_velocity_comparison.png',
         dpi=300, bbox_inches='tight'
     )
     print(
-        'Velocity comparison plot saved to '
-        'results/g1_bezier_velocity_comparison.png'
+        f'Velocity comparison plot saved to '
+        f'{args.output_dir}/g1_bezier_velocity_comparison.png'
     )
+    
+    # Coefficient analysis plot
+    print("\n=== Creating Coefficient Analysis ===")
+    fig, axes = plt.subplots(n_rows, n_cols, figsize=(15, 3*n_rows))
+    
+    if n_rows == 1:
+        axes = [axes] if n_cols == 1 else axes
+    else:
+        axes = axes.flatten()
+    
+    for j in range(num_joints):
+        ax = axes[j]
+        coeffs = control_points[j, :]
+        ax.plot(range(len(coeffs)), coeffs, 'ro-', markersize=6)
+        ax.set_title(f'{joint_order[j]} - Bezier Coefficients')
+        ax.set_xlabel('Coefficient Index')
+        ax.set_ylabel('Value (rad)')
+        ax.grid(True, alpha=0.3)
+        
+        # Add coefficient values as text
+        for i, coeff in enumerate(coeffs):
+            ax.text(i, coeff, f'{coeff:.3f}',
+                    ha='center', va='bottom', fontsize=8)
+    
+    # Hide unused subplots
+    for j in range(num_joints, len(axes)):
+        axes[j].set_visible(False)
+    
+    plt.tight_layout()
+    plt.savefig(
+        f'{args.output_dir}/g1_bezier_coefficients.png',
+        dpi=300, bbox_inches='tight'
+    )
+    print(
+        f'Coefficient analysis plot saved to '
+        f'{args.output_dir}/g1_bezier_coefficients.png'
+    )
+    
     plt.show()
     
-    print("\n=== Export Complete ===")
-    print(f"Bezier trajectory: {output_path}")
-    print("Ready for robot control!")
+    print("\n=== Analysis Complete ===")
+    print(f"YAML solution loaded from: {args.yaml_path}")
+    if args.fit_bezier:
+        print("Bezier curves were fitted to trajectory data")
+    else:
+        print("Used existing Bezier coefficients from solution")
+    print("Plots saved to:", args.output_dir)
 
 
 if __name__ == "__main__":
