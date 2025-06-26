@@ -52,7 +52,7 @@ class TrajectoryManager:
                     if key != "q" and key != "v" and key != "u":
                         print(f"{key}: {value}")
                         vars[key] = u_traj[value[0]:value[1], :].T if key in hybrid_system.domains[domain_name].contact_frames else S[value[0]:value[1]]
-
+                import pdb; pdb.set_trace()
                 # Convert for YAML: represent 2D arrays as dicts with row indices
                 def format_for_yaml(val):
                     if isinstance(val, np.ndarray):

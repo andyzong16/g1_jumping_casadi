@@ -152,17 +152,18 @@ class TrajectoryOptimizer:
                                 self.opti.bounded(lb, constraint.evaluate(U[:, i]), ub)
                             )
                     elif constraint.get_constraint_type() == ConstraintType.AUXILIARY:
-                        if i == domain_node_ranges[name][0]:
+                        #check 
+                        # if i == domain_node_ranges[name][0]:
                             # Only set the auxiliary constraints once in a domain
-                            if constraint.is_equality:
-                                lb, ub = constraint.get_bounds()
-                                self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub))
-                            else:
-                                lb, ub = constraint.get_bounds()
-                                self.opti.subject_to(
+                        if constraint.is_equality:
+                            lb, ub = constraint.get_bounds()
+                            self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub))
+                        else:
+                            lb, ub = constraint.get_bounds()
+                            self.opti.subject_to(
 
-                                    self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub)
-                                )
+                                self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub)
+                            )
                     else:
                         raise NotImplementedError
 

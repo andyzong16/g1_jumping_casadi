@@ -76,16 +76,12 @@ class ConfigParser:
             for constraint_config in domain_config['constraints']:
                 if constraint_config.get('type') == 'virtual_constraint':
                     # Add Bezier coefficients for virtual constraints
-                    target_type = constraint_config.get('target_type', 'joint')
-                    if target_type == 'joint':
-                        target_joints = constraint_config.get('target_joints', [])
-                        # Handle "all" case - use all actuated joints
-                        if target_joints == "all":
-                            n_constraints = self.robot.nj_act
-                        else:
-                            n_constraints = len(target_joints)
-                    else:  # frame
-                        n_constraints = 3  # x, y, z for frame constraints
+                    target_joints = constraint_config.get('target_joints', [])
+                    # Handle "all" case - use all actuated joints
+                    if target_joints == "all":
+                        n_constraints = self.robot.nj_act
+                    else:
+                        n_constraints = len(target_joints)
                     
                     bezier_degree = constraint_config.get('bezier_degree', 5)
                     

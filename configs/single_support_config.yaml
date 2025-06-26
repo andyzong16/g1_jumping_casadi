@@ -19,7 +19,7 @@ domain:
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-0.2, -0.5, 0.5]
+      lower: [-0.2, -0.5, 0.6]
       upper: [1, 0.5, 1.2]
     
     # Domain time bounds
@@ -102,7 +102,7 @@ domain:
     
     - name: "domain_time"
       type: "domain_time"
-      active_nodes: "all"
+      active_nodes: "first"
       enabled: true
     
     - name: "friction_cone"
@@ -123,7 +123,7 @@ domain:
       target_type: "joint"
       target_joints: "all"  # Target all actuated joints
       bezier_degree: 5
-      enforce_velocity: true
+      enforce_velocity: false
       active_nodes: "all"
       enabled: true
 

@@ -34,6 +34,7 @@ def main():
     data = np.load(solution_path, allow_pickle=True)
     sol = data['solution'].item()
     
+    import pdb; pdb.set_trace()
     # Create Bezier exporter
     exporter = BezierTrajectoryExporter(g1, degree=5)
     
