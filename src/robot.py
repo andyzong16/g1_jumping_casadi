@@ -15,9 +15,14 @@ class Robot:
     def __init__(self, urdf_path, mesh_dir, planar=False):
         # Initialize Pinocchio model
         if planar:
-            self.model, self.collision_model, self.visual_model = pin.buildModelsFromUrdf(urdf_path, mesh_dir)
+            self.model, self.collision_model, self.visual_model = (
+                pin.buildModelsFromUrdf(urdf_path, mesh_dir)
+            )
         else:
-            self.model, self.collision_model, self.visual_model = pin.buildModelsFromUrdf(urdf_path, mesh_dir,pin.JointModelFreeFlyer())
+            self.model, self.collision_model, self.visual_model = (
+                pin.buildModelsFromUrdf(urdf_path, mesh_dir,
+                                       pin.JointModelFreeFlyer())
+            )
         self.data = self.model.createData()
 
         self.viz = None
@@ -28,7 +33,8 @@ class Robot:
         self.nq = self.model.nq
         self.nv = self.model.nv
 
-        # Note that for now we are only working with Euler angles for floating base robots.
+        # Note that for now we are only working with Euler angles for 
+        # floating base robots.
         self.planar = planar
 
         # Calculate number of actuated joints
@@ -73,14 +79,18 @@ class Robot:
         if self.viz is None:
             try:
                 # Try to create visualizer with error handling
-                self.viz = MeshcatVisualizer(self.model, self.collision_model, self.visual_model)
+                self.viz = MeshcatVisualizer(
+                    self.model, self.collision_model, self.visual_model
+                )
                 
                 # Use default settings that work well with SSH port forwarding
                 print("Starting meshcat viewer...")
-                self.viz.initViewer(open=True)  # This should work with port forwarding
+                # This should work with port forwarding
+                self.viz.initViewer(open=True)
                 self.viz.loadViewerModel()
                 print("Meshcat started successfully!")
-                print("If using SSH, make sure to forward port 7000 to your local machine")
+                print("If using SSH, make sure to forward port 7000 to your "
+                      "local machine")
                 print("Then open http://localhost:7000 in your browser")
                     
             except Exception as e:
@@ -93,6 +103,50 @@ class Robot:
         except Exception as e:
             print(f"Error displaying configuration: {e}")
             print("Skipping visualization.")
+
+    def add_stair_box(self, position=[0.3, 0, 0.075], 
+                      size=[0.4, 0.5, 0.15], 
+                      color=[0.8, 0.6, 0.4, 0.8]):
+        """Add a box representing a stair obstacle to the visualization.
+        
+        Args:
+            position: [x, y, z] position of the box center
+            size: [width, depth, height] dimensions of the box
+            color: [r, g, b, a] color with alpha transparency
+        """
+        if self.viz is None:
+            print("Visualizer not initialized. Call display_configuration "
+                  "first.")
+            return
+        
+        try:
+            # Access the meshcat viewer directly
+            viewer = self.viz.viewer
+            
+            # Create box geometry
+            import meshcat.geometry as g
+            import meshcat.transformations as tf
+            
+            # Create box mesh
+            box = g.Box(size)
+            
+            # Create material with color
+            material = g.MeshLambertMaterial(
+                color=color[:3], transparent=True, opacity=color[3]
+            )
+            
+            # Create transform matrix
+            transform = tf.translation_matrix(position)
+            
+            # Add to viewer
+            viewer["stair_box"].set_object(box, material)
+            viewer["stair_box"].set_transform(transform)
+            
+            print(f"Added stair box at position {position} with size {size}")
+            
+        except Exception as e:
+            print(f"Error adding stair box: {e}")
+            print("Stair visualization not available.")
 
     def display_trajectory(self, traj, dt):
         """Use meshcat to plot a trajectory on loop."""

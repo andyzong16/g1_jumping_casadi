@@ -1,5 +1,6 @@
 import os
 import numpy as np
+import argparse
 from src.g1_robot import G1Robot
 from src.optimizer import TrajectoryOptimizer
 from src.trajectory_manager import TrajectoryManager
@@ -10,16 +11,27 @@ from src.hybrid_systems.config_parser import ConfigParser
 def main():
     """Example using config file to create hybrid system."""
     
+    # Parse command line arguments
+    parser = argparse.ArgumentParser(
+        description='G1 Robot Trajectory Optimization'
+    )
+    parser.add_argument(
+        '--config', '-c',
+        default="configs/single_support_config.yaml",
+        help='Path to configuration file '
+             '(default: configs/single_support_config.yaml)'
+    )
+    args = parser.parse_args()
+    
     # Setup robot
     repo_root = os.environ.get("AMBER_TRAJ_OPT")
     urdf_path = repo_root + "/rsc/g1/g1_21j.urdf"
     mesh_dir = repo_root + "/rsc/g1"
 
-    config_path = "configs/single_support_config.yaml"
+    config_path = args.config
     
     # Use G1Robot instead of base Robot class
     g1 = G1Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
-   
 
     # Initial configuration
     q0 = pin.neutral(g1.model)
@@ -46,15 +58,15 @@ def main():
     print("desired_pos: ", desired_pos)
 
     # Create hybrid system from config file
-    parser = ConfigParser(g1)
-    config = parser.load_config(config_path)
+    config_parser = ConfigParser(g1)
+    config = config_parser.load_config(config_path)
     
     # Add relabel matrix to the edge configuration
     if 'edges' in config and len(config['edges']) > 0:
         config['edges'][0]['relabel_matrix'] = R.tolist()
     
     # Create hybrid system with modified config
-    hybrid_system = parser.create_hybrid_system_from_config(
+    hybrid_system = config_parser.create_hybrid_system_from_config(
         config, relabel_matrix={"impact": R}
     )
     
@@ -81,11 +93,11 @@ def main():
     print(f"Cost: {cost}")
     
     traj_manager = TrajectoryManager(g1)
-    traj_manager.export_trajectory(sol, hybrid_system, g1,"results/g1_solution.yaml")
+    traj_manager.export_trajectory(
+        sol, hybrid_system, g1, "results/g1_solution.yaml"
+    )
     # traj_manager.visualize_trajectory(sol, save_path="results/g1_solution.png")
 
-    
-    
     # Export raw solution for later debugging
     print("\n=== Exporting Raw Solution ===")
     solution_path = "results/g1_raw_solution.npz"
@@ -111,7 +123,18 @@ def main():
             time_value = float(S)
         dt = time_value / N
         print(f"Domain {domain_name}: {N} nodes, dt={dt:.3f}s")
-        g1.display_trajectory(domain_data['x'], dt)
         
+        # Check if this is a stair configuration and add stair box
+        if "stair" in config_path.lower():
+            print("Detected stair configuration - adding stair box "
+                  "visualization")
+            # Initialize visualizer first
+            g1.display_configuration(domain_data['x'][:g1.nq, 0])
+            # Add stair box
+            g1.add_stair_box()
+        
+        g1.display_trajectory(domain_data['x'], dt)
+
+
 if __name__ == "__main__":
     main() 
