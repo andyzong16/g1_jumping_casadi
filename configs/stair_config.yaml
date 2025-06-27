@@ -165,7 +165,7 @@ domain:
       enabled: true
       frame: "left_toe"
       axes: [2]
-      lower_bound: [0.0]
+      lower_bound: [-0.2]
       upper_bound: [1.0]
 
     - name: "swing_heel_clearance"
@@ -174,7 +174,7 @@ domain:
       enabled: true
       frame: "left_heel"
       axes: [2]
-      lower_bound: [0.0]
+      lower_bound: [-0.2]
       upper_bound: [1.0]
 
     - name: "step_length"
@@ -206,6 +206,15 @@ domain:
         lb: 0.09  # back half-length (m)
         La: 0.085  # left half-width (m)
         Lb: 0.085  # right half-width (m)
+
+    - name: "swing_foot_collision"
+      type: "swing_foot_collision"
+      active_nodes: "all"
+      enabled: true
+      swing_frames: ["left_toe", "left_heel"]
+      stair_position: [0.3, 0, 0.075]
+      stair_size: [0.4, 0.5, 0.15]
+      safety_margin: 0.05
 
   # Costs to include
   costs:
