@@ -94,6 +94,14 @@ class G1Robot(Robot):
         # ----------------------------
         base_offset = 7
 
+        #ignore the first corrdinate
+        # for v, x,y,z,roll,pitch,yaw
+        # idx_y = 2
+        # idx_roll=4
+        # idx_yaw=6
+        # R[idx_y,idx_y] = -1
+        # R[idx_roll,idx_roll] = -1
+        # R[idx_yaw,idx_yaw] = -1
         # ----------------------------
         # LEG relabeling
         # ----------------------------

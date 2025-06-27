@@ -13,6 +13,7 @@ from src.constraints.input.contact_force_limit import ContactForceLimitConstrain
 from src.constraints.state.joint_limit import JointLimitConstraints
 from src.constraints.state.com_position import CoMPositionConstraint
 from src.constraints.input.zmp import ZMPConstraint
+from src.constraints.dynamics.accelerations import JointAcceleration
 
 # --- Generic Constraint Factory ---
 
@@ -239,6 +240,38 @@ def _create_zmp_constraint(robot, config: Dict, domain, **kwargs):
         parameters=parameters
     )
 
+def _create_joint_acceleration_constraint(robot, config: Dict, domain, **kwargs):
+    """Create joint acceleration constraint."""
+    joint_idx = config.get('joint_idx')
+    if joint_idx is None:
+        print("Warning: joint_idx not specified for joint_acceleration constraint")
+        return None
+    
+    if joint_idx == "all":
+        joint_idx = list(range(robot.nj_act))
+    
+    # Get acceleration bounds from config or domain bounds
+    acceleration_bounds = domain.config_bounds.get('acceleration', {})
+    lb = config.get('lb', acceleration_bounds.get('lower', -10.0))
+    ub = config.get('ub', acceleration_bounds.get('upper', 10.0))
+    
+    # Convert bounds to arrays if we have multiple joints
+    if isinstance(joint_idx, list) and len(joint_idx) > 1:
+        if isinstance(lb, (int, float)):
+            lb = np.ones(len(joint_idx)) * lb
+        if isinstance(ub, (int, float)):
+            ub = np.ones(len(joint_idx)) * ub
+    
+    return JointAcceleration(
+        name=config['name'],
+        robot=robot,
+        index_key=domain.index_key,
+        joint_idx=joint_idx,
+        lb=lb,
+        ub=ub,
+        parameters={"nodes": domain.num_nodes}
+    )
+
 # --- The Main Factory Map ---
 
 # A map from constraint type names to their creation functions.
@@ -254,6 +287,7 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "joint_limit": _create_joint_limit_constraint,
     "virtual_constraint": _create_virtual_constraint,
     "zmp": _create_zmp_constraint,
+    "joint_acceleration": _create_joint_acceleration_constraint,
     
     # Constraints that can use the generic factory
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),

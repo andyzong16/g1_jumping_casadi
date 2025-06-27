@@ -125,12 +125,18 @@ class TrajectoryOptimizer:
                 # --------------------------------- #
                 # Get the constraints at this node:
                 constraints = domain.get_constraints_for_node(i)
+   
                 # Iterate through the constraints for this node
                 for constraint in constraints:
                     if constraint.get_constraint_type() == ConstraintType.DYNAMICS:
                         if i < domain_node_ranges[name][1]-1:
                             self.opti.subject_to(
                                 constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(nstates)
+                            )
+                    elif constraint.get_constraint_type() == ConstraintType.ACCELERATIONS:
+                        if i < domain_node_ranges[name][1]-1:
+                            self.opti.subject_to(
+                                constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(self.robot.nj_act)
                             )
                     elif constraint.get_constraint_type() == ConstraintType.STATE:
                         if constraint.is_equality:

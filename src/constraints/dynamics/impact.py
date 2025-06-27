@@ -41,18 +41,8 @@ class DiscreteMap(Constraint):
         return ConstraintType.DYNAMICS
     
      
-    def velocity_reset_map(self, q, dq_minus):
-        """
-        Plastic impact velocity reset.
-        Parameters
-        ----------
-        q         : (nq,)  pre-impact generalized coordinates
-        dq_minus  : (nv,)  pre-impact generalized velocities
-        Returns
-        -------
-        dq_plus   : (nv,)  post-impact generalized velocities
-        Delta     : (nq,nq) reset (projection) matrix  s.t. q_plus = Delta @ q_minus
-        """
+    def velocity_reset_map(self, q):
+        """Plastic impact velocity reset."""
 
         # --- 1. Inertia matrix ---------------------------------------------------
         # pin.computeMassMatrix returns an np.ndarray; convert to CasADi DM
@@ -101,7 +91,7 @@ class DiscreteMap(Constraint):
         q_post = self.R @ q
 
         # --- 2. Velocity reset -------------------------------------------------
-        Delta_q = self.velocity_reset_map(q, dq)
+        Delta_q = self.velocity_reset_map(q)
 
         # --- 3. Chain rule: dq⁺ = ∂R/∂q ⋅ Δ ⋅ dq⁻ ------------------------------
         dq_post = self.Rv @ Delta_q @ dq

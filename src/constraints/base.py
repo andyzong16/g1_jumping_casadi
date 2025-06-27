@@ -19,6 +19,7 @@ class ConstraintType(Enum):
     STATE = "state"  # function signature (x, u, S)
     INPUT = "input"  # function signature (u)
     AUXILIARY = "auxilary"  # function signature (S)
+    ACCELERATIONS = "accelerations"  # function signature (x_k, u, x_k+1, S)
 
 class Constraint(ABC):
     """Abstract base class for constraints."""

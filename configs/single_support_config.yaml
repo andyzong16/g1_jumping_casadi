@@ -14,12 +14,12 @@ domain:
     # Torque limits are now read from URDF file
     # Velocity limits (for all actuated joints)
     velocity:
-      lower: -1.0
-      upper: 1.0
+      lower: -1.57
+      upper: 1.57
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-0.2, -0.5, 0.6]
+      lower: [-0.2, -0.5, 0.7]
       upper: [1, 0.5, 1.2]
     
     # Domain time bounds
@@ -61,6 +61,13 @@ domain:
       active_nodes: "all"
       enabled: true
     
+    - name: "accelerations"
+      type: "joint_acceleration"
+      active_nodes: "last"
+      enabled: false
+      joint_idx: "all"
+      lb: -50.0
+      ub: 50.0
 
     - name: "com_position"
       type: "com_position"
@@ -83,10 +90,10 @@ domain:
       custom_limits:
         # Arm joint limits using group name
         - joint_group: "arm"  # Will use g1.arm_idx
-          lb: [0.05, 0.20, -0.1, 0.8,
-               0.05, -0.27, -0.1, 0.8]
-          ub: [0.1, 0.27, 0, 1.2,
-               0.1, -0.20, 0, 1.2]
+          lb: [0.0, 0.20, -0.1, 0.8,
+               0.0, -0.27, -0.1, 0.8]
+          ub: [0.2, 0.27, 0, 1.2,
+               0.2, -0.20, 0, 1.2]
         
         # Waist joint limit using group name
         - joint_group: "waist"  # Will use g1.waist_idx
@@ -204,7 +211,7 @@ domain:
   costs:
     - name: "torque_minimization"
       type: "torque_cost"
-      weight: 0.001
+      weight: 0.01
       active_nodes: "all"
       enabled: true  # Disabled by default
     
