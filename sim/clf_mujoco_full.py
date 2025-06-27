@@ -98,24 +98,32 @@ class CLFVirtualConstraint:
         self.traj_gen = trajectory_generator
         self.joint_indices = joint_indices
     
-    def __call__(self, q, tau):
+    def __call__(self, q_joints, tau):
         """Compute virtual constraint output y = q - q_desired(tau)."""
         q_desired = self.traj_gen.evaluate_bezier(tau, order=0)
-        return q[self.joint_indices] - q_desired[self.joint_indices]
-
+        # Use the joint indices to extract the correct joints from q
+        return q_joints - q_desired
+    
+    def jacobian(self,q):
+        # maybe I should passing only actuated joint and return eye? concate zero 
+        #for floating base at the beginning
+        
+        return np.concatenate([np.zeros((len(self.joint_indices),6)), np.eye(len(self.joint_indices))],axis=1)
 
 class CLFPhaseVariable:
     """Phase variable function for CLF controller."""
     
     def __init__(self, step_period: float):
         self.step_period = step_period
+        self.current_time = 0.0  # Will be updated during simulation
     
-    def __call__(self, q, t=None):
-        """Compute phase variable tau from time."""
-        if t is None:
-            # Use current simulation time
-            return 0.0  # Placeholder - will be set in simulation loop
-        return (t % self.step_period) / self.step_period
+    def set_time(self, t):
+        """Update the current time for phase computation."""
+        self.current_time = t
+    
+    def __call__(self, q):
+        """Compute phase variable tau from current time."""
+        return (self.current_time % self.step_period) / self.step_period
 
 
 class FullCLFMujocoSimulation:
@@ -149,7 +157,8 @@ class FullCLFMujocoSimulation:
         self._initialize_robot_to_trajectory()
         
         # Setup joint mapping (assuming joint order matches)
-        self.joint_indices = list(range(self.mj_model.nu))  # All actuated joints
+        # Joint indices start at 7 (after base position/orientation)
+        self.joint_indices = list(range(7, 7 + self.mj_model.nu))  # All actuated joints
         
         # Create virtual constraint and phase variable functions
         self.virtual_constraint = CLFVirtualConstraint(self.traj_gen, self.joint_indices)
@@ -273,11 +282,16 @@ class FullCLFMujocoSimulation:
                 return
             
             print(f"Loading Pinocchio model from: {urdf_path}")
-            self.pin_model = pin.buildModelFromUrdf(urdf_path)
+            # Define mesh directory for Pinocchio
+            repo_root = os.environ.get("AMBER_TRAJ_OPT")    
+            mesh_dir = os.path.join(repo_root, "rsc/g1")
+            self.pin_model, self.collision_model, self.visual_model = (
+                pin.buildModelsFromUrdf(urdf_path, mesh_dir,
+                                       pin.JointModelFreeFlyer())
+            )
             self.pin_data = pin.Data(self.pin_model)
             
             # Create CLF parameters using XML gains
-            num_outputs = len(self.joint_indices)
             clf_params = CLFQPParams(
                 kp=self.kp,  # Use XML gains
                 kd=self.kd,  # Use XML gains
@@ -337,11 +351,14 @@ class FullCLFMujocoSimulation:
             try:
                 # Use full CLF controller
                 # Extract joint positions and velocities (skip base)
-                q_joints = q[7:]  # Skip base position/orientation
-                dq_joints = dq[6:]  # Skip base velocity
+                # q_joints = q[7:]  # Skip base position/orientation
+                # dq_joints = dq[6:]  # Skip base velocity
+                
+                # Update phase variable function with current time
+                self.phase_variable.set_time(self.current_time)
                 
                 # Compute CLF control
-                torque = self.clf_controller.compute_control(q_joints, dq_joints)
+                torque = self.clf_controller.compute_control(q, dq)
                 
                 # Ensure torque is the right shape
                 if len(torque) != self.mj_model.nu:

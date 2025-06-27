@@ -9,15 +9,22 @@ from typing import Sequence
 import numpy as np
 import casadi as ca
 import pinocchio as pin
+import pinocchio.casadi as cpin
 
 
 @dataclass
 class CLFQPParams:
-    kp: float = 100.0          # proportional gain for desired dyn
-    kd: float = 2.0 * np.sqrt(100.0)
+    kp: np.ndarray = None          # proportional gain for desired dyn
+    kd: np.ndarray = None          # derivative gain for desired dyn
     alpha: float = 20.0            # CLF decay rate  (dotV <= -alpha V)
     u_min: Sequence[float] = None
     u_max: Sequence[float] = None
+    
+    def __post_init__(self):
+        if self.kp is None:
+            self.kp = np.array([100.0])
+        if self.kd is None:
+            self.kd = np.array([20.0])
 
 
 class CLFQPController:
@@ -39,12 +46,16 @@ class CLFQPController:
         virtual_constraint_fun: (q, τ) -> y  (Rⁿ × R → Rᵖ)
         phase_variable_fun    : (q)    -> τ  (Rⁿ → R)   monotonic in step
         """
-        self.model, self.params = model, params
+        self.params = params
+        self.model = cpin.Model(model)
+        
+        self.data = self.model.createData()
         self.vc_fun = virtual_constraint_fun
         self.phase_fun = phase_variable_fun
 
         self.nv = model.nv
-        self.np = model.nv  # full torque input assumed; edit for under-actuation
+        self.nj_act = model.nv - 6  # number of actuated joints (excluding base)
+        self.np = self.nj_act   # output dimension matches actuated joints
 
         # ----------------------------------------------------------------------
         # Pre-compute Lyapunov matrix P from desired linear error dynamics
@@ -53,6 +64,8 @@ class CLFQPController:
              [-np.diag(params.kp), -np.diag(params.kd)]]
         )
         Q = np.eye(A.shape[0])
+
+        
         # solve Aᵀ P + P A = -Q
         from scipy.linalg import solve_continuous_lyapunov
         self.P = solve_continuous_lyapunov(A.T, -Q)
@@ -66,10 +79,21 @@ class CLFQPController:
     # --------------------------------------------------------------------------
 
     def compute_control(self, q, dq):
-        """Return torque vector u (np.ndarray, shape=(nv,))."""
-        x = np.concatenate([q, dq])
-        sol = self.qp_solver(x0=x)
-        return np.array(sol["x"]).squeeze()[: self.nv]
+        p_val = np.concatenate([q, dq])
+        u0 = np.zeros((self.nj_act, 1))
+
+        sol = self.qp_solver(
+            x0=u0,
+            p=p_val,
+            lbx=self.params.u_min,
+            ubx=self.params.u_max,
+            lbg=-np.inf,
+            ubg=0.0
+        )
+        return np.array(sol["x"]).squeeze()
+
+
+
 
     # --------------------------------------------------------------------------
     # Internal helpers
@@ -77,16 +101,23 @@ class CLFQPController:
 
     def _build_casadi_controller(self):
         """Generate symbolic CLF-QP and wrap in a callable CasADi function."""
-        nv = self.nv
-        # ----- symbols ---------------------------------------------------------
-        q_sym = ca.SX.sym("q", nv)
-        dq_sym = ca.SX.sym("dq", nv)
-        u_sym = ca.SX.sym("u", nv)
 
+        nv = self.model.nv
+        nq = self.model.nq
+        nj_act = nq-7
+        # ----- symbols ---------------------------------------------------------
+        q_sym = ca.SX.sym("q", nq)
+        dq_sym = ca.SX.sym("dq", nv)
+        u_sym = ca.SX.sym("u", nj_act)
+
+ 
         # phase & output --------------------------------------------------------
         tau = self.phase_fun(q_sym)                  # scalar phase variable
-        y   = self.vc_fun(q_sym, tau)               # ℝᵖ outputs
-        dy  = ca.jacobian(y, q_sym) @ dq_sym
+        y   = self.vc_fun(q_sym[7:], tau)               # ℝᵖ outputs
+        
+        # Compute Jacobian with respect to full state
+        dy = self.vc_fun.jacobian(q_sym) @ dq_sym
+        
 
         z = ca.vertcat(y, dy)                       # error state
 
@@ -95,70 +126,53 @@ class CLFQPController:
         dVdq = ca.gradient(V, q_sym)
         dVddq = ca.gradient(V, dq_sym)
 
+
         # ----- dynamics --------------------------------------------------------
         # USER-SUPPLIED call: replace with your own inverse dynamics wrapper.
         # ----------------------------------------------------------------------
         #   pin.computeABCD returns   M(q), h(q,dq), S (actuator map)
         # ----------------------------------------------------------------------
-        M = pin.crba(self.model, pin.Data(self.model), q_sym)
-        h = pin.nonLinearEffects(self.model, pin.Data(self.model), q_sym, dq_sym)
+        # Use correct Pinocchio functions
+        Minv = cpin.computeMinverse(self.model, self.data, q_sym)
+        h = cpin.computeCoriolisMatrix(self.model, self.data, q_sym, dq_sym) @ dq_sym
+        h += cpin.computeGeneralizedGravity(self.model, self.data, q_sym)
 
         # affine dynamics  ddq = M⁻¹ (u - h)
-        Minv = ca.inv(M)
-        f = ca.vertcat(dq_sym, Minv @ (-h))          # drift
-        g = ca.vertcat(ca.SX.zeros((nv, nv)), Minv)  # act map
 
-        LfV = ca.dot(dVdq, dq_sym) + ca.dot(dVddq, Minv @ (-h))
-        LgV = ca.mtimes([dVddq, Minv])               # row vector × matrix
+        # f = ca.vertcat(dq_sym, Minv @ (-h))          # drift
+        # g = ca.vertcat(ca.SX.zeros((nv, nv)), Minv)  # act map
+
+        LfV = ca.dot(dVdq[7:], dq_sym[6:]) + ca.dot(dVddq, Minv @ (-h))
+        LgV = ca.mtimes([dVddq.T, Minv])               # row vector × matrix
 
         # ----- QP cost ---------------------------------------------------------
-        u_ff = ca.SX.zeros((nv, 1))                  # feed-forward, use 0 or precomp.
+        u_ff = ca.SX.zeros((nj_act, 1))               # feed-forward, use 0 or precomp.
+        #need a selection matrix here?
+        #like 0 for floating based and 1 for actuated joints
+        B = ca.SX.zeros((nv, nj_act))
+        B[6:,:] = ca.SX.eye(nj_act)
         obj = ca.sumsqr(u_sym - u_ff)
 
-        # QP constraint:  LfV + LgV u + c V <= 0
-        clf_con = LfV + ca.mtimes(LgV, u_sym) + self.params.c * V
+        # QP constraint:  LfV + LgV u + alpha V <= 0
+        clf_con = LfV + ca.mtimes(LgV, B @ u_sym) + self.params.alpha * V
 
-        # bounds
-        u_min = self.params.u_min if self.params.u_min is not None else [-1e6] * nv
-        u_max = self.params.u_max if self.params.u_max is not None else [1e6] * nv
 
-        nlp = {"x": u_sym, "f": obj, "g": clf_con}
-        opts = {"lbg": -ca.inf, "ubg": 0.0, "lbx": u_min, "ubx": u_max}
+
+
+        p = ca.vertcat(q_sym, dq_sym)
+        nlp = {
+            "x": u_sym,
+            "p": p,           # <- parameter vector!
+            "f": obj,
+            "g": clf_con
+        }
+        opts = {
+            "verbose": False,       # optional
+            "print_time": False     # optional
+        }
         self.qp_solver = ca.qpsol("solver", "qpoases", nlp, opts)
 
-# ------------------------------------------------------------------------------
-# EXAMPLE STUBS (replace with your robot-specific code)
-# ------------------------------------------------------------------------------
+        
 
-def time_phase_variable(q,t,T):
-    return t/T
 
-def joint_virtual_constraint(q, tau):
-    """
-    Simple 1-DoF output: knee angle follows a Bézier curve of tau.
-    For p>1 just stack outputs with ca.vertcat().
-    """
-    #load from bezier or something?
-    q_desired = q
-    return q[knee_idx] - B
 
-# ------------------------------------------------------------------------------
-# USAGE
-# ------------------------------------------------------------------------------
-
-if __name__ == "__main__":
-    urdf_path = "path/to/your_robot.urdf"
-    model = pin.buildModelFromUrdf(urdf_path)
-    ctrl  = CLFQPController(
-        model,
-        virtual_constraint_fun=joint_virtual_constraint,
-        phase_variable_fun=time_phase_variable,
-        params=CLFQPParams(kp=np.array([100.0]), kd=np.array([20.0]), c=10.0,
-                           u_min=[-100], u_max=[100]),
-    )
-    # dummy state
-    q0 = pin.neutral(model)
-    dq0 = np.zeros(model.nv)
-    u = ctrl.compute_control(q0, dq0)
-    #store the trajectory and visualize it in meshcat, plot it, etc.
-    print("Torque command:", u)
