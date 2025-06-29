@@ -19,13 +19,13 @@ domain:
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-0.2, -0.5, 0.6]
+      lower: [-0.2, -0.5, 0.5]
       upper: [1, 0.5, 1.2]
     
     # Domain time bounds
     domain_time:
-      min_time: 0.7
-      max_time: 0.7
+      min_time: 0.9
+      max_time: 0.9
     
     contact_force:
       lower: [-100, -100, 0.0, -80, -100, -40]
@@ -165,8 +165,17 @@ domain:
       enabled: true
       frame: "left_toe"
       axes: [2]
-      lower_bound: [-0.2]
+      lower_bound: [-0.15]
       upper_bound: [1.0]
+
+    - name: "init_swing_foot_pos"
+      type: "frame_position"
+      active_nodes: "first"
+      enabled: true
+      frame: "left_toe"
+      axes: [2]
+      lower_bound: [-0.15]
+      upper_bound: [-0.15]
 
     - name: "swing_heel_clearance"
       type: "frame_position"
@@ -174,7 +183,7 @@ domain:
       enabled: true
       frame: "left_heel"
       axes: [2]
-      lower_bound: [-0.2]
+      lower_bound: [-0.15]
       upper_bound: [1.0]
 
     - name: "step_length"
@@ -184,8 +193,8 @@ domain:
       frame1: "right_toe"
       frame2: "left_toe"
       axes: [0,1,2]  # Only constrain x-axis (forward direction)
-      lb: [0.2,0.25,0.15]  # Minimum step length (meters) - REQUIRED
-      ub: [0.4,0.25,0.2]  # Maximum step length (meters) - REQUIRED
+      lb: [0.3,0.25,0.15]  # Minimum step length (meters) - REQUIRED
+      ub: [0.3,0.25,0.15]  # Maximum step length (meters) - REQUIRED
 
     - name: "swing_y"
       type: "step_length"
@@ -197,24 +206,50 @@ domain:
       lb: [0.25]  # Minimum step length (meters) - REQUIRED
       ub: [0.25] 
 
+    #TODO: check if the center of the frame is an issue
     - name: "zmp_constraint"
       type: "zmp"
       active_nodes: "all"
-      enabled: true
+      enabled: false
       foot_dimensions:
         la: 0.09  # front half-length (m)
         lb: 0.09  # back half-length (m)
         La: 0.085  # left half-width (m)
         Lb: 0.085  # right half-width (m)
 
-    - name: "swing_foot_collision"
-      type: "swing_foot_collision"
-      active_nodes: "all"
+
+    # Sigmoid stair constraint using smooth step approximation
+    - name: "swing_foot_stair"
+      type: "sigmoid_stair"
+      active_nodes: "all_except_ends"
       enabled: true
-      swing_frames: ["left_toe", "left_heel"]
-      stair_position: [0.3, 0, 0.075]
-      stair_size: [0.4, 0.5, 0.15]
-      safety_margin: 0.05
+      frame: "left_toe"
+      step_x: [-0.15, 0.15]  # x positions of step transitions
+      step_height: 0.15    # height of each step
+      steepness: 1000.0    # steepness factor for sigmoid
+      safety_margin: 0.01 # extra clearance above stair
+
+    - name: "swing_foot_stair"
+      type: "sigmoid_stair"
+      active_nodes: [2,3,4]
+      enabled: true
+      frame: "left_toe"
+      step_x: [-0.15, 0.15]  # x positions of step transitions
+      step_height: 0.15    # height of each step
+      steepness: 1000.0    # steepness factor for sigmoid
+      safety_margin: 0.03 # extra clearance above stair
+
+    # Sigmoid stair constraint for heel
+    - name: "swing_heel_stair"
+      type: "sigmoid_stair"
+      active_nodes: "all_except_ends"
+      enabled: true
+      frame: "left_heel"
+      step_x: [-0.15, 0.15]  # x positions of step transitions
+      step_height: 0.15    # height of each step
+      steepness: 1000.0    # steepness factor for sigmoid
+      safety_margin: 0.01  # extra clearance above stair
+
 
   # Costs to include
   costs:

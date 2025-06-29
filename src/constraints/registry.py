@@ -14,9 +14,10 @@ from src.constraints.state.joint_limit import JointLimitConstraints
 from src.constraints.state.com_position import CoMPositionConstraint
 from src.constraints.input.zmp import ZMPConstraint
 from src.constraints.dynamics.accelerations import JointAcceleration
-from src.constraints.state.collision import (
-    SwingFootCollisionConstraint, CollisionConstraint
-)
+
+
+# Import all cost types
+from src.cost import COST_FACTORY_MAP
 
 # --- Generic Constraint Factory ---
 
@@ -276,23 +277,6 @@ def _create_joint_acceleration_constraint(robot, config: Dict, domain, **kwargs)
         parameters={"nodes": domain.num_nodes}
     )
 
-def _create_swing_foot_collision_constraint(robot, config: Dict, domain, **kwargs):
-    """Create swing foot collision constraint for stair avoidance."""
-    swing_frames = config.get('swing_frames', ["left_toe", "left_heel"])
-    stair_position = config.get('stair_position', [0.3, 0, 0.075])
-    stair_size = config.get('stair_size', [0.4, 0.5, 0.15])
-    safety_margin = config.get('safety_margin', 0.05)
-    
-    return SwingFootCollisionConstraint(
-        name=config['name'],
-        robot=robot,
-        swing_frames=swing_frames,
-        stair_position=stair_position,
-        stair_size=stair_size,
-        index_key=domain.index_key,
-        safety_margin=safety_margin
-    )
-
 # --- The Main Factory Map ---
 
 # A map from constraint type names to their creation functions.
@@ -309,7 +293,6 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "virtual_constraint": _create_virtual_constraint,
     "zmp": _create_zmp_constraint,
     "joint_acceleration": _create_joint_acceleration_constraint,
-    "swing_foot_collision": _create_swing_foot_collision_constraint,
     
     # Constraints that can use the generic factory
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),
@@ -317,5 +300,5 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "frame_position": functools.partial(_create_generic_constraint, constraint_class=FramePositionConstraint),
     "step_length": functools.partial(_create_generic_constraint, constraint_class=StepLengthConstraint),
     "com_position": functools.partial(_create_generic_constraint, constraint_class=CoMPositionConstraint),
-    "collision": functools.partial(_create_generic_constraint, constraint_class=CollisionConstraint),
+    "sigmoid_stair": functools.partial(_create_generic_constraint, constraint_class=SigmoidStairConstraint),
 }

@@ -1,5 +1,5 @@
 from .base_limit import BaseLimitConstraints
-from .collision import CollisionConstraint, SwingFootCollisionConstraint
+from .stair_foot_clearance import SigmoidStairConstraint
 from .fixed_state import FixedStateConstraint
 from .frame_orientation import FrameOrientationConstraint
 from .frame_position import FramePositionConstraint
@@ -12,8 +12,6 @@ from .velocity_limit import VelocityLimitConstraint
 
 __all__ = [
     "BaseLimitConstraints",
-    "CollisionConstraint",
-    "SwingFootCollisionConstraint",
     "FixedStateConstraint",
     "FrameOrientationConstraint",
     "FramePositionConstraint",
@@ -23,4 +21,5 @@ __all__ = [
     "SwingTrajectoryConstraint",
     "UnilateralConstraint",
     "VelocityLimitConstraint",
+    "SigmoidStairConstraint"
 ]

@@ -102,7 +102,8 @@ class ConfigParser:
                     constraint_config, domain, x0, desired_pos, desired_ori, reference
                 )
                 if constraint:
-                    active_nodes = constraint_config.get('active_nodes', 'all')
+                    active_nodes_spec = constraint_config.get('active_nodes', 'all')
+                    active_nodes = self._parse_active_nodes(active_nodes_spec, domain.num_nodes)
                     if isinstance(constraint, list):
                         for c in constraint:
                             domain.add_constraint(c, active_nodes)
@@ -113,7 +114,8 @@ class ConfigParser:
             if cost_config.get('enabled', True):
                 cost = self._create_cost_from_config(cost_config, domain, x0, reference)
                 if cost:
-                    active_nodes = cost_config.get('active_nodes', 'all')
+                    active_nodes_spec = cost_config.get('active_nodes', 'all')
+                    active_nodes = self._parse_active_nodes(active_nodes_spec, domain.num_nodes)
                     domain.add_cost(cost, active_nodes)
         
         return domain
@@ -210,6 +212,45 @@ class ConfigParser:
             x0=x0, 
             reference=reference
         )
+
+    def _parse_active_nodes(self, active_nodes_spec, num_nodes):
+        """Parse active_nodes specification into a list of node indices.
+        
+        Args:
+            active_nodes_spec: Can be:
+                - "all": all nodes [0, 1, 2, ..., num_nodes-1]
+                - "first": only first node [0]
+                - "last": only last node [num_nodes-1]
+                - "all_except_first": all nodes except first [1, 2, ..., num_nodes-1]
+                - "all_except_last": all nodes except last [0, 1, ..., num_nodes-2]
+                - "all_except_ends": all nodes except first and last [1, 2, ..., num_nodes-2]
+                - list of integers: specific node indices
+            num_nodes: Total number of nodes in the domain
+            
+        Returns:
+            List of active node indices
+        """
+        if isinstance(active_nodes_spec, list):
+            return active_nodes_spec
+        elif isinstance(active_nodes_spec, str):
+            if active_nodes_spec == "all":
+                return list(range(num_nodes))
+            elif active_nodes_spec == "first":
+                return [0]
+            elif active_nodes_spec == "last":
+                return [num_nodes - 1]
+            elif active_nodes_spec == "all_except_first":
+                return list(range(1, num_nodes))
+            elif active_nodes_spec == "all_except_last":
+                return list(range(num_nodes - 1))
+            elif active_nodes_spec == "all_except_ends":
+                return list(range(1, num_nodes - 1))
+            else:
+                print(f"Warning: Unknown active_nodes specification '{active_nodes_spec}', using 'all'")
+                return list(range(num_nodes))
+        else:
+            print(f"Warning: Invalid active_nodes specification '{active_nodes_spec}', using 'all'")
+            return list(range(num_nodes))
 
 def create_hybrid_system_from_config_file(config_path: Union[str, Path], 
                                          robot: Robot, x0: np.ndarray, 

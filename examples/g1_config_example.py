@@ -130,10 +130,16 @@ def main():
                   "visualization")
             # Initialize visualizer first
             g1.display_configuration(domain_data['x'][:g1.nq, 0])
-            # Add stair box
-            g1.add_stair_box()
+            # Add three stair boxes
+            g1.add_three_stair_boxes()  # Add three stair boxes with dark brown color
         
+        # Display the trajectory
         g1.display_trajectory(domain_data['x'], dt)
+        
+        # Optionally save the animation to a video file
+        # Uncomment the following lines to save the animation:
+        g1.save_trajectory_animation(domain_data['x'], dt, "stair_climbing.mp4")  # Auto FPS
+        # g1.save_trajectory_animation(domain_data['x'], dt, "stair_climbing.mp4", fps=30)  # Custom FPS
 
 
 if __name__ == "__main__":

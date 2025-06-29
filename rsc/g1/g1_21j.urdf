@@ -240,7 +240,7 @@
   <!-- Left Foot contact frames -->
   <link name="left_toe"/>
   <joint name="left_toe_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="0.12 0 -0.03"/>
+    <origin rpy="0 0 0" xyz="0.14 0 -0.03"/>
     <parent link="left_ankle_roll_link"/>
     <child link="left_toe"/>
   </joint>
@@ -484,7 +484,7 @@
   <!-- Right Foot contact frames -->
   <link name="right_toe"/>
   <joint name="right_toe_joint" type="fixed">
-    <origin rpy="0 0 0" xyz="0.12 0 -0.03"/>
+    <origin rpy="0 0 0" xyz="0.14 0 -0.03"/>
     <parent link="right_ankle_roll_link"/>
     <child link="right_toe"/>
   </joint>
