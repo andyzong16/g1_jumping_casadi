@@ -68,7 +68,6 @@ class ConfigParser:
             force_dof=domain_config.get('force_dof', 3)
         )
         
-        # TODO: need to check if virtual constraints are used, if so add bezier coefficients
         aux_vars = {"T": 1}
         
         # Check if virtual constraints are used and add Bezier coefficients
@@ -214,43 +213,138 @@ class ConfigParser:
         )
 
     def _parse_active_nodes(self, active_nodes_spec, num_nodes):
-        """Parse active_nodes specification into a list of node indices.
+        """Parse active nodes specification into list of node indices."""
+        if active_nodes_spec == "all":
+            return list(range(num_nodes))
+        elif active_nodes_spec == "first":
+            return [0]
+        elif active_nodes_spec == "last":
+            return [num_nodes - 1]
+        elif active_nodes_spec == "all_except_first":
+            return list(range(1, num_nodes))
+        elif active_nodes_spec == "all_except_last":
+            return list(range(num_nodes - 1))
+        elif active_nodes_spec == "all_except_ends":
+            return list(range(1, num_nodes - 1))
+        elif isinstance(active_nodes_spec, list):
+            return active_nodes_spec
+        else:
+            raise ValueError(f"Unknown active_nodes specification: {active_nodes_spec}")
+
+    def get_optimization_settings(self, config: Dict, optimization_config_path: str = None) -> Dict:
+        """Extract optimization settings from config file or separate optimization config.
         
         Args:
-            active_nodes_spec: Can be:
-                - "all": all nodes [0, 1, 2, ..., num_nodes-1]
-                - "first": only first node [0]
-                - "last": only last node [num_nodes-1]
-                - "all_except_first": all nodes except first [1, 2, ..., num_nodes-1]
-                - "all_except_last": all nodes except last [0, 1, ..., num_nodes-2]
-                - "all_except_ends": all nodes except first and last [1, 2, ..., num_nodes-2]
-                - list of integers: specific node indices
-            num_nodes: Total number of nodes in the domain
+            config: Configuration dictionary loaded from YAML
+            optimization_config_path: Path to separate optimization config file
             
         Returns:
-            List of active node indices
+            Dictionary containing optimization settings
         """
-        if isinstance(active_nodes_spec, list):
-            return active_nodes_spec
-        elif isinstance(active_nodes_spec, str):
-            if active_nodes_spec == "all":
-                return list(range(num_nodes))
-            elif active_nodes_spec == "first":
-                return [0]
-            elif active_nodes_spec == "last":
-                return [num_nodes - 1]
-            elif active_nodes_spec == "all_except_first":
-                return list(range(1, num_nodes))
-            elif active_nodes_spec == "all_except_last":
-                return list(range(num_nodes - 1))
-            elif active_nodes_spec == "all_except_ends":
-                return list(range(1, num_nodes - 1))
+        # Default settings
+        default_settings = {
+            'method': 'standard',
+            'warm_start': {
+                'enabled': False,
+                'coarse_nodes': 5,
+                'fine_nodes': 20,
+                'max_coarse_iterations': 500,
+                'warm_start_factor': 4
+            },
+            'adaptive': {
+                'enabled': False,
+                'min_nodes': 5,
+                'max_nodes': 30,
+                'target_cost_improvement': 0.05,
+                'max_iterations': 4
+            },
+            'solver': {
+                'max_iterations': 3000,
+                'constr_viol_tol': 1e-2,
+                'expand': True
+            }
+        }
+        
+        # First, try to load from separate optimization config file
+        if optimization_config_path:
+            try:
+                with open(optimization_config_path, 'r') as file:
+                    optimization_config = yaml.safe_load(file)
+                print(f"Loaded optimization settings from {optimization_config_path}")
+                
+                # Override defaults with optimization config
+                if 'method' in optimization_config:
+                    default_settings['method'] = optimization_config['method']
+                
+                if 'warm_start' in optimization_config:
+                    default_settings['warm_start'].update(optimization_config['warm_start'])
+                
+                if 'adaptive' in optimization_config:
+                    default_settings['adaptive'].update(optimization_config['adaptive'])
+                
+                if 'solver' in optimization_config:
+                    default_settings['solver'].update(optimization_config['solver'])
+                
+                return default_settings
+                
+            except FileNotFoundError:
+                print(f"Warning: Optimization config file {optimization_config_path} not found")
+            except Exception as e:
+                print(f"Warning: Error loading optimization config: {e}")
+        
+        # Fallback to config file optimization section
+        optimization_config = config.get('optimization', {})
+        
+        # Override with config settings
+        if 'method' in optimization_config:
+            default_settings['method'] = optimization_config['method']
+        
+        if 'warm_start' in optimization_config:
+            default_settings['warm_start'].update(optimization_config['warm_start'])
+        
+        if 'adaptive' in optimization_config:
+            default_settings['adaptive'].update(optimization_config['adaptive'])
+        
+        if 'solver' in optimization_config:
+            default_settings['solver'].update(optimization_config['solver'])
+        
+        return default_settings
+
+    def get_optimization_strategy(self, strategy_name: str, optimization_config_path: str = None) -> Dict:
+        """Get a specific optimization strategy from the config file.
+        
+        Args:
+            strategy_name: Name of the strategy (e.g., 'conservative', 'aggressive', 'balanced')
+            optimization_config_path: Path to optimization config file
+            
+        Returns:
+            Dictionary containing strategy settings
+        """
+        if not optimization_config_path:
+            print("Warning: No optimization config path provided")
+            return {}
+        
+        try:
+            with open(optimization_config_path, 'r') as file:
+                optimization_config = yaml.safe_load(file)
+            
+            strategies = optimization_config.get('strategies', {})
+            
+            if strategy_name in strategies:
+                strategy = strategies[strategy_name]
+                print(f"Loaded optimization strategy: {strategy_name}")
+                return strategy
             else:
-                print(f"Warning: Unknown active_nodes specification '{active_nodes_spec}', using 'all'")
-                return list(range(num_nodes))
-        else:
-            print(f"Warning: Invalid active_nodes specification '{active_nodes_spec}', using 'all'")
-            return list(range(num_nodes))
+                print(f"Warning: Strategy '{strategy_name}' not found in config")
+                print(f"Available strategies: {list(strategies.keys())}")
+                return {}
+                
+        except FileNotFoundError:
+            print(f"Warning: Optimization config file {optimization_config_path} not found")
+            return {}
+        except Exception as e:
+            print(f"Warning: Error loading optimization strategy: {e}")
+            return {}
 
 def create_hybrid_system_from_config_file(config_path: Union[str, Path], 
                                          robot: Robot, x0: np.ndarray, 

@@ -1,0 +1,50 @@
+# Warm-start optimization configuration
+# This file contains settings for coarse-to-fine optimization strategies
+
+# Optimization method selection
+method: "standard"  # Options: "standard", "warm_start", "adaptive"
+
+# Warm-start settings (used when method = "warm_start")
+warm_start:
+  enabled: true
+  coarse_nodes: 10      # Number of nodes for coarse problem
+  fine_nodes: 20       # Number of nodes for fine problem
+  max_coarse_iterations: 3000  # Max iterations for coarse problem
+  warm_start_factor: 1.5  # Factor to increase nodes by
+
+# Adaptive settings (used when method = "adaptive")
+adaptive:
+  enabled: false
+  min_nodes: 5         # Minimum number of nodes
+  max_nodes: 30        # Maximum number of nodes
+  target_cost_improvement: 0.05  # 5% improvement threshold
+  max_iterations: 4    # Maximum refinement iterations
+
+# Solver settings
+solver:
+  max_iterations: 3000
+  constr_viol_tol: 1e-2
+  expand: true
+
+# Warm-start strategies
+strategies:
+  # Strategy 1: Conservative (fewer nodes, more iterations)
+  conservative:
+    coarse_nodes: 3
+    fine_nodes: 15
+    max_coarse_iterations: 1000
+    max_iterations: 2000
+  
+  # Strategy 2: Aggressive (more nodes, fewer iterations)
+  aggressive:
+    coarse_nodes: 8
+    fine_nodes: 25
+    max_coarse_iterations: 300
+    max_iterations: 4000
+  
+  # Strategy 3: Balanced (default)
+  balanced:
+    coarse_nodes: 5
+    fine_nodes: 20
+    max_coarse_iterations: 500
+    max_iterations: 3000 

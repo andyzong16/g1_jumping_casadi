@@ -220,7 +220,7 @@ class Robot:
             print(f"Error adding stair box: {e}")
             print("Stair visualization not available.")
 
-    def add_three_stair_boxes(self):
+    def add_three_stair_boxes(self, stair_height=0.15):
         """Add three separate stair boxes to represent the stair steps."""
         # Define three stair boxes based on your stair height map
         # From your config: [[-0.3, -0.15], [0.0, 0.0], [0.3, 0.15]]
@@ -228,26 +228,33 @@ class Robot:
         # Use the same brown color for all stairs
         brown_color = [0.59, 0.29, 0.0, 0.9]  # Dark brown with 90% opacity
         
+        # update claculation
+        #position  0.0 - stair_height*1.5
+        #size stair
         # First stair (ground level to first step)
+        st_ft_height = 0.0 - abs(stair_height)/2.0
+        sw_ft_init_height = st_ft_height - stair_height
+        next_ft_height = st_ft_height + stair_height
         self.add_stair_box(
-            position=[-0.3, 0, -0.225],  # Center between -0.3 and 0.0, height -0.075
-            size=[0.3, 0.5, 0.15],        # Width covers -0.3 to 0.0, height 0.15
+            position=[-0.3, 0, sw_ft_init_height],  # Center between -0.3 and 0.0, height -0.075
+            size=[0.3, 0.5, abs(stair_height)],        # Width covers -0.3 to 0.0, height 0.15
             color=brown_color,
             name="stair_box_1"
         )
         
         # Second stair (first step to second step)
+        
         self.add_stair_box(
-            position=[0.0, 0, -0.075],    # Center between 0.0 and 0.3, height 0.075
-            size=[0.3, 0.5, 0.15],        # Width covers 0.0 to 0.3, height 0.15
+            position=[0.0, 0, st_ft_height],    # Center between 0.0 and 0.3, height 0.075
+            size=[0.3, 0.5, abs(stair_height)],        # Width covers 0.0 to 0.3, height 0.15
             color=brown_color,
             name="stair_box_2"
         )
         
         # Third stair (second step to beyond)
         self.add_stair_box(
-            position=[0.3, 0, 0.075],    # Center at 0.45, height 0.225
-            size=[0.3, 0.5, 0.15],        # Width covers 0.3 to 0.6, height 0.15
+            position=[0.3, 0, next_ft_height],    # Center at 0.45, height 0.225
+            size=[0.3, 0.5, abs(stair_height)],        # Width covers 0.3 to 0.6, height 0.15
             color=brown_color,
             name="stair_box_3"
         )

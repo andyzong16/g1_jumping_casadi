@@ -21,6 +21,17 @@ def main():
         help='Path to configuration file '
              '(default: configs/single_support_config.yaml)'
     )
+    parser.add_argument(
+        '--optimization-config', '-o',
+        default="configs/warm_start_config.yaml",
+        help='Path to optimization configuration file '
+             '(default: configs/warm_start_config.yaml)'
+    )
+    parser.add_argument(
+        '--strategy', '-s',
+        default=None,
+        help='Optimization strategy to use (e.g., conservative, aggressive, balanced)'
+    )
     args = parser.parse_args()
     
     # Setup robot
@@ -29,6 +40,9 @@ def main():
     mesh_dir = repo_root + "/rsc/g1"
 
     config_path = args.config
+    
+    # Extract config name from config path for use in filenames
+    config_name = os.path.splitext(os.path.basename(config_path))[0]
     
     # Use G1Robot instead of base Robot class
     g1 = G1Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
@@ -72,7 +86,7 @@ def main():
     
     # Export NLP to YAML file
     opti = TrajectoryOptimizer(robot=g1)
-    opti.export_nlp(hybrid_system, "results/g1_nlp_export.yaml")
+    opti.export_nlp(hybrid_system, f"results/{config_name}_nlp_export.yaml")
     
     # Print system information
     print("\n=== Hybrid System Created from Config ===")
@@ -87,20 +101,68 @@ def main():
     
     # Create optimizer and solve
     opti = TrajectoryOptimizer(robot=g1)
-    sol, cost = opti.solve(hybrid_system)
+    
+    # Get optimization settings from config
+    optimization_settings = config_parser.get_optimization_settings(
+        config, 
+        optimization_config_path=args.optimization_config
+    )
+    
+    # If strategy is specified, override settings with strategy
+    if args.strategy:
+        strategy_settings = config_parser.get_optimization_strategy(
+            args.strategy, 
+            args.optimization_config
+        )
+        if strategy_settings:
+            # Override warm_start settings with strategy settings
+            optimization_settings['warm_start'].update(strategy_settings)
+            print(f"Applied strategy: {args.strategy}")
+    
+    print(f"\n=== Optimization Settings ===")
+    print(f"Method: {optimization_settings['method']}")
+    if args.strategy:
+        print(f"Strategy: {args.strategy}")
+    print(f"Optimization config: {args.optimization_config}")
+    
+    # Solve based on optimization method
+    if optimization_settings['method'] == 'warm_start':
+        print("\n=== Using Warm-Start Optimization ===")
+        warm_start_config = optimization_settings['warm_start']
+        sol, cost = opti.solve_with_warm_start(
+            hybrid_system, 
+            coarse_nodes=warm_start_config['coarse_nodes'],
+            fine_nodes=warm_start_config['fine_nodes'],
+            max_coarse_iterations=warm_start_config['max_coarse_iterations']
+        )
+        
+    elif optimization_settings['method'] == 'adaptive':
+        print("\n=== Using Adaptive Optimization ===")
+        adaptive_config = optimization_settings['adaptive']
+        sol, cost = opti.solve_adaptive(
+            hybrid_system,
+            min_nodes=adaptive_config['min_nodes'],
+            max_nodes=adaptive_config['max_nodes'],
+            target_cost_improvement=adaptive_config['target_cost_improvement'],
+            max_iterations=adaptive_config['max_iterations']
+        )
+        
+    else:  # standard
+        print("\n=== Using Standard Optimization ===")
+        sol, cost = opti.solve(hybrid_system)
     
     print("\nOptimization completed!")
     print(f"Cost: {cost}")
     
     traj_manager = TrajectoryManager(g1)
     traj_manager.export_trajectory(
-        sol, hybrid_system, g1, "results/g1_solution.yaml"
+        sol, hybrid_system, g1, f"results/{config_name}_solution.yaml"
     )
-    # traj_manager.visualize_trajectory(sol, save_path="results/g1_solution.png")
+    # traj_manager.visualize_trajectory(sol, save_path=f"results/{config_name}_solution.png")
 
     # Export raw solution for later debugging
     print("\n=== Exporting Raw Solution ===")
-    solution_path = "results/g1_raw_solution.npz"
+    solution_path = f"results/{config_name}_raw_solution.npz"
     
     # Save solution data
     np.savez(solution_path,
@@ -131,7 +193,10 @@ def main():
             # Initialize visualizer first
             g1.display_configuration(domain_data['x'][:g1.nq, 0])
             # Add three stair boxes
-            g1.add_three_stair_boxes()  # Add three stair boxes with dark brown color
+            height = 0.15
+            if "downstair" in config_path.lower():
+                height = -0.15
+            g1.add_three_stair_boxes(stair_height=height)  # Add three stair boxes with dark brown color
         
         # Display the trajectory
         g1.display_trajectory(domain_data['x'], dt)

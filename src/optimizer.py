@@ -219,6 +219,286 @@ class TrajectoryOptimizer:
 
         return self.parse_solution(hybrid_system, sol), sol.value(self.opti.f)
 
+    def solve_with_warm_start(self, hybrid_system, coarse_nodes=None, fine_nodes=None, 
+                            warm_start_factor=4, max_coarse_iterations=1000):
+        """Solve the optimization problem using warm-starting with coarse-to-fine refinement.
+        
+        Args:
+            hybrid_system: The hybrid system to optimize
+            coarse_nodes: Number of nodes for coarse problem (if None, uses original)
+            fine_nodes: Number of nodes for fine problem (if None, uses original)
+            warm_start_factor: Factor to increase nodes by (e.g., 4 means 4x more nodes)
+            max_coarse_iterations: Maximum iterations for coarse problem
+            
+        Returns:
+            tuple: (parsed_solution, final_cost)
+        """
+        print(f"Starting warm-start optimization...")
+        print(f"Coarse nodes: {coarse_nodes}, Fine nodes: {fine_nodes}")
+        
+        # Step 1: Solve coarse problem
+        if coarse_nodes is not None:
+            print(f"\n=== Step 1: Solving coarse problem with {coarse_nodes} nodes ===")
+            
+            # Create a simple copy of the hybrid system with fewer nodes
+            coarse_system = self._create_simple_coarse_system(hybrid_system, coarse_nodes)
+            
+            # Set fewer iterations for coarse problem
+            p_opts = {"expand": True}
+            s_opts = {"max_iter": max_coarse_iterations, "constr_viol_tol": 1e-2}
+            self.opti.solver('ipopt', p_opts, s_opts)
+            
+            self.setup_problem(coarse_system)
+            coarse_sol = self.opti.solve()
+            coarse_parsed = self.parse_solution(coarse_system, coarse_sol)
+            coarse_cost = coarse_sol.value(self.opti.f)
+            
+            print(f"Coarse problem solved! Cost: {coarse_cost:.6f}")
+        else:
+            # Use original system as coarse
+            coarse_parsed = None
+            coarse_system = hybrid_system
+        
+        # Step 2: Solve fine problem with warm start
+        if fine_nodes is not None:
+            print(f"\n=== Step 2: Solving fine problem with {fine_nodes} nodes ===")
+            
+            # Create a simple copy of the hybrid system with more nodes
+            fine_system = self._create_simple_fine_system(hybrid_system, fine_nodes)
+            
+            # Set normal iterations for fine problem
+            p_opts = {"expand": True}
+            s_opts = {"max_iter": 3000, "constr_viol_tol": 1e-2}
+            self.opti.solver('ipopt', p_opts, s_opts)
+            
+            self.setup_problem(fine_system)
+            
+            # Apply warm start if we have a coarse solution
+            if coarse_parsed is not None:
+                self._apply_simple_warm_start(fine_system, coarse_parsed, coarse_system)
+                print("Warm start applied from coarse solution")
+            
+            fine_sol = self.opti.solve()
+            fine_parsed = self.parse_solution(fine_system, fine_sol)
+            fine_cost = fine_sol.value(self.opti.f)
+            
+            print(f"Fine problem solved! Cost: {fine_cost:.6f}")
+            
+            return fine_parsed, fine_cost
+        else:
+            # No fine problem, return coarse solution
+            return coarse_parsed, coarse_cost
+
+    def _create_simple_coarse_system(self, hybrid_system, coarse_nodes):
+        """Create a simple coarse version by just changing the node count."""
+        # Create a new hybrid system
+        from src.hybrid_systems.hybrid_systems import HybridSystem
+        
+        coarse_system = HybridSystem()
+        
+        # Copy domains with updated node counts
+        for domain_name, domain in hybrid_system.domains.items():
+            # Create a simple copy with just the node count changed
+            coarse_domain = self._create_simple_domain_copy(domain, coarse_nodes)
+            coarse_system.add_domain(coarse_domain)
+            print(f"Domain {domain_name}: {coarse_nodes} nodes")
+        
+        # Copy edges
+        for edge_name, edge in hybrid_system.edges.items():
+            coarse_system.add_edge(edge)
+        
+        # Copy domain sequence
+        if hasattr(hybrid_system, 'domain_sequence'):
+            coarse_system.set_domain_sequence(hybrid_system.domain_sequence)
+        
+        return coarse_system
+
+    def _create_simple_fine_system(self, hybrid_system, fine_nodes):
+        """Create a simple fine version by just changing the node count."""
+        # Create a new hybrid system
+        from src.hybrid_systems.hybrid_systems import HybridSystem
+        
+        fine_system = HybridSystem()
+        
+        # Copy domains with updated node counts
+        for domain_name, domain in hybrid_system.domains.items():
+            # Create a simple copy with just the node count changed
+            fine_domain = self._create_simple_domain_copy(domain, fine_nodes)
+            fine_system.add_domain(fine_domain)
+            print(f"Domain {domain_name}: {fine_nodes} nodes")
+        
+        # Copy edges
+        for edge_name, edge in hybrid_system.edges.items():
+            fine_system.add_edge(edge)
+        
+        # Copy domain sequence
+        if hasattr(hybrid_system, 'domain_sequence'):
+            fine_system.set_domain_sequence(hybrid_system.domain_sequence)
+        
+        return fine_system
+
+    def _create_simple_domain_copy(self, original_domain, new_num_nodes):
+        """Create a simple copy of a domain with just the node count changed."""
+        from src.hybrid_systems.hybrid_systems import Domain
+        
+        # Create new domain with same configuration but different node count
+        new_domain = Domain(
+            name=original_domain.name,
+            num_nodes=new_num_nodes,
+            robot=original_domain.robot,
+            contact_frames=original_domain.contact_frames,
+            x_guess=original_domain.x_guess,
+            force_dof=original_domain.force_dof
+        )
+        
+        # Copy index key and auxiliary variables
+        new_domain.index_key = original_domain.index_key.copy()
+        new_domain.aux_index = original_domain.aux_index
+        
+        # Copy configuration
+        new_domain.config_bounds = original_domain.config_bounds.copy()
+        new_domain.config_reference = original_domain.config_reference.copy()
+        
+        # Copy constraints with simple node mapping
+        for constraint in original_domain.constraints:
+            # Find which nodes this constraint was active on in the original domain
+            original_active_nodes = []
+            for node_idx, constraints_list in original_domain.active_node_constraints.items():
+                if constraint in constraints_list:
+                    original_active_nodes.append(node_idx)
+            
+            # Simple mapping: scale nodes proportionally
+            adjusted_active_nodes = self._simple_node_mapping(
+                original_active_nodes, original_domain.num_nodes, new_num_nodes
+            )
+            new_domain.add_constraint(constraint, adjusted_active_nodes)
+        
+        # Copy costs with simple node mapping
+        for cost in original_domain.costs:
+            # Find which nodes this cost was active on in the original domain
+            original_active_nodes = []
+            for node_idx, costs_list in original_domain.active_node_costs.items():
+                if cost in costs_list:
+                    original_active_nodes.append(node_idx)
+            
+            # Simple mapping: scale nodes proportionally
+            adjusted_active_nodes = self._simple_node_mapping(
+                original_active_nodes, original_domain.num_nodes, new_num_nodes
+            )
+            new_domain.add_cost(cost, adjusted_active_nodes)
+        
+        return new_domain
+
+    def _simple_node_mapping(self, original_active_nodes, original_count, new_count):
+        """Simple proportional mapping of node indices."""
+        if not original_active_nodes:
+            return []
+        
+        # Simple proportional scaling
+        adjusted_nodes = []
+        for node_idx in original_active_nodes:
+            # Scale the index proportionally
+            scaled_idx = int(node_idx * (new_count - 1) / (original_count - 1))
+            # Ensure it's within bounds
+            scaled_idx = max(0, min(scaled_idx, new_count - 1))
+            adjusted_nodes.append(scaled_idx)
+        
+        return adjusted_nodes
+
+    def _apply_simple_warm_start(self, fine_system, coarse_solution, coarse_system):
+        """Apply simple warm start by duplicating coarse solution states."""
+        for domain_name in fine_system.domains.keys():
+            if domain_name in coarse_solution:
+                # Get coarse and fine data
+                coarse_x = coarse_solution[domain_name]['x']
+                coarse_u = coarse_solution[domain_name]['u']
+                coarse_S = coarse_solution[domain_name]['S']
+                
+                fine_domain = fine_system.domains[domain_name]
+                coarse_domain = coarse_system.domains[domain_name]
+                
+                # Create fine trajectory by duplicating coarse states
+                fine_x = np.zeros((coarse_x.shape[0], fine_domain.num_nodes))
+                fine_u = np.zeros((coarse_u.shape[0], fine_domain.num_nodes))
+                
+                # Duplicate states: each coarse node gets duplicated to fill fine nodes
+                for i in range(fine_domain.num_nodes):
+                    # Map fine node to coarse node
+                    coarse_idx = int(i * (coarse_domain.num_nodes - 1) / (fine_domain.num_nodes - 1))
+                    coarse_idx = max(0, min(coarse_idx, coarse_domain.num_nodes - 1))
+                    
+                    # Use the coarse state/control for this fine node
+                    fine_x[:, i] = coarse_x[:, coarse_idx]
+                    fine_u[:, i] = coarse_u[:, coarse_idx]
+                
+                # Set initial values
+                self.opti.set_initial(self.variables[domain_name][0], fine_x)
+                self.opti.set_initial(self.variables[domain_name][1], fine_u)
+                
+                # For auxiliary variables (like time), use the same values
+                if len(coarse_S) > 0:
+                    self.opti.set_initial(self.variables[domain_name][2], coarse_S)
+                
+                print(f"Applied simple warm start to domain {domain_name}")
+                print(f"  Coarse: {coarse_domain.num_nodes} nodes")
+                print(f"  Fine: {fine_domain.num_nodes} nodes")
+                print(f"  Duplicated states for initial guess")
+
+    def solve_adaptive(self, hybrid_system, min_nodes=5, max_nodes=50, 
+                      target_cost_improvement=0.1, max_iterations=3):
+        """Solve with adaptive node refinement based on cost improvement.
+        
+        Args:
+            hybrid_system: The hybrid system to optimize
+            min_nodes: Minimum number of nodes to start with
+            max_nodes: Maximum number of nodes to use
+            target_cost_improvement: Minimum cost improvement to continue refinement
+            max_iterations: Maximum number of refinement iterations
+            
+        Returns:
+            tuple: (parsed_solution, final_cost)
+        """
+        print(f"Starting adaptive optimization...")
+        print(f"Node range: {min_nodes} to {max_nodes}")
+        
+        current_nodes = min_nodes
+        previous_cost = float('inf')
+        
+        for iteration in range(max_iterations):
+            print(f"\n=== Iteration {iteration + 1}: {current_nodes} nodes ===")
+            
+            # Create system with current number of nodes
+            current_system = self._create_coarse_system(hybrid_system, current_nodes)
+            
+            # Solve with warm start if not first iteration
+            if iteration == 0:
+                sol, cost = self.solve(current_system)
+            else:
+                sol, cost = self.solve_with_warm_start(current_system, 
+                                                     coarse_nodes=None, 
+                                                     fine_nodes=current_nodes)
+            
+            print(f"Cost: {cost:.6f}")
+            
+            # Check if we should continue refining
+            if iteration > 0:
+                cost_improvement = (previous_cost - cost) / previous_cost
+                print(f"Cost improvement: {cost_improvement:.2%}")
+                
+                if cost_improvement < target_cost_improvement:
+                    print("Cost improvement below threshold, stopping refinement")
+                    break
+            
+            # Prepare for next iteration
+            previous_cost = cost
+            current_nodes = min(current_nodes * 2, max_nodes)
+            
+            if current_nodes >= max_nodes:
+                print("Reached maximum nodes, stopping refinement")
+                break
+        
+        return sol, cost
+
     def parse_solution(self, hybrid_system, sol):
         parsed_sol : dict[dict[str, np.ndarray]] = {}
         # Iterate through the domains
