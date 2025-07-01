@@ -20,6 +20,9 @@ def load_yaml_solution(yaml_path):
     T = data['T'][0]  # Duration
     bezier_coeffs = np.array(data['bezier_coeffs'])
     
+    # Get spline order from metadata if available, otherwise use default
+    spline_order = data.get('spline_order', 5)  # Default Bezier degree
+    
     # Extract trajectory data
     q_data = data['q']
     v_data = data['v']
@@ -50,7 +53,7 @@ def load_yaml_solution(yaml_path):
     solution = {
         'T': T,
         'bezier_coeffs': bezier_coeffs,
-        'spline_order': 5,  # Default Bezier degree
+        'spline_order': spline_order,
         'q_traj': q_traj,
         'v_traj': v_traj,
         'num_nodes': num_nodes,
@@ -189,8 +192,16 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
             
             # Get frame orientation (convert to Euler angles)
             ori = robot.data.oMf[frame_id].rotation
-            from src.constraints.state.holonomic import matrix_to_rpy
-            euler = matrix_to_rpy(ori)
+            
+            # Convert rotation matrix to Euler angles (non-symbolic version)
+            def matrix_to_rpy_numeric(R):
+                """Convert rotation matrix to XYZ Euler angles (roll, pitch, yaw)."""
+                roll = np.arctan2(R[2, 1], R[2, 2])
+                pitch = np.arcsin(-R[2, 0])
+                yaw = np.arctan2(R[1, 0], R[0, 0])
+                return np.array([roll, pitch, yaw])
+            
+            euler = matrix_to_rpy_numeric(ori)
             constraint_values.extend(euler[axes])
             constraint_names.extend([
                 f"{frame}_ori_{['roll', 'pitch', 'yaw'][i]}" for i in axes
@@ -426,10 +437,6 @@ def main():
     
     # Also create joint-only comparison for reference
     print("\n=== Creating Joint-Only Comparison ===")
-    exporter = BezierTrajectoryExporter(g1, degree=spline_order)
-    
-    # Reshape coefficients for joint plotting (assuming first constraints are joints)
-    joint_control_points = bezier_coeffs.reshape((n_mixed_constraints, spline_order + 1))
     
     # Find joint constraints
     joint_constraint_indices = []
@@ -438,16 +445,55 @@ def main():
             joint_constraint_indices.extend(range(i, i + len(spec["indices"])))
     
     if joint_constraint_indices:
-        joint_control_points = joint_control_points[joint_constraint_indices, :]
+        joint_control_points = control_points[joint_constraint_indices, :]
         joint_traj = mixed_constraint_traj[joint_constraint_indices, :]
         joint_names = [mixed_constraint_names[i] for i in joint_constraint_indices]
         
-        exporter.plot_trajectory_comparison(
-            joint_traj, 
-            joint_control_points, 
-            times, 
-            joint_names, 
-            f"{args.output_dir}/g1_mixed_constraint_joints_only.png"
+        # Create custom joint-only plot
+        n_joint_constraints = len(joint_constraint_indices)
+        n_cols = min(4, n_joint_constraints)
+        n_rows = (n_joint_constraints + n_cols - 1) // n_cols
+        fig, axes = plt.subplots(n_rows, n_cols, figsize=(15, 3*n_rows))
+        
+        if n_rows == 1:
+            axes = [axes] if n_cols == 1 else axes
+        else:
+            axes = axes.flatten()
+        
+        for j in range(n_joint_constraints):
+            ax = axes[j]
+            ax.plot(
+                times, joint_traj[j, :], 'ko-',
+                markersize=4, label='Original Trajectory', alpha=0.7
+            )
+            
+            # Evaluate Bezier curve at fine grid
+            t_fine = np.linspace(0, T, 200)
+            t_norm_fine = t_fine / T
+            bezier_values = []
+            
+            for t in t_norm_fine:
+                val = 0.0
+                for i, cp in enumerate(joint_control_points[j, :]):
+                    binom = np.math.comb(spline_order, i)
+                    val += cp * binom * (t**i) * ((1-t)**(spline_order-i))
+                bezier_values.append(val)
+            
+            ax.plot(t_fine, bezier_values, 'b-', label='Bezier Fit')
+            ax.set_title(f'{joint_names[j]}')
+            ax.set_xlabel('Time (s)')
+            ax.set_ylabel('Value')
+            ax.legend()
+            ax.grid(True, alpha=0.3)
+        
+        # Hide unused subplots
+        for j in range(n_joint_constraints, len(axes)):
+            axes[j].set_visible(False)
+        
+        plt.tight_layout()
+        plt.savefig(
+            f'{args.output_dir}/g1_mixed_constraint_joints_only.png',
+            dpi=300, bbox_inches='tight'
         )
         print(
             f'Joint-only comparison plot saved to '

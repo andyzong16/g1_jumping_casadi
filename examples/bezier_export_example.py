@@ -61,34 +61,34 @@ def load_yaml_solution(yaml_path):
     return solution
 
 
-def fit_bezier_to_trajectory(trajectory, times, degree=5):
-    """Fit Bezier curve to trajectory data using least squares."""
-    from scipy.optimize import least_squares
-    
-    def bezier_function(t, coeffs):
-        """Evaluate Bezier curve at time t."""
-        n = len(coeffs) - 1
-        val = 0.0
-        for i, c in enumerate(coeffs):
-            # Bernstein polynomial
-            binom = np.math.comb(n, i)
-            val += c * binom * (t**i) * ((1-t)**(n-i))
-        return val
-    
-    def objective(coeffs):
-        """Objective function for least squares fitting."""
-        residuals = []
-        for i, t in enumerate(times):
-            predicted = bezier_function(t, coeffs)
-            residuals.append(predicted - trajectory[i])
-        return np.array(residuals)
-    
-    # Initial guess: linear interpolation
-    coeffs_init = np.linspace(trajectory[0], trajectory[-1], degree + 1)
-    
-    # Fit using least squares
-    result = least_squares(objective, coeffs_init)
-    return result.x
+def get_bezier_labels_from_config(config_path):
+    """Extract Bezier constraint labels from the config YAML for mixed_virtual_constraint."""
+    with open(config_path, 'r') as f:
+        config = yaml.safe_load(f)
+    constraints = config.get('domain', {}).get('constraints', [])
+    labels = []
+    for c in constraints:
+        if c.get('type') == 'mixed_virtual_constraint' and c.get('enabled', True):
+            specs = c.get('constraint_specs', [])
+            for spec in specs:
+                ctype = spec.get('type')
+                if ctype == 'joint':
+                    indices = spec.get('indices', [])
+                    for idx in indices:
+                        labels.append(f'joint_{idx}')
+                elif ctype in ['ee_pos', 'ee_ori']:
+                    frame = spec.get('frame', 'unknown_frame')
+                    axes = spec.get('axes', [0, 1, 2])
+                    for axis in axes:
+                        labels.append(f'{frame}_{ctype}_{axis}')
+                elif ctype == 'com_pos':
+                    axes = spec.get('axes', [0, 1, 2])
+                    for axis in axes:
+                        labels.append(f'com_pos_{axis}')
+                else:
+                    labels.append(ctype)
+            break  # Only use the first enabled mixed_virtual_constraint
+    return labels
 
 
 def main():
@@ -97,16 +97,14 @@ def main():
         description='Load YAML solution and plot Bezier trajectories'
     )
     parser.add_argument(
-        '--yaml-path', 
+        '--yaml-path',
         default='results/single_support_config_solution.yaml',
         help='Path to YAML solution file'
     )
     parser.add_argument(
-        '--fit-bezier', 
-        action='store_true',
-        default=False,
-        help=('Fit Bezier curves to trajectory data instead of using '
-              'existing coefficients')
+        '--config-path',
+        default='configs/single_support_config.yaml',
+        help='Path to config YAML file (for Bezier labels)'
     )
     parser.add_argument(
         '--degree', 
@@ -163,24 +161,7 @@ def main():
     # Create Bezier exporter
     exporter = BezierTrajectoryExporter(g1, degree=spline_order)
     
-    if args.fit_bezier:
-        print("\n=== Fitting Bezier Curves to Trajectory ===")
-        # Fit Bezier curves to the trajectory data
-        fitted_coeffs = np.zeros_like(bezier_coeffs)
-        
-        for i in range(num_joints):
-            joint_traj = q_traj[i, :]
-            # Normalize times to [0, 1] for Bezier fitting
-            t_norm = times / T
-            start_idx = i * (spline_order + 1)
-            end_idx = (i + 1) * (spline_order + 1)
-            fitted_coeffs[start_idx:end_idx] = \
-                fit_bezier_to_trajectory(joint_traj, t_norm, args.degree)
-        
-        bezier_coeffs = fitted_coeffs
-        print("Bezier curves fitted to trajectory data")
-    else:
-        print("\n=== Using Existing Bezier Coefficients ===")
+
     
     # Reshape coefficients for plotting
     control_points = bezier_coeffs.reshape((num_joints, spline_order + 1))
@@ -188,12 +169,22 @@ def main():
     # Create plots
     print("\n=== Creating Plots ===")
     
+    # Get Bezier labels from config
+    bezier_labels = get_bezier_labels_from_config(args.config_path)
+    if len(bezier_labels) != num_joints:
+        print(
+            f"Warning: Number of Bezier labels ({len(bezier_labels)}) "
+            f"does not match number of joints/constraints ({num_joints})! "
+            f"Using joint_order as fallback."
+        )
+        bezier_labels = joint_order
+    
     # Position comparison plot
     exporter.plot_trajectory_comparison(
         q_traj, 
         control_points, 
         times, 
-        joint_order, 
+        bezier_labels, 
         f"{args.output_dir}/g1_bezier_position_comparison.png"
     )
     
@@ -240,7 +231,7 @@ def main():
             times, bezier_velocities[j, :], 'b-',
             label='Bezier Velocity'
         )
-        ax.set_title(f'{joint_order[j]}')
+        ax.set_title(f'{bezier_labels[j]}')
         ax.set_xlabel('Time (s)')
         ax.set_ylabel('Velocity (rad/s)')
         ax.legend()
@@ -253,7 +244,8 @@ def main():
     plt.tight_layout()
     plt.savefig(
         f'{args.output_dir}/g1_bezier_velocity_comparison.png',
-        dpi=300, bbox_inches='tight'
+        dpi=300, 
+        bbox_inches='tight'
     )
     print(
         f'Velocity comparison plot saved to '
@@ -273,7 +265,7 @@ def main():
         ax = axes[j]
         coeffs = control_points[j, :]
         ax.plot(range(len(coeffs)), coeffs, 'ro-', markersize=6)
-        ax.set_title(f'{joint_order[j]} - Bezier Coefficients')
+        ax.set_title(f'{bezier_labels[j]} - Bezier Coefficients')
         ax.set_xlabel('Coefficient Index')
         ax.set_ylabel('Value (rad)')
         ax.grid(True, alpha=0.3)

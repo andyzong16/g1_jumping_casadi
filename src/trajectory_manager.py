@@ -77,9 +77,18 @@ class TrajectoryManager:
 
                 # Dump metadata
                 metadata : Dict[str, Any] = {}
-                constraint = hybrid_system.domains[domain_name].get_constraint_by_name("all_joints_virtual_constraint")
-                if constraint:
-                    metadata["spline_order"] = constraint.bezier_degree
+                
+                # Look for virtual constraints to get spline order
+                constraint_names = ["all_joints_virtual_constraint", "mixed_virtual_constraint"]
+                for constraint_name in constraint_names:
+                    constraint = hybrid_system.domains[domain_name].get_constraint_by_name(constraint_name)
+                    if constraint:
+                        metadata["spline_order"] = constraint.bezier_degree
+                        break
+                
+                # If no virtual constraint found, use default
+                if "spline_order" not in metadata:
+                    metadata["spline_order"] = 5  # Default Bezier degree
 
                 joint_names = list(robot.model.names)[2:]
 
