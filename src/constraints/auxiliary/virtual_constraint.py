@@ -55,14 +55,19 @@ class JointVirtualConstraint(AuxiliaryConstraint):
         lb = np.zeros(constraint_size)
         ub = np.zeros(constraint_size)
 
-        #relax the velocity constraints
+        # Relax the velocity constraints
         if enforce_velocity:
-            lb[self.n_constraints:] = -1e-3
-            ub[self.n_constraints:] = 1e-3
+            lb[self.n_constraints:] = -0.3
+            ub[self.n_constraints:] = 0.3
+            # Use inequality constraint when bounds are not equal
+            is_equality = False
+        else:
+            # Use equality constraint when all bounds are zero
+            is_equality = True
         
         super().__init__(
             name=name,
-            is_equality=True,
+            is_equality=is_equality,
             lb=lb,
             ub=ub,
             index_key=index_key,
@@ -113,14 +118,8 @@ class JointVirtualConstraint(AuxiliaryConstraint):
         for i in range(self.bezier_degree + 1):
             bezier_val += coeffs[i] * bernstein_poly(t, i, self.bezier_degree)
         
-        # Evaluate Bezier derivative
-        bezier_deriv = 0.0
-        if self.bezier_degree > 0:
-            for i in range(self.bezier_degree):
-                deriv_coeff = self.bezier_degree * (coeffs[i + 1] - coeffs[i])
-                bezier_deriv += deriv_coeff * bernstein_poly(
-                    t, i, self.bezier_degree - 1
-                )
+        # Use CasADi's automatic differentiation for the derivative
+        bezier_deriv = ca.gradient(bezier_val, t)
         
         # Create CasADi functions
         self.bezier_function = ca.Function(
@@ -202,5 +201,7 @@ class JointVirtualConstraint(AuxiliaryConstraint):
             coeffs_guess[i, :] = mid_value
         
         return coeffs_guess.flatten()
+
+
 
 
