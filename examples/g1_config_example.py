@@ -21,12 +21,12 @@ def main():
         help='Path to configuration file '
              '(default: configs/single_support_config.yaml)'
     )
-    parser.add_argument(
-        '--optimization-config', '-o',
-        default="configs/warm_start_config.yaml",
-        help='Path to optimization configuration file '
-             '(default: configs/warm_start_config.yaml)'
-    )
+    # parser.add_argument(
+    #     '--optimization-config', '-o',
+    #     default="configs/warm_start_config.yaml",
+    #     help='Path to optimization configuration file '
+    #          '(default: configs/warm_start_config.yaml)'
+    # )
     parser.add_argument(
         '--strategy', '-s',
         default=None,
@@ -80,84 +80,49 @@ def main():
         config['edges'][0]['relabel_matrix'] = R.tolist()
     
     # Create hybrid system with modified config
-    hybrid_system = config_parser.create_hybrid_system_from_config(
+    hybrid_system_list = config_parser.create_hybrid_system_from_config(
         config, relabel_matrix={"impact": R}
     )
-    
-    # Export NLP to YAML file
-    opti = TrajectoryOptimizer(robot=g1)
-    opti.export_nlp(hybrid_system, f"results/{config_name}_nlp_export.yaml")
-    
-    # Print system information
-    print("\n=== Hybrid System Created from Config ===")
-    hybrid_system.print_domain_and_edges()
-    
-    # Print domain details
-    for domain_name, domain in hybrid_system.domains.items():
-        print(f"\n=== Domain: {domain_name} ===")
-        domain.print_variable_idx_dict()
-        domain.print_constraints_table()
-        domain.print_costs_table()
-    
+
     # Create optimizer and solve
     opti = TrajectoryOptimizer(robot=g1)
+
+    # Print system information
+    print("\n=== Hybrid System Created from Config ===")
+    for i in range(len(hybrid_system_list)):
+        sys = hybrid_system_list[i]
+        opti.export_nlp(sys, f"results/{config_name}_{i}_nlp_export.yaml")
+        sys.print_domain_and_edges()
     
-    # Get optimization settings from config
-    optimization_settings = config_parser.get_optimization_settings(
-        config, 
-        optimization_config_path=args.optimization_config
-    )
-    
-    # If strategy is specified, override settings with strategy
-    if args.strategy:
-        strategy_settings = config_parser.get_optimization_strategy(
-            args.strategy, 
-            args.optimization_config
-        )
-        if strategy_settings:
-            # Override warm_start settings with strategy settings
-            optimization_settings['warm_start'].update(strategy_settings)
-            print(f"Applied strategy: {args.strategy}")
-    
+        # Print domain details
+        for domain_name, domain in sys.domains.items():
+            print(f"\n=== Domain: {domain_name} ===")
+            domain.print_variable_idx_dict()
+            domain.print_constraints_table()
+            domain.print_costs_table()
+
     print(f"\n=== Optimization Settings ===")
-    print(f"Method: {optimization_settings['method']}")
-    if args.strategy:
-        print(f"Strategy: {args.strategy}")
-    print(f"Optimization config: {args.optimization_config}")
-    
+    method = "standard" if config.get('domain').get("fine_nodes", None) is None else "warm_start"
+    print(f"Method: {method}")
+
     # Solve based on optimization method
-    if optimization_settings['method'] == 'warm_start':
+    traj_manager = TrajectoryManager(g1)
+    if method == 'warm_start':
         print("\n=== Using Warm-Start Optimization ===")
-        warm_start_config = optimization_settings['warm_start']
         sol, cost = opti.solve_with_warm_start(
-            hybrid_system, 
-            coarse_nodes=warm_start_config['coarse_nodes'],
-            fine_nodes=warm_start_config['fine_nodes'],
-            max_coarse_iterations=warm_start_config['max_coarse_iterations']
+            hybrid_system_list)
+        traj_manager.export_trajectory(
+            sol, hybrid_system_list[0], g1, f"results/{config_name}_solution.yaml"
         )
-        
-    elif optimization_settings['method'] == 'adaptive':
-        print("\n=== Using Adaptive Optimization ===")
-        adaptive_config = optimization_settings['adaptive']
-        sol, cost = opti.solve_adaptive(
-            hybrid_system,
-            min_nodes=adaptive_config['min_nodes'],
-            max_nodes=adaptive_config['max_nodes'],
-            target_cost_improvement=adaptive_config['target_cost_improvement'],
-            max_iterations=adaptive_config['max_iterations']
-        )
-        
     else:  # standard
         print("\n=== Using Standard Optimization ===")
-        sol, cost = opti.solve(hybrid_system)
-    
+        sol, cost = opti.solve(hybrid_system_list[0])
+        traj_manager.export_trajectory(
+            sol, hybrid_system_list[1], g1, f"results/{config_name}_solution.yaml"
+        )
     print("\nOptimization completed!")
     print(f"Cost: {cost}")
-    
-    traj_manager = TrajectoryManager(g1)
-    traj_manager.export_trajectory(
-        sol, hybrid_system, g1, f"results/{config_name}_solution.yaml"
-    )
+
     # traj_manager.visualize_trajectory(sol, save_path=f"results/{config_name}_solution.png")
 
     # Export raw solution for later debugging

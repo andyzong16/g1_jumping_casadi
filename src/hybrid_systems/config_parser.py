@@ -32,6 +32,7 @@ class ConfigParser:
             return yaml.safe_load(file)
     
     def create_domain_from_config(self, config: Dict,
+                                 domain_type: str = "coarse",
                                  desired_pos: Dict[str, np.ndarray] = None,
                                  desired_ori: Dict[str, np.ndarray] = None) -> Domain:
         """Create a domain from configuration."""
@@ -61,7 +62,7 @@ class ConfigParser:
 
         domain = Domain(
             name=domain_config['name'],
-            num_nodes=domain_config['num_nodes'],
+            num_nodes=domain_config['num_nodes'] if domain_type == 'coarse' else domain_config['fine_nodes'],
             robot=self.robot,
             contact_frames=domain_config['contact_frames'],
             x_guess=x0,
@@ -149,28 +150,55 @@ class ConfigParser:
     def create_hybrid_system_from_config(self, config: Dict, 
                                         relabel_matrix: Dict[str, np.ndarray] = None,
                                         desired_pos: Dict[str, np.ndarray] = None,
-                                        desired_ori: Dict[str, np.ndarray] = None) -> HybridSystem:
+                                        desired_ori: Dict[str, np.ndarray] = None) -> list[HybridSystem]:
         """Create a complete hybrid system from configuration."""
-        hybrid_system = HybridSystem()
-        
+        domain_type = "coarse"
+
+        hybrid_system_coarse = HybridSystem()
+
         domains = {}
-        domain = self.create_domain_from_config(config, desired_pos, desired_ori)
+        domain = self.create_domain_from_config(config, domain_type, desired_pos, desired_ori)
         domains[domain.name] = domain
-        hybrid_system.add_domain(domain)
+        hybrid_system_coarse.add_domain(domain)
         
         for edge_config in config.get('edges', []):
             if edge_config.get('enabled', True):
                 edge_config['relabel_matrix'] = relabel_matrix[edge_config['name']]
                 edge = self.create_edge_from_config(edge_config, domains)
-                hybrid_system.add_edge(edge)
+                hybrid_system_coarse.add_edge(edge)
         
         domain_sequence = config.get('hybrid_system', {}).get(
             'domain_sequence', []
         )
         if domain_sequence:
-            hybrid_system.set_domain_sequence(domain_sequence)
-        
-        return hybrid_system
+            hybrid_system_coarse.set_domain_sequence(domain_sequence)
+
+        if config.get('domain').get("fine_nodes", None) is not None:
+            domain_type = "fine"
+
+            hybrid_system_fine = HybridSystem()
+
+            domains = {}
+            domain = self.create_domain_from_config(config, domain_type, desired_pos, desired_ori)
+            domains[domain.name] = domain
+            hybrid_system_fine.add_domain(domain)
+
+            for edge_config in config.get('edges', []):
+                if edge_config.get('enabled', True):
+                    edge_config['relabel_matrix'] = relabel_matrix[edge_config['name']]
+                    edge = self.create_edge_from_config(edge_config, domains)
+                    hybrid_system_fine.add_edge(edge)
+
+            domain_sequence = config.get('hybrid_system', {}).get(
+                'domain_sequence', []
+            )
+            if domain_sequence:
+                hybrid_system_fine.set_domain_sequence(domain_sequence)
+
+            return [hybrid_system_coarse, hybrid_system_fine]
+
+        else:
+            return [hybrid_system_coarse]
     
     def _create_constraint_from_config(self, constraint_config: Dict, 
                                       domain: Domain, x0: np.ndarray, 

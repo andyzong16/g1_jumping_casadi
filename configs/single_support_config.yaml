@@ -1,7 +1,7 @@
 # Standing Configuration
 domain:
   name: "single_support"
-  num_nodes: 10 #2
+  num_nodes: 40 #10 #2
   force_dof: 6
   contact_frames: ["right_foot_middle"]
   desired_pos:
@@ -239,7 +239,7 @@ domain:
       movement_frame: "pelvis_link"
       local_movement_dir: "x"
       active_nodes: "all"
-      enabled: true
+      enabled: false #true
 # Edge configuration (for transitions between domains)
 edges:
   - name: "impact"
