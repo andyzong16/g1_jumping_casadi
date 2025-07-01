@@ -50,8 +50,27 @@ def main():
     # Initial configuration
     q0 = pin.neutral(g1.model)
     q0[2] += 0.78686375
+    joint_id = 2
+    # q0[7+joint_id] += 0.1
     g1.display_configuration(q0)
 
+
+    #hip yaw joint 
+    
+
+    # frame_id = g1.get_frame_id("left_toe")
+    # pin.forwardKinematics(g1.model, g1.data, q0)
+    # pin.framesForwardKinematics(g1.model, g1.data, q0)
+    # desired_ori_rpy = pin.rpy.matrixToRpy(g1.data.oMf[frame_id].rotation)
+    # print("left_toe_ori: ", desired_ori_rpy)
+
+    # q0[7+joint_id] = 0.5
+    # pin.forwardKinematics(g1.model, g1.data, q0)
+    # pin.framesForwardKinematics(g1.model, g1.data, q0)
+    # desired_ori_rpy = pin.rpy.matrixToRpy(g1.data.oMf[frame_id].rotation)
+    # print("left_toe_ori at 0.5: ", desired_ori_rpy)
+
+    # import pdb; pdb.set_trace()
     # Get relabel matrix from G1Robot
     R = g1.get_relabel_matrix()
     

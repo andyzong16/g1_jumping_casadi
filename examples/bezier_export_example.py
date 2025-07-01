@@ -98,7 +98,7 @@ def main():
     )
     parser.add_argument(
         '--yaml-path', 
-        default='results/g1_solution.yaml',
+        default='results/single_support_config_solution.yaml',
         help='Path to YAML solution file'
     )
     parser.add_argument(

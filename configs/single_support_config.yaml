@@ -130,7 +130,7 @@ domain:
       target_type: "joint"
       target_joints: "all"  # Target all actuated joints
       bezier_degree: 5
-      enforce_velocity: false
+      enforce_velocity: true
       active_nodes: "all"
       enabled: true
 
@@ -141,8 +141,8 @@ domain:
       enabled: true  # Disabled by default
       frame: "left_heel"
       axes: [0,2]
-      lb: [-0.01,-0.1]  # Lower bound for yaw (radians)
-      ub: [0.01,0.1]  # Upper bound for yaw (radians) - creates equality constraint
+      lb: [-0.01,0.0]  # Lower bound for yaw (radians)
+      ub: [0.01,0.0]  # Upper bound for yaw (radians) - creates equality constraint
 
     - name: "pelvis_frame_orientation"
       type: "frame_orientation"
@@ -150,8 +150,8 @@ domain:
       enabled: true
       frame: "pelvis_link"
       axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
-      lb: [-0.1,-0.3,-0.01]  # Lower bound for yaw (radians)
-      ub: [0.1,0.3,0.01]  # Upper bound for yaw (radians) - creates equality constraint
+      lb: [-0.1,-0.2,-0.01]  # Lower bound for yaw (radians)
+      ub: [0.1,0.2,0.01]  # Upper bound for yaw (radians) - creates equality constraint
 
     - name: "right_foot_middle_contact_force"
       type: "contact_force_limit"
@@ -184,8 +184,8 @@ domain:
       frame1: "right_toe"
       frame2: "left_toe"
       axes: [0,1,2]  # Only constrain x-axis (forward direction)
-      lb: [0.2,0.2,-0.01]  # Minimum step length (meters) - REQUIRED
-      ub: [0.4,0.3,0.01]  # Maximum step length (meters) - REQUIRED
+      lb: [0.25,0.2,-0.01]  # Minimum step length (meters) - REQUIRED
+      ub: [0.25,0.3,0.01]  # Maximum step length (meters) - REQUIRED
 
     - name: "swing_y"
       type: "step_length"
@@ -211,7 +211,7 @@ domain:
   costs:
     - name: "torque_minimization"
       type: "torque_cost"
-      weight: 0.01
+      weight: 0.001
       active_nodes: "all"
       enabled: true  # Disabled by default
     
