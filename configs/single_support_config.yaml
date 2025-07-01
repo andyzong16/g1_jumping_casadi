@@ -1,7 +1,7 @@
 # Standing Configuration
 domain:
   name: "single_support"
-  num_nodes: 20 #2
+  num_nodes: 10 #2
   force_dof: 6
   contact_frames: ["right_foot_middle"]
   desired_pos:

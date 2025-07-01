@@ -136,7 +136,7 @@ def evaluate_bezier_trajectory(virtual_constraint, bezier_coeffs, T,
         
         for i in range(virtual_constraint.n_constraints):
             # Get coefficients for this joint
-            coeffs = virtual_constraint.coeffs_for_joint(i, S)
+            coeffs = virtual_constraint.coeffs_for_constraint(i, S)
             
             # Evaluate position and velocity
             pos = virtual_constraint.bezier_function(t_norm, coeffs)
