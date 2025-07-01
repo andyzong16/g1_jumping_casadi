@@ -226,6 +226,33 @@ def _create_virtual_constraint(robot, config: Dict, domain, **kwargs):
         parameters=parameters
     )
 
+def _create_mixed_virtual_constraint(robot, config: Dict, domain, **kwargs):
+    """Create mixed virtual constraint for combined trajectory tracking."""
+    from .auxiliary.virtual_constraint import MixedVirtualConstraint
+    
+    bezier_degree = config.get('bezier_degree', 5)
+    enforce_velocity = config.get('enforce_velocity', True)
+    
+    # Add parameters needed for the constraint
+    parameters = {"nodes": domain.num_nodes}
+    
+    # Get constraint specifications from config
+    constraint_specs = config.get('constraint_specs', [])
+    
+    if not constraint_specs:
+        print("Warning: No constraint_specs provided for mixed_virtual_constraint")
+        return None
+    
+    return MixedVirtualConstraint(
+        name=config['name'],
+        robot=robot,
+        index_key=domain.index_key,
+        constraint_specs=constraint_specs,
+        bezier_degree=bezier_degree,
+        enforce_velocity=enforce_velocity,
+        parameters=parameters
+    )
+
 def _create_zmp_constraint(robot, config: Dict, domain, **kwargs):
     """Create ZMP constraint."""
     if 'foot_dimensions' not in config:
@@ -291,6 +318,7 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "contact_force_limit": _create_contact_force_limit_constraint,
     "joint_limit": _create_joint_limit_constraint,
     "virtual_constraint": _create_virtual_constraint,
+    "mixed_virtual_constraint": _create_mixed_virtual_constraint,
     "zmp": _create_zmp_constraint,
     "joint_acceleration": _create_joint_acceleration_constraint,
     

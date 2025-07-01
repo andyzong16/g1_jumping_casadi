@@ -87,6 +87,24 @@ class ConfigParser:
                     # Calculate number of coefficients needed
                     n_coefficients = n_constraints * (bezier_degree + 1)
                     aux_vars["bezier_coeffs"] = n_coefficients
+                
+                elif constraint_config.get('type') == 'mixed_virtual_constraint':
+                    # Add Bezier coefficients for mixed virtual constraints
+                    constraint_specs = constraint_config.get('constraint_specs', [])
+                    n_constraints = 0
+                    
+                    for spec in constraint_specs:
+                        if spec["type"] == "joint":
+                            n_constraints += len(spec["indices"])
+                        elif spec["type"] in ["ee_pos", "ee_ori", "com_pos"]:
+                            axes = spec.get("axes", [0, 1, 2])
+                            n_constraints += len(axes)
+                    
+                    bezier_degree = constraint_config.get('bezier_degree', 5)
+                    
+                    # Calculate number of coefficients needed
+                    n_coefficients = n_constraints * (bezier_degree + 1)
+                    aux_vars["bezier_coeffs"] = n_coefficients
         
         domain.index_key = domain.generate_variable_idx_dict(
             auxiliary_variables=aux_vars

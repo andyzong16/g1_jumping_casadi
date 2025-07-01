@@ -1,10 +1,11 @@
 import numpy as np
 import casadi as ca
+import pinocchio as pin
 from typing import Dict, List, Optional
 from abc import abstractmethod
 from src.constraints.base import AuxiliaryConstraint
 from src.robot import Robot
-
+from src.constraints.state.holonomic import matrix_to_rpy_symbolic    
 
 class VirtualConstraintBase(AuxiliaryConstraint):
     """
@@ -157,7 +158,9 @@ class VirtualConstraintBase(AuxiliaryConstraint):
 
         g = []
         for i in range(self.n_constraints):
-            bez = self.bezier_function(t_norm, self.coeffs_for_constraint(i, S))
+            bez = self.bezier_function(
+                t_norm, self.coeffs_for_constraint(i, S)
+            )
             g.append(q_target[i] - bez)
 
         if self.enforce_velocity:
@@ -260,6 +263,169 @@ class JointVirtualConstraint(VirtualConstraintBase):
 
         q_target = q[self.robot.FLOATING_POS + ca.DM(self.target_joints)]
         v_target = v[self.robot.FLOATING_VEL + ca.DM(self.target_joints)]
+        
+        return q_target, v_target
+
+
+class MixedVirtualConstraint(VirtualConstraintBase):
+    """
+    Virtual constraint using Bezier polynomials for mixed trajectory tracking.
+    
+    This constraint can handle a mix of:
+    - Joint positions
+    - End effector positions
+    - End effector orientations
+    
+    Each constraint type uses Bezier polynomials for trajectory generation.
+    """
+    
+    def __init__(self, name: str, robot: Robot, index_key: Dict,
+                 constraint_specs: List[Dict],
+                 bezier_degree: int = 5,
+                 enforce_velocity: bool = True,
+                 parameters: Optional[Dict] = None):
+        """
+        Initialize mixed virtual constraint.
+        
+        Args:
+            name: Constraint name
+            robot: Robot object
+            index_key: Variable index dictionary
+            constraint_specs: List of constraint specifications. Each spec is a dict:
+                - For joints: {"type": "joint", "indices": [0, 1, 2]}
+                - For end effector position: {"type": "ee_pos", "frame": "ee_link", 
+                  "axes": [0, 1, 2]}
+                - For end effector orientation: {"type": "ee_ori", "frame": "ee_link", 
+                  "axes": [0, 1, 2]}
+            bezier_degree: Degree of Bezier polynomials
+            enforce_velocity: Whether to enforce velocity constraints
+            parameters: Additional parameters
+        """
+        self.constraint_specs = constraint_specs
+        self._n_constraints = self._calculate_total_constraints()
+        self._n_coefficients = self._n_constraints * (bezier_degree + 1)
+        
+        super().__init__(
+            name=name,
+            robot=robot,
+            index_key=index_key,
+            bezier_degree=bezier_degree,
+            enforce_velocity=enforce_velocity,
+            parameters=parameters
+        )
+        
+        # Build single CasADi function for all constraint types
+        self._build_unified_functions()
+    
+    def _calculate_total_constraints(self) -> int:
+        """Calculate total number of constraints from all specifications."""
+        total = 0
+        for spec in self.constraint_specs:
+            if spec["type"] == "joint":
+                total += len(spec["indices"])
+            elif spec["type"] in ["ee_pos", "ee_ori"]:
+                axes = spec.get("axes", [0, 1, 2])
+                total += len(axes)
+        return total
+    
+    @property
+    def n_constraints(self) -> int:
+        """Number of mixed constraints to enforce."""
+        return self._n_constraints
+    
+    @property
+    def n_coefficients(self) -> int:
+        """Number of Bezier coefficients needed."""
+        return self._n_coefficients
+    
+    def _build_unified_functions(self):
+        """Build single CasADi functions that handle all constraint types."""
+        import pinocchio.casadi as cpin
+        
+        # Symbolic variables
+        q = ca.SX.sym("q", self.robot.model.nq)
+        v = ca.SX.sym("v", self.robot.model.nv)
+        
+        # Build position and velocity expressions
+        pos_expressions = []
+        vel_expressions = []
+        
+        cpin.forwardKinematics(self.robot.cmodel, self.robot.cdata, q,v)
+        cpin.framesForwardKinematics(self.robot.cmodel, self.robot.cdata, q)
+
+        for spec in self.constraint_specs:
+            if spec["type"] == "joint":
+                # Joint constraints
+                joint_indices = spec["indices"]
+                q_joints = q[self.robot.FLOATING_POS + ca.DM(joint_indices)]
+                v_joints = v[self.robot.FLOATING_VEL + ca.DM(joint_indices)]
+                pos_expressions.append(q_joints)
+                vel_expressions.append(v_joints)
+                
+            elif spec["type"] == "com_pos":
+                # CoM position constraints
+                axes = spec.get("axes", [0, 1, 2])
+                cpin.centerOfMass(self.robot.cmodel, self.robot.cdata, q,v)
+                com_pos = self.robot.cdata.com[0][axes]
+                com_vel = self.robot.cdata.vcom[0][axes]
+                pos_expressions.append(com_pos)
+                vel_expressions.append(com_vel)
+
+            elif spec["type"] == "ee_pos":
+                # End effector position constraints
+                frame = spec["frame"]
+                axes = spec.get("axes", [0, 1, 2])
+                frame_id = self.robot.get_frame_id(frame)
+                
+                # Get frame position and velocity
+                pos = self.robot.cdata.oMf[frame_id].translation
+                
+                frame_vel = cpin.getFrameVelocity(self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL)
+                vel = frame_vel.linear
+                
+                pos_expressions.append(pos[axes])
+                vel_expressions.append(vel[axes])
+                
+            elif spec["type"] == "ee_ori":
+                # End effector orientation constraints
+                frame = spec["frame"]
+                axes = spec.get("axes", [0, 1, 2])
+                frame_id = self.robot.get_frame_id(frame)
+                
+                # Get frame orientation and angular velocity
+                ori = self.robot.cdata.oMf[frame_id].rotation
+                frame_euler = matrix_to_rpy_symbolic(ori)
+                # Extract orientation part (assuming 7D pose: [pos, quat])
+             
+                
+                frame_vel = cpin.getFrameVelocity(
+                    self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL
+                )
+                ang_vel = frame_vel.angular
+                
+                pos_expressions.append(frame_euler[axes])
+                vel_expressions.append(ang_vel[axes])
+        
+        # Concatenate all expressions
+        unified_pos = ca.vertcat(*pos_expressions)
+        unified_vel = ca.vertcat(*vel_expressions)
+        
+        # Create single CasADi functions
+        self.unified_position_function = ca.Function(
+            "mixed_pos", [q], [unified_pos], ["q"], ["position"]
+        )
+        self.unified_velocity_function = ca.Function(
+            "mixed_vel", [q, v], [unified_vel], ["q", "v"], ["velocity"]
+        )
+    
+    def get_target_values(self, x, u, S, node_idx):
+        """Get target values for all constraint types using unified functions."""
+        q = x[self.index_key["q"][0]:self.index_key["q"][1]]
+        v = x[self.index_key["v"][0]:self.index_key["v"][1]]
+        
+        # Use the unified functions
+        q_target = self.unified_position_function(q)
+        v_target = self.unified_velocity_function(q, v)
         
         return q_target, v_target
 
