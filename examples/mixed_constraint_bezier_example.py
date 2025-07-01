@@ -7,10 +7,9 @@ import matplotlib.pyplot as plt
 import yaml
 import argparse
 from src.g1_robot import G1Robot
-from src.export_utils import BezierTrajectoryExporter
 from src.constraints.auxiliary.virtual_constraint import MixedVirtualConstraint
-
-
+from src.utils.math import matrix_to_rpy_numeric
+import pinocchio as pin
 def load_yaml_solution(yaml_path):
     """Load solution data from YAML file."""
     with open(yaml_path, 'r') as file:
@@ -151,8 +150,9 @@ def fit_bezier_to_trajectory(trajectory, times, degree=5):
 def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
     """Evaluate mixed constraint values from full robot state."""
     # Update robot state
-    robot.computeAllTerms(q_full, v_full)
-    
+    pin.forwardKinematics(robot.model, robot.data, q_full,v_full)
+    pin.framesForwardKinematics(robot.model, robot.data, q_full)
+
     constraint_values = []
     constraint_names = []
     
@@ -167,6 +167,7 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
         elif spec["type"] == "com_pos":
             # CoM position constraints
             axes = spec.get("axes", [0, 1, 2])
+            pin.centerOfMass(robot.model, robot.data, q_full,v_full)
             com_pos = robot.data.com[0][axes]
             constraint_values.extend(com_pos)
             constraint_names.extend([f"com_{['x', 'y', 'z'][i]}" for i in axes])
@@ -194,12 +195,7 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
             ori = robot.data.oMf[frame_id].rotation
             
             # Convert rotation matrix to Euler angles (non-symbolic version)
-            def matrix_to_rpy_numeric(R):
-                """Convert rotation matrix to XYZ Euler angles (roll, pitch, yaw)."""
-                roll = np.arctan2(R[2, 1], R[2, 2])
-                pitch = np.arcsin(-R[2, 0])
-                yaw = np.arctan2(R[1, 0], R[0, 0])
-                return np.array([roll, pitch, yaw])
+            
             
             euler = matrix_to_rpy_numeric(ori)
             constraint_values.extend(euler[axes])
@@ -225,19 +221,7 @@ def main():
         default='configs/single_support_config.yaml',
         help='Path to config file containing mixed virtual constraint settings'
     )
-    parser.add_argument(
-        '--fit-bezier', 
-        action='store_true',
-        default=False,
-        help=('Fit Bezier curves to trajectory data instead of using '
-              'existing coefficients')
-    )
-    parser.add_argument(
-        '--degree', 
-        type=int, 
-        default=5,
-        help='Bezier curve degree for fitting (default: 5)'
-    )
+ 
     parser.add_argument(
         '--output-dir', 
         default='results',
@@ -323,24 +307,6 @@ def main():
     print(f"Number of mixed constraints: {n_mixed_constraints}")
     print(f"Constraint names: {mixed_constraint_names}")
     
-    if args.fit_bezier:
-        print("\n=== Fitting Bezier Curves to Mixed Constraint Trajectory ===")
-        # Fit Bezier curves to the mixed constraint trajectory data
-        fitted_coeffs = np.zeros(n_mixed_constraints * (args.degree + 1))
-        
-        for i in range(n_mixed_constraints):
-            constraint_traj = mixed_constraint_traj[i, :]
-            # Normalize times to [0, 1] for Bezier fitting
-            t_norm = times / T
-            start_idx = i * (args.degree + 1)
-            end_idx = (i + 1) * (args.degree + 1)
-            fitted_coeffs[start_idx:end_idx] = \
-                fit_bezier_to_trajectory(constraint_traj, t_norm, args.degree)
-        
-        bezier_coeffs = fitted_coeffs
-        print("Bezier curves fitted to mixed constraint trajectory data")
-    else:
-        print("\n=== Using Existing Bezier Coefficients ===")
     
     # Reshape coefficients for plotting
     control_points = bezier_coeffs.reshape((n_mixed_constraints, spline_order + 1))
@@ -503,10 +469,6 @@ def main():
     print("\n=== Analysis Complete ===")
     print(f"YAML solution loaded from: {args.yaml_path}")
     print(f"Config loaded from: {args.config_path}")
-    if args.fit_bezier:
-        print("Bezier curves were fitted to mixed constraint trajectory data")
-    else:
-        print("Used existing Bezier coefficients from solution")
     print("Plots saved to:", args.output_dir)
 
 

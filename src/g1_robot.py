@@ -159,3 +159,6 @@ class G1Robot(Robot):
         with open(output_path, "w") as f:
             yaml.dump(data, f, default_flow_style=False)
         print(f"Relabel matrix exported to {output_path} (key: {key_name})")
+
+
+

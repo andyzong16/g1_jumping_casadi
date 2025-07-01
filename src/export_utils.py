@@ -289,3 +289,5 @@ class BezierTrajectoryExporter:
             joint_positions[joint_idx] = self.bezier_curve(t_norm, control_points)
         
         return joint_positions 
+    
+

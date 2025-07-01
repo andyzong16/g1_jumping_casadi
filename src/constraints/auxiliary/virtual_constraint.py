@@ -323,7 +323,7 @@ class MixedVirtualConstraint(VirtualConstraintBase):
         for spec in self.constraint_specs:
             if spec["type"] == "joint":
                 total += len(spec["indices"])
-            elif spec["type"] in ["ee_pos", "ee_ori"]:
+            elif spec["type"] in ["ee_pos", "ee_ori","com_pos"]:
                 axes = spec.get("axes", [0, 1, 2])
                 total += len(axes)
         return total

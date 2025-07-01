@@ -431,3 +431,11 @@ class Robot:
         ffmpeg_process.wait()
         
         print(f"Animation saved to {filename}")
+
+    def end_effector_pose(self, q, frame_name):
+        """
+        Get the pose of an end effector frame.
+        """
+        frame_id = self.model.getFrameId(frame_name)
+        pin.forwardKinematics(self.model, self.data, q)
+        return self.data.oMf[frame_id].translation, self.data.oMf[frame_id].rotation

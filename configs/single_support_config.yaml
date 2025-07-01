@@ -1,11 +1,11 @@
 # Standing Configuration
 domain:
   name: "single_support"
-  num_nodes: 40 #10 #2
+  num_nodes: 10 #10 #2
   force_dof: 6
   contact_frames: ["right_foot_middle"]
   desired_pos:
-    right_foot_middle: [0.0, -0.11850645, 0.0]
+    right_foot_middle: [0.0, 0.0, 0.0]
   desired_ori:
     right_foot_middle: [0.0, 0.0, 0.0]
     # right_heel: [-0.05000233, -0.11850645, 0.0]
@@ -19,14 +19,14 @@ domain:
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-0.2, -0.5, 0.7]
-      upper: [1, 0.5, 1.2]
+      lower: [-0.2, -0.5, 0.6]
+      upper: [1, 0.5, 1.0]
     
     # Domain time bounds
     domain_time:
       min_time: 0.4
-      max_time: 0.4
-    
+      max_time: 0.5
+          
     contact_force:
       lower: [-100, -100, 0.0, -80, -100, -40]
       upper: [100, 100, 1000, 80, 100, 40]
@@ -37,13 +37,13 @@ domain:
       mu: 0.5
 
   reference:
-    initial_guess: [0.0,0.0,0.76,1,0,0,0,
+    initial_guess: [0.0,0.118,0.76,1,0,0,0,
                   -0.1, 0, 0, 0.3, -0.2, 0,
                   -0.1, 0, 0, 0.3, -0.2, 0,
                   0,
                   0.1, 0.27, 0, 1.2,
                   0.1, -0.27, 0, 1.2]
-    configuration: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
+    configuration: [0.0,0.118,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
                   -0.1, 0, 0, 0.3, -0.2, 0,
                   0,
                   0.1, 0.27, 0, 1.2,
@@ -87,21 +87,8 @@ domain:
       type: "joint_limit"
       active_nodes: "all"
       enabled: true
-      # Custom joint limits using joint group names or indices
-      custom_limits:
-        # Arm joint limits using group name
-        - joint_group: "arm"  # Will use g1.arm_idx
-          lb: [0.0, 0.20, -0.1, 0.8,
-               0.0, -0.27, -0.1, 0.8]
-          ub: [0.2, 0.27, 0, 1.2,
-               0.2, -0.20, 0, 1.2]
+
         
-        # Waist joint limit using group name
-        - joint_group: "waist"  # Will use g1.waist_idx
-          lb: [-0.2]
-          ub: [0.2]
-        
-    
     - name: "base_limit"
       type: "base_limit"
       active_nodes: "all"
@@ -193,6 +180,42 @@ domain:
       lower_bound: [0.0]
       upper_bound: [1.0]
 
+    - name: "left_arm_pos"
+      type: "frame_position"
+      active_nodes: "all"
+      enabled: true
+      frame: "left_hand_palm_joint"
+      axes: [0,1,2]
+      lower_bound: [-0.4,0.2,0.3]
+      upper_bound: [0.4,0.5,0.55]
+
+    - name: "right_arm_pos"
+      type: "frame_position"
+      active_nodes: "all"
+      enabled: true
+      frame: "right_hand_palm_joint"
+      axes: [0,1,2]
+      lower_bound: [-0.4,-0.4,0.3]
+      upper_bound: [0.4,-0.1,0.55]
+    
+    - name: "left_arm_yaw"
+      type: "frame_orientation"
+      active_nodes: "all"
+      enabled: true
+      frame: "left_hand_palm_joint"
+      axes: [2]
+      lower_bound: [-0.1]
+      upper_bound: [0.1]
+
+    - name: "right_arm_yaw"
+      type: "frame_orientation"
+      active_nodes: "all"
+      enabled: true
+      frame: "right_hand_palm_joint"
+      axes: [2]
+      lower_bound: [-0.1]
+      upper_bound: [0.1]
+
     - name: "swing_heel_clearance"
       type: "frame_position"
       active_nodes: "all"
@@ -219,8 +242,8 @@ domain:
       frame1: "right_toe"
       frame2: "left_toe"
       axes: [1]  # Only constrain x-axis (forward direction)
-      lb: [0.2]  # Minimum step length (meters) - REQUIRED
-      ub: [0.3] 
+      lb: [0.25]  # Minimum step length (meters) - REQUIRED
+      ub: [0.25] 
 
     - name: "zmp_constraint"
       type: "zmp"
@@ -264,7 +287,7 @@ domain:
       movement_frame: "pelvis_link"
       local_movement_dir: "x"
       active_nodes: "all"
-      enabled: false #true
+      enabled: false
 # Edge configuration (for transitions between domains)
 edges:
   - name: "impact"
