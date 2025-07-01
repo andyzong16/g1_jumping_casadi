@@ -131,13 +131,13 @@ def main():
         sol, cost = opti.solve_with_warm_start(
             hybrid_system_list)
         traj_manager.export_trajectory(
-            sol, hybrid_system_list[0], g1, f"results/{config_name}_solution.yaml"
+            sol, hybrid_system_list[1], g1, f"results/{config_name}_solution.yaml"
         )
     else:  # standard
         print("\n=== Using Standard Optimization ===")
         sol, cost = opti.solve(hybrid_system_list[0])
         traj_manager.export_trajectory(
-            sol, hybrid_system_list[1], g1, f"results/{config_name}_solution.yaml"
+            sol, hybrid_system_list[0], g1, f"results/{config_name}_solution.yaml"
         )
     print("\nOptimization completed!")
     print(f"Cost: {cost}")

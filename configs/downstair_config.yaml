@@ -2,7 +2,7 @@
 domain:
   name: "single_support"
   num_nodes: 10
-#  fine_nodes: 15
+  fine_nodes: 15
   force_dof: 6
   contact_frames: ["right_foot_middle"]
   desired_pos:
@@ -20,8 +20,8 @@ domain:
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-0.2, -0.5, 0.4]
-      upper: [1, 0.5, 1.0]
+      lower: [-0.2, -0.5, 0.3]
+      upper: [1, 0.5, 0.9]
     
     # Domain time bounds
     domain_time:
