@@ -437,7 +437,7 @@ if __name__ == "__main__":
     # Get the current directory and construct the path to results
     current_dir = os.path.dirname(os.path.abspath(__file__))
     project_root = os.path.dirname(current_dir)
-    yaml_file = os.path.join(project_root, "results", "g1_solution.yaml")
+    yaml_file = os.path.join(project_root, "results", "stair_config_solution.yaml") #"g1_solution.yaml")
     
     robot = Robot(urdf_path="rsc/g1/g1_21j.urdf", mesh_dir="rsc/g1")
     

@@ -5,6 +5,7 @@ import yaml
 from collections import OrderedDict
 
 from src.constraints import ConstraintType
+from .hybrid_systems.hybrid_systems import HybridSystem
 from .robot import Robot
 
 
@@ -167,7 +168,6 @@ class TrajectoryOptimizer:
                         else:
                             lb, ub = constraint.get_bounds()
                             self.opti.subject_to(
-
                                 self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub)
                             )
                     else:
@@ -219,75 +219,56 @@ class TrajectoryOptimizer:
 
         return self.parse_solution(hybrid_system, sol), sol.value(self.opti.f)
 
-    def solve_with_warm_start(self, hybrid_system, coarse_nodes=None, fine_nodes=None, 
-                            warm_start_factor=4, max_coarse_iterations=1000):
+    def solve_with_warm_start(self, hybrid_system_list: list[HybridSystem]):
         """Solve the optimization problem using warm-starting with coarse-to-fine refinement.
         
         Args:
-            hybrid_system: The hybrid system to optimize
-            coarse_nodes: Number of nodes for coarse problem (if None, uses original)
-            fine_nodes: Number of nodes for fine problem (if None, uses original)
-            warm_start_factor: Factor to increase nodes by (e.g., 4 means 4x more nodes)
-            max_coarse_iterations: Maximum iterations for coarse problem
+            hybrid_system_list: The list of hybrid systems to optimize
             
         Returns:
             tuple: (parsed_solution, final_cost)
         """
         print(f"Starting warm-start optimization...")
-        print(f"Coarse nodes: {coarse_nodes}, Fine nodes: {fine_nodes}")
-        
+        if len(hybrid_system_list) != 2:
+            raise ValueError("Hybrid systems list must be of length 2 for warm-starting!")
         # Step 1: Solve coarse problem
-        if coarse_nodes is not None:
-            print(f"\n=== Step 1: Solving coarse problem with {coarse_nodes} nodes ===")
-            
-            # Create a simple copy of the hybrid system with fewer nodes
-            coarse_system = self._create_simple_coarse_system(hybrid_system, coarse_nodes)
-            
-            # Set fewer iterations for coarse problem
-            p_opts = {"expand": True}
-            s_opts = {"max_iter": max_coarse_iterations, "constr_viol_tol": 1e-2}
-            self.opti.solver('ipopt', p_opts, s_opts)
-            
-            self.setup_problem(coarse_system)
-            coarse_sol = self.opti.solve()
-            coarse_parsed = self.parse_solution(coarse_system, coarse_sol)
-            coarse_cost = coarse_sol.value(self.opti.f)
-            
-            print(f"Coarse problem solved! Cost: {coarse_cost:.6f}")
-        else:
-            # Use original system as coarse
-            coarse_parsed = None
-            coarse_system = hybrid_system
+        print(f"\n=== Step 1: Solving coarse problem ===")
+
+        # Set fewer iterations for coarse problem
+        p_opts = {"expand": True}
+        s_opts = {"max_iter": 3000, "constr_viol_tol": 1e-2}
+        self.opti.solver('ipopt', p_opts, s_opts)
+
+        self.setup_problem(hybrid_system_list[0])
+        coarse_sol = self.opti.solve()
+        coarse_parsed = self.parse_solution(hybrid_system_list[0], coarse_sol)
+        coarse_cost = coarse_sol.value(self.opti.f)
+
+        print(f"Coarse problem solved! Cost: {coarse_cost:.6f}")
         
         # Step 2: Solve fine problem with warm start
-        if fine_nodes is not None:
-            print(f"\n=== Step 2: Solving fine problem with {fine_nodes} nodes ===")
-            
-            # Create a simple copy of the hybrid system with more nodes
-            fine_system = self._create_simple_fine_system(hybrid_system, fine_nodes)
-            
-            # Set normal iterations for fine problem
-            p_opts = {"expand": True}
-            s_opts = {"max_iter": 3000, "constr_viol_tol": 1e-2}
-            self.opti.solver('ipopt', p_opts, s_opts)
-            
-            self.setup_problem(fine_system)
-            
-            # Apply warm start if we have a coarse solution
-            if coarse_parsed is not None:
-                self._apply_simple_warm_start(fine_system, coarse_parsed, coarse_system)
-                print("Warm start applied from coarse solution")
-            
-            fine_sol = self.opti.solve()
-            fine_parsed = self.parse_solution(fine_system, fine_sol)
-            fine_cost = fine_sol.value(self.opti.f)
-            
-            print(f"Fine problem solved! Cost: {fine_cost:.6f}")
-            
-            return fine_parsed, fine_cost
-        else:
-            # No fine problem, return coarse solution
-            return coarse_parsed, coarse_cost
+        print(f"\n=== Step 2: Solving fine problem  ===")
+        self.opti = ca.Opti()       # Reset the opti stack
+
+        # Set normal iterations for fine problem
+        p_opts = {"expand": True}
+        s_opts = {"max_iter": 3000, "constr_viol_tol": 1e-2}
+        self.opti.solver('ipopt', p_opts, s_opts)
+
+        self.setup_problem(hybrid_system_list[1])
+
+        # Apply warm start if we have a coarse solution
+        if coarse_parsed is not None:
+            self._apply_simple_warm_start(hybrid_system_list[1], coarse_parsed, hybrid_system_list[0])
+            print("Warm start applied from coarse solution")
+
+        fine_sol = self.opti.solve()
+        fine_parsed = self.parse_solution(hybrid_system_list[1], fine_sol)
+        fine_cost = fine_sol.value(self.opti.f)
+
+        print(f"Fine problem solved! Cost: {fine_cost:.6f}")
+
+        return fine_parsed, fine_cost
 
     def _create_simple_coarse_system(self, hybrid_system, coarse_nodes):
         """Create a simple coarse version by just changing the node count."""
@@ -430,7 +411,7 @@ class TrajectoryOptimizer:
                     # Use the coarse state/control for this fine node
                     fine_x[:, i] = coarse_x[:, coarse_idx]
                     fine_u[:, i] = coarse_u[:, coarse_idx]
-                
+
                 # Set initial values
                 self.opti.set_initial(self.variables[domain_name][0], fine_x)
                 self.opti.set_initial(self.variables[domain_name][1], fine_u)

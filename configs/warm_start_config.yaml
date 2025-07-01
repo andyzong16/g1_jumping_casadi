@@ -2,13 +2,13 @@
 # This file contains settings for coarse-to-fine optimization strategies
 
 # Optimization method selection
-method: "standard"  # Options: "standard", "warm_start", "adaptive"
+method: "warm_start"  # Options: "standard", "warm_start", "adaptive"
 
 # Warm-start settings (used when method = "warm_start")
 warm_start:
   enabled: true
   coarse_nodes: 10      # Number of nodes for coarse problem
-  fine_nodes: 20       # Number of nodes for fine problem
+  fine_nodes: 12       # Number of nodes for fine problem
   max_coarse_iterations: 3000  # Max iterations for coarse problem
   warm_start_factor: 1.5  # Factor to increase nodes by
 
