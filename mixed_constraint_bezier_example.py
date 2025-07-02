@@ -89,6 +89,7 @@ def create_mixed_virtual_constraint_from_config(robot, config_path):
     constraint_specs = mixed_constraint_config.get('constraint_specs', [])
     bezier_degree = mixed_constraint_config.get('bezier_degree', 5)
     enforce_velocity = mixed_constraint_config.get('enforce_velocity', True)
+    stance_foot_frame = mixed_constraint_config.get('stance_foot_frame', 'right_foot_middle')
     
     # Calculate total number of constraints
     n_constraints = 0
@@ -112,6 +113,7 @@ def create_mixed_virtual_constraint_from_config(robot, config_path):
         robot=robot,
         index_key=index_key,
         constraint_specs=constraint_specs,
+        stance_foot_frame=stance_foot_frame,
         bezier_degree=bezier_degree,
         enforce_velocity=enforce_velocity
     ), constraint_specs

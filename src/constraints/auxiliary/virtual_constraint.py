@@ -5,7 +5,8 @@ from typing import Dict, List, Optional
 from abc import abstractmethod
 from src.constraints.base import AuxiliaryConstraint
 from src.robot import Robot
-from src.constraints.state.holonomic import matrix_to_rpy_symbolic    
+from src.constraints.state.holonomic import matrix_to_rpy_symbolic
+
 
 class VirtualConstraintBase(AuxiliaryConstraint):
     """
@@ -281,6 +282,7 @@ class MixedVirtualConstraint(VirtualConstraintBase):
     
     def __init__(self, name: str, robot: Robot, index_key: Dict,
                  constraint_specs: List[Dict],
+                 stance_foot_frame: str = "right_foot_middle",
                  bezier_degree: int = 5,
                  enforce_velocity: bool = True,
                  parameters: Optional[Dict] = None):
@@ -297,11 +299,13 @@ class MixedVirtualConstraint(VirtualConstraintBase):
                   "axes": [0, 1, 2]}
                 - For end effector orientation: {"type": "ee_ori", "frame": "ee_link", 
                   "axes": [0, 1, 2]}
+            stance_foot_frame: Frame name to use as stance foot reference
             bezier_degree: Degree of Bezier polynomials
             enforce_velocity: Whether to enforce velocity constraints
             parameters: Additional parameters
         """
         self.constraint_specs = constraint_specs
+        self.stance_foot_frame = stance_foot_frame
         self._n_constraints = self._calculate_total_constraints()
         self._n_coefficients = self._n_constraints * (bezier_degree + 1)
         
@@ -323,7 +327,7 @@ class MixedVirtualConstraint(VirtualConstraintBase):
         for spec in self.constraint_specs:
             if spec["type"] == "joint":
                 total += len(spec["indices"])
-            elif spec["type"] in ["ee_pos", "ee_ori","com_pos"]:
+            elif spec["type"] in ["ee_pos", "ee_ori", "com_pos"]:
                 axes = spec.get("axes", [0, 1, 2])
                 total += len(axes)
         return total
@@ -350,8 +354,12 @@ class MixedVirtualConstraint(VirtualConstraintBase):
         pos_expressions = []
         vel_expressions = []
         
-        cpin.forwardKinematics(self.robot.cmodel, self.robot.cdata, q,v)
+        cpin.forwardKinematics(self.robot.cmodel, self.robot.cdata, q, v)
         cpin.framesForwardKinematics(self.robot.cmodel, self.robot.cdata, q)
+
+        stance_foot_pos = self.robot.cdata.oMf[
+            self.robot.get_frame_id(self.stance_foot_frame)
+        ].translation
 
         for spec in self.constraint_specs:
             if spec["type"] == "joint":
@@ -365,8 +373,9 @@ class MixedVirtualConstraint(VirtualConstraintBase):
             elif spec["type"] == "com_pos":
                 # CoM position constraints
                 axes = spec.get("axes", [0, 1, 2])
-                cpin.centerOfMass(self.robot.cmodel, self.robot.cdata, q,v)
-                com_pos = self.robot.cdata.com[0][axes]
+                cpin.centerOfMass(self.robot.cmodel, self.robot.cdata, q, v)
+                
+                com_pos = self.robot.cdata.com[0][axes] - stance_foot_pos[axes]
                 com_vel = self.robot.cdata.vcom[0][axes]
                 pos_expressions.append(com_pos)
                 vel_expressions.append(com_vel)
@@ -378,9 +387,12 @@ class MixedVirtualConstraint(VirtualConstraintBase):
                 frame_id = self.robot.get_frame_id(frame)
                 
                 # Get frame position and velocity
-                pos = self.robot.cdata.oMf[frame_id].translation
+                pos = (self.robot.cdata.oMf[frame_id].translation - 
+                       stance_foot_pos[axes])
                 
-                frame_vel = cpin.getFrameVelocity(self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL)
+                frame_vel = cpin.getFrameVelocity(
+                    self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL
+                )
                 vel = frame_vel.linear
                 
                 pos_expressions.append(pos[axes])
@@ -396,7 +408,6 @@ class MixedVirtualConstraint(VirtualConstraintBase):
                 ori = self.robot.cdata.oMf[frame_id].rotation
                 frame_euler = matrix_to_rpy_symbolic(ori)
                 # Extract orientation part (assuming 7D pose: [pos, quat])
-             
                 
                 frame_vel = cpin.getFrameVelocity(
                     self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL

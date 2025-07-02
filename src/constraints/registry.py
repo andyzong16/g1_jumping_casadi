@@ -232,6 +232,7 @@ def _create_mixed_virtual_constraint(robot, config: Dict, domain, **kwargs):
     
     bezier_degree = config.get('bezier_degree', 5)
     enforce_velocity = config.get('enforce_velocity', True)
+    stance_foot_frame = config.get('stance_foot_frame', 'right_foot_middle')
     
     # Add parameters needed for the constraint
     parameters = {"nodes": domain.num_nodes}
@@ -248,6 +249,7 @@ def _create_mixed_virtual_constraint(robot, config: Dict, domain, **kwargs):
         robot=robot,
         index_key=domain.index_key,
         constraint_specs=constraint_specs,
+        stance_foot_frame=stance_foot_frame,
         bezier_degree=bezier_degree,
         enforce_velocity=enforce_velocity,
         parameters=parameters
