@@ -2,11 +2,11 @@
 domain:
   name: "single_support"
   num_nodes: 10
-  fine_nodes: 18
+#  fine_nodes: 18
   force_dof: 6
   contact_frames: ["right_foot_middle"]
   desired_pos:
-    right_foot_middle: [0.0, -0.11850645, 0.0]
+    right_foot_middle: [0.0, 0.0, 0.0]
   desired_ori:
     right_foot_middle: [0.0, 0.0, 0.0]
     # right_heel: [-0.05000233, -0.11850645, 0.0]
@@ -38,16 +38,16 @@ domain:
       mu: 0.5
 
   reference:
-    initial_guess: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
+    initial_guess: [0.0,-0.11850645,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
                   -0.1, 0, 0, 0.3, -0.2, 0,
                   0,
                   0.1, 0.27, 0, 1.2,
                   0.1, -0.27, 0, 1.2]
-    configuration: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
-                  -0.1, 0, 0, 0.3, -0.2, 0,
-                  0,
-                  0.1, 0.27, 0, 1.2,
-                  0.1, -0.27, 0, 1.2]
+#    configuration: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
+#                  -0.1, 0, 0, 0.3, -0.2, 0,
+#                  0,
+#                  0.1, 0.27, 0, 1.2,
+#                  0.1, -0.27, 0, 1.2]
     #configuration cost reference
 
   # Constraints to include
@@ -73,10 +73,10 @@ domain:
     - name: "com_position"
       type: "com_position"
       active_nodes: "all"
-      enabled: true
+      enabled: false
       axes: [0,1]  # Constrain x, y, z axes
-      lower_bound: [-0.2,-0.1]  # Lower bounds for CoM position
-      upper_bound: [0.3,0.1]    # Upper bounds for CoM position
+      lower_bound: [-0.2,-0.3]  # Lower bounds for CoM position
+      upper_bound: [0.3,0.3]    # Upper bounds for CoM position
 
     - name: "dynamics_constraint"
       type: "dynamics"
@@ -134,7 +134,38 @@ domain:
       enforce_velocity: false
       active_nodes: "all"
       enabled: true
-
+#    - name: "mixed_virtual_constraint"
+#      type: "mixed_virtual_constraint"
+#      constraint_specs:
+#        - type: "com_pos"
+#          axes: [0, 1, 2]
+#        - type: "ee_ori"
+#          frame: "pelvis_link"
+#          axes: [0, 1, 2]
+#        - type: "ee_pos"
+#          frame: "left_foot_middle"
+#          axes: [0, 1, 2]
+#        - type: "ee_ori"
+#          frame: "left_foot_middle"
+#          axes: [0, 1, 2]
+#        - type: "joint"
+#          indices: [12]
+#        - type: "ee_pos"
+#          frame: "left_hand_palm_joint"
+#          axes: [0, 1, 2]
+#        - type: "ee_ori"
+#          frame: "left_hand_palm_joint"
+#          axes: [2]
+#        - type: "ee_pos"
+#          frame: "right_hand_palm_joint"
+#          axes: [0, 1, 2]
+#        - type: "ee_ori"
+#          frame: "right_hand_palm_joint"
+#          axes: [2]
+#      bezier_degree: 5
+#      enforce_velocity: false
+#      active_nodes: "all"
+#      enabled: true
 
     - name: "swing_frame_orientation"
       type: "frame_orientation"
@@ -200,12 +231,12 @@ domain:
     - name: "swing_y"
       type: "step_length"
       active_nodes: "all"
-      enabled: true
+      enabled: false
       frame1: "right_toe"
       frame2: "left_toe"
       axes: [1]  # Only constrain x-axis (forward direction)
       lb: [0.25]  # Minimum step length (meters) - REQUIRED
-      ub: [0.25] 
+      ub: [0.25]
 
     #TODO: check if the center of the frame is an issue
     - name: "zmp_constraint"

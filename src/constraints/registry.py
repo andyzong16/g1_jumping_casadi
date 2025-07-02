@@ -14,7 +14,7 @@ from src.constraints.state.joint_limit import JointLimitConstraints
 from src.constraints.state.com_position import CoMPositionConstraint
 from src.constraints.input.zmp import ZMPConstraint
 from src.constraints.dynamics.accelerations import JointAcceleration
-
+from src.constraints.state.collision import CollisionConstraint
 
 # Import all cost types
 from src.cost import COST_FACTORY_MAP
@@ -304,6 +304,27 @@ def _create_joint_acceleration_constraint(robot, config: Dict, domain, **kwargs)
         parameters={"nodes": domain.num_nodes}
     )
 
+def _create_collision_constraint(robot, config: Dict, domain, **kwargs):
+    """Create collision constraint."""
+    frames = config.get('frames', None)
+    if frames is None:
+        raise ValueError("Frames not specified for collision constraint!")
+
+    if len(frames) != 2:
+        raise ValueError("Must specify exactly two frames for the collision constraint!")
+
+    radius = config.get('radius', None)
+    if radius is None:
+        raise ValueError("Radius not specified for collision constraint!")
+
+    return CollisionConstraint(
+        name=config['name'],
+        robot=robot,
+        index_key=domain.index_key,
+        frames=frames,
+        radius=radius,
+    )
+
 # --- The Main Factory Map ---
 
 # A map from constraint type names to their creation functions.
@@ -321,6 +342,7 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "mixed_virtual_constraint": _create_mixed_virtual_constraint,
     "zmp": _create_zmp_constraint,
     "joint_acceleration": _create_joint_acceleration_constraint,
+    "collision": _create_collision_constraint,
     
     # Constraints that can use the generic factory
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),
