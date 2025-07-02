@@ -5,6 +5,7 @@ import pinocchio.casadi as cpin
 import numpy as np
 from src.robot import Robot
 from src.constraints.base import Constraint, ConstraintType
+from src.utils.math import quat_from_euler_xyz, euler_xyz_from_quat
 
 class DiscreteMap(Constraint):
     def __init__(self, name: str, robot: Robot, frame: str, relaxation: float,
@@ -12,8 +13,8 @@ class DiscreteMap(Constraint):
                  contact_frames: List[str] = None):
         if relaxation < 0:
             raise ValueError("Relaxation must be positive!")
-        lb = -relaxation*np.ones(2*robot.nj_act)
-        ub = relaxation*np.ones(2*robot.nj_act)
+        lb = -relaxation*np.ones(robot.nv - 3 + robot.nj_act)
+        ub = relaxation*np.ones(robot.nv - 3 + robot.nj_act)
 
         super().__init__(name=name,
                          is_equality=False, #True,
@@ -82,13 +83,35 @@ class DiscreteMap(Constraint):
         q = ca.SX.sym("q", nq)
         v = ca.SX.sym("v", nv)
 
+        qn = ca.SX.sym("qn", nq)
+        vn = ca.SX.sym("vn", nv)
+
         q_post, dq_post = self.impact_reset_map(q, v)
 
-        self.discrete_map = ca.Function("disc_map", [q, v], [q_post, dq_post], ["q", "v"], ["q_post", "dq_post"])
+        qn_rpy = ca.vertcat(euler_xyz_from_quat(qn[3:7]), qn[-self.robot.nj_act:])
+
+        pos_err = q_post - qn_rpy
+        vel_err = (dq_post- vn)[-self.robot.nj_act:]
+
+        self.constraint = ca.Function("disc_map", [q, v, qn, vn], [pos_err, vel_err], ["q", "v", "qn", "vn"],
+                                        ["q_err", "dq_err"])
 
     def impact_reset_map(self, q, dq):
         # R(q⁻) → q⁺        
         q_post = self.R @ q
+
+        # Relabel the base orientation
+        rpy = euler_xyz_from_quat(q[3:7], False)
+
+        # Remap roll, pitch, yaw
+        rpy_remap = ca.vertcat(
+            -rpy[0],  # -roll
+            rpy[1],  # pitch
+            -rpy[2],  # -yaw
+        )
+
+        # Output the orientation in rpy
+        qrpy_post = ca.vertcat(rpy_remap, q_post[-self.robot.nj_act:])
 
         # --- 2. Velocity reset -------------------------------------------------
         Delta_q = self.velocity_reset_map(q)
@@ -96,7 +119,7 @@ class DiscreteMap(Constraint):
         # --- 3. Chain rule: dq⁺ = ∂R/∂q ⋅ Δ ⋅ dq⁻ ------------------------------
         dq_post = self.Rv @ Delta_q @ dq
 
-        return q_post, dq_post
+        return qrpy_post, dq_post
 
     def constraint_function(self, x, xn):
         q = x[self.index_key["q"][0]:self.index_key["q"][1]]
@@ -105,14 +128,8 @@ class DiscreteMap(Constraint):
         qn = xn[self.index_key["q"][0]:self.index_key["q"][1]]
         vn = xn[self.index_key["v"][0]:self.index_key["v"][1]]
 
-        # TODO: Debug velocity reset
-        q_post, dq_post = self.discrete_map(q, v)
-        pos_err = (q_post - qn)[-self.robot.nj_act:]
-        vel_err = (dq_post- vn)[-self.robot.nj_act:]
-        # pos_err = (self.R @ q - qn)[-self.robot.nj_act:]
-        # vel_err = 0.0*(self.Rv @ v - vn)[-self.robot.nj_act:]
-        # error = ca.vertcat(q_post-qn, dq_post-vn)
-        error = ca.vertcat(pos_err, vel_err)
+        q_err, dq_err = self.constraint(q, v, qn, vn)
+        error = ca.vertcat(q_err, dq_err)
         return error
 
 
