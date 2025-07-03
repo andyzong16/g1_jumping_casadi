@@ -21,17 +21,6 @@ def main():
         help='Path to configuration file '
              '(default: configs/single_support_config.yaml)'
     )
-    # parser.add_argument(
-    #     '--optimization-config', '-o',
-    #     default="configs/warm_start_config.yaml",
-    #     help='Path to optimization configuration file '
-    #          '(default: configs/warm_start_config.yaml)'
-    # )
-    parser.add_argument(
-        '--strategy', '-s',
-        default=None,
-        help='Optimization strategy to use (e.g., conservative, aggressive, balanced)'
-    )
     args = parser.parse_args()
     
     # Setup robot
@@ -127,8 +116,8 @@ def main():
     traj_manager = TrajectoryManager(g1)
     if method == 'loaded_warm_start':
         print("\n=== Using Warm-Start from File ===")
-        sol, cost = opti.solve_with_loaded_warm_start(
-            hybrid_system_list[-1], initial_guess_file)
+        sol, cost = opti.solve_with_warm_start_file(
+            hybrid_system_list[-1], config, initial_guess_file)
         traj_manager.export_trajectory(
             sol, hybrid_system_list[-1], g1,
             f"results/{config_name}_solution.yaml"

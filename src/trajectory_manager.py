@@ -9,7 +9,7 @@ from src.plotter import TrajectoryPlotter
 class TrajectoryManager:
     """Class to handle trajectory data export and visualization."""
     
-    def __init__(self, robot):
+    def __init__(self, robot, config = None):
         """Initialize the trajectory manager.
         
         Args:
@@ -17,12 +17,12 @@ class TrajectoryManager:
         """
         self.robot = robot
         self.plotter = TrajectoryPlotter(robot)
-    
+        self.config = config
+
     def export_trajectory(self, sol, hybrid_system, robot, filename="trajectory.yaml"):
         """Export trajectory data to a YAML file with a top-level domain name key."""
         with open(filename, "w") as f:
             for domain_name, domain_data in sol.items():
-                nq = self.robot.model.nq
                 # Get state trajectories
                 x_traj = domain_data['x']
                 u_traj = domain_data['u']  # Input trajectories
@@ -86,17 +86,23 @@ class TrajectoryManager:
         Returns:
             Dictionary containing loaded trajectory data in the same format as optimizer output
         """
+        if self.config is None:
+            raise ValueError('The trajectory manager must be given a config to load from a file.')
+
         with open(filename, 'r') as f:
             yaml_data = yaml.safe_load(f)
         
         # Convert the YAML data back to the optimizer's solution format
         sol = {}
         for domain_name, domain_data in yaml_data.items():
-            #check whether it is something to parsw
             # Get number of timesteps from any trajectory array
             if domain_name == "joint_order" or domain_name == "spline_order":
                 continue
             n_steps = len(domain_data['q'])
+
+            force_dof = self.config['domain']['force_dof']
+            contact_frames = self.config['domain']['contact_frames']
+
             # Initialize state and input arrays
             if self.robot.planar:
                 print("warning: planar robot not supported")
@@ -104,16 +110,21 @@ class TrajectoryManager:
                 nq = self.robot.model.nq
                 nv = self.robot.model.nv
                 x = np.zeros((nq + nv, n_steps))
-                u = np.zeros((self.robot.nj_act, n_steps))
+                u = np.zeros((self.robot.nj_act + force_dof*len(contact_frames), n_steps))
                 # Fill in x and u from the YAML data
                 for i in range(n_steps):
                     # Support both int and str keys
                     key = str(i) if str(i) in domain_data['q'] else i
                     x[:nq, i] = np.array(domain_data['q'][key], dtype=float)
                     x[nq:, i] = np.array(domain_data['v'][key], dtype=float)
-                    u[:, i] = np.array(domain_data['u'][key], dtype=float)
-                    #TODO also need to load grf related variables
-                
+                    u[:self.robot.nj_act, i] = np.array(domain_data['u'][key], dtype=float)
+
+                    u_idx = self.robot.nj_act
+                    for contact in contact_frames:
+                        # TODO: Get this in the correct order
+                        u[u_idx:u_idx + force_dof, i] = np.array(domain_data[contact][key])
+                        u_idx += force_dof
+
                 # Set S (time/auxiliary variable)
                 S = 1.0  # Default value'
                 #need to check whether there's virtrual constraint, if yes, also load those 
@@ -171,7 +182,6 @@ class TrajectoryManager:
         """
         with open(filename, 'r') as f:
             data = yaml.safe_load(f)
-            data = data['single_support']
 
         T = data['T']
         q_data = data['q']
