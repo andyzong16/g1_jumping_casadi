@@ -171,6 +171,7 @@ class TrajectoryManager:
         """
         with open(filename, 'r') as f:
             data = yaml.safe_load(f)
+            data = data['single_support']
 
         T = data['T']
         q_data = data['q']

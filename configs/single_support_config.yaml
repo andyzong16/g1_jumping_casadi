@@ -3,7 +3,7 @@
   # initial_guess_file: "results/single_support_config_solution.yaml"
 domain:
   name: "single_support"
-  num_nodes: 20 #10 #2
+  num_nodes: 15 #10 #2
   force_dof: 6
   contact_frames: ["right_foot_middle"]
   desired_pos:
