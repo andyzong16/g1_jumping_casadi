@@ -632,3 +632,49 @@ class TrajectoryOptimizer:
             if cost in domain.get_costs_for_node(node_idx):
                 active_nodes.append(node_idx)
         return active_nodes
+
+    def solve_with_loaded_warm_start(self, hybrid_system, solution_yaml_path):
+        """Solve the optimization problem using a warm start loaded from a YAML solution file.
+        
+        Args:
+            hybrid_system: The hybrid system to optimize
+            solution_yaml_path: Path to the YAML file containing the solution
+        Returns:
+            tuple: (parsed_solution, final_cost)
+        """
+        print(f"Starting warm-start optimization from file: {solution_yaml_path}")
+        from src.trajectory_manager import TrajectoryManager
+        # Load the solution from YAML
+        loaded_solution = TrajectoryManager(self.robot).load_trajectory(solution_yaml_path)
+
+        # Reset the opti stack and set up the problem
+        self.opti = ca.Opti()
+        p_opts = {"expand": True}
+        s_opts = {"max_iter": 3000, "constr_viol_tol": 1e-2}
+        self.opti.solver('ipopt', p_opts, s_opts)
+        self.setup_problem(hybrid_system)
+
+        # Apply the loaded solution as the initial guess
+        self._apply_loaded_warm_start(hybrid_system, loaded_solution)
+        print("Warm start applied from loaded solution file")
+
+        # Solve the problem
+        sol = self.opti.solve()
+        parsed = self.parse_solution(hybrid_system, sol)
+        cost = sol.value(self.opti.f)
+        print(f"Problem solved! Cost: {cost:.6f}")
+        return parsed, cost
+
+    def _apply_loaded_warm_start(self, fine_system, loaded_solution):
+        """Apply a loaded solution as a warm start for the optimizer variables."""
+        for domain_name in fine_system.domains.keys():
+            if domain_name in loaded_solution:
+                fine_x = loaded_solution[domain_name]['x']
+                fine_u = loaded_solution[domain_name]['u']
+                fine_S = loaded_solution[domain_name]['S']
+                # Set initial values
+                self.opti.set_initial(self.variables[domain_name][0], fine_x)
+                self.opti.set_initial(self.variables[domain_name][1], fine_u)
+                if fine_S is not None:
+                    self.opti.set_initial(self.variables[domain_name][2], fine_S)
+                print(f"Applied loaded warm start to domain {domain_name}")

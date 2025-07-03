@@ -392,6 +392,7 @@ class ConfigParser:
             print(f"Warning: Error loading optimization strategy: {e}")
             return {}
 
+
 def create_hybrid_system_from_config_file(config_path: Union[str, Path], 
                                          robot: Robot, x0: np.ndarray, 
                                          desired_pos: Dict[str, np.ndarray] = None,

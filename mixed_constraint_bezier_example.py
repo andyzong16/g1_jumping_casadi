@@ -15,6 +15,7 @@ def load_yaml_solution(yaml_path):
     with open(yaml_path, 'r') as file:
         data = yaml.safe_load(file)
     
+    data = data['single_support']
     # Extract key data
     T = data['T'][0]  # Duration
     bezier_coeffs = np.array(data['bezier_coeffs'])
@@ -286,6 +287,7 @@ def main():
     # Load full trajectory data for constraint evaluation
     with open(args.yaml_path, 'r') as file:
         full_data = yaml.safe_load(file)
+    full_data = full_data['single_support']
     
     q_full_data = full_data['q']
     v_full_data = full_data['v']

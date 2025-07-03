@@ -6,6 +6,7 @@ from abc import abstractmethod
 from src.constraints.base import AuxiliaryConstraint
 from src.robot import Robot
 from src.constraints.state.holonomic import matrix_to_rpy_symbolic
+from src.utils.math import angular_velocity_to_euler_rate_symbolic
 
 
 class VirtualConstraintBase(AuxiliaryConstraint):
@@ -293,12 +294,13 @@ class MixedVirtualConstraint(VirtualConstraintBase):
             name: Constraint name
             robot: Robot object
             index_key: Variable index dictionary
-            constraint_specs: List of constraint specifications. Each spec is a dict:
+            constraint_specs: List of constraint specifications. Each spec is a 
+                             dict:
                 - For joints: {"type": "joint", "indices": [0, 1, 2]}
-                - For end effector position: {"type": "ee_pos", "frame": "ee_link", 
-                  "axes": [0, 1, 2]}
-                - For end effector orientation: {"type": "ee_ori", "frame": "ee_link", 
-                  "axes": [0, 1, 2]}
+                - For end effector position: {"type": "ee_pos", 
+                  "frame": "ee_link", "axes": [0, 1, 2]}
+                - For end effector orientation: {"type": "ee_ori", 
+                  "frame": "ee_link", "axes": [0, 1, 2]}
             stance_foot_frame: Frame name to use as stance foot reference
             bezier_degree: Degree of Bezier polynomials
             enforce_velocity: Whether to enforce velocity constraints
@@ -404,18 +406,25 @@ class MixedVirtualConstraint(VirtualConstraintBase):
                 axes = spec.get("axes", [0, 1, 2])
                 frame_id = self.robot.get_frame_id(frame)
                 
-                # Get frame orientation and angular velocity
+                # Get frame orientation and convert to Euler angles
                 ori = self.robot.cdata.oMf[frame_id].rotation
                 frame_euler = matrix_to_rpy_symbolic(ori)
-                # Extract orientation part (assuming 7D pose: [pos, quat])
                 
+                # Get frame angular velocity from Pinocchio
                 frame_vel = cpin.getFrameVelocity(
                     self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL
                 )
                 ang_vel = frame_vel.angular
                 
+                # Convert angular velocity to Euler rates using the transformation
+                # This ensures proper equality constraint between Euler rates and
+                # the derivative of the Bezier polynomial
+                euler_rates = angular_velocity_to_euler_rate_symbolic(
+                    frame_euler, ang_vel
+                )
+                
                 pos_expressions.append(frame_euler[axes])
-                vel_expressions.append(ang_vel[axes])
+                vel_expressions.append(euler_rates[axes])
         
         # Concatenate all expressions
         unified_pos = ca.vertcat(*pos_expressions)

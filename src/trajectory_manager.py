@@ -18,41 +18,24 @@ class TrajectoryManager:
         self.plotter = TrajectoryPlotter(robot)
     
     def export_trajectory(self, sol, hybrid_system, robot, filename="trajectory.yaml"):
-        """Export trajectory data to a YAML file.
-        
-        Args:
-            sol: Dictionary containing solution data from optimizer
-            filename: Output YAML filename
-            domain_info: Dictionary containing domain information (optional)
-                        If provided, should contain contact_frames for each domain
-        """
-        def write_trajectory_data(f, data, prefix=""):
-            """Write trajectory data as a YAML block with proper formatting."""
-            for row in data:
-                row_str = "  " + prefix + "  ".join(f"{x:8.6f}" for x in row)
-                f.write(row_str.rstrip() + "\n")
-        
+        """Export trajectory data to a YAML file with a top-level domain name key."""
         with open(filename, "w") as f:
             for domain_name, domain_data in sol.items():
                 nq = self.robot.model.nq
-                
                 # Get state trajectories
                 x_traj = domain_data['x']
                 u_traj = domain_data['u']  # Input trajectories
                 S = domain_data['S']
-
                 # Go through the index key
                 index_key = hybrid_system.domains[domain_name].index_key
                 vars : Dict[str, np.ndarray] = {}
                 vars["q"] = x_traj[index_key["q"][0]:index_key["q"][1], :].T    # Position trajectories
                 vars["v"] = x_traj[index_key["v"][0]:index_key["v"][1], :].T    # Velocity trajectories
                 vars["u"] = u_traj[index_key["u"][0]:index_key["u"][1], :].T    # Torque trajectory
-
                 for key, value in index_key.items():
                     if key != "q" and key != "v" and key != "u":
                         print(f"{key}: {value}")
                         vars[key] = u_traj[value[0]:value[1], :].T if key in hybrid_system.domains[domain_name].contact_frames else S[value[0]:value[1]]
-
                 # Convert for YAML: represent 2D arrays as dicts with row indices
                 def format_for_yaml(val):
                     if isinstance(val, np.ndarray):
@@ -61,23 +44,16 @@ class TrajectoryManager:
                         else:
                             return val.tolist()
                     return val
-
                 vars_serializable = {k: format_for_yaml(v) for k, v in vars.items()}
-
                 class InlineListDumper(yaml.SafeDumper):
                     pass
-
                 def represent_inline_list(dumper, data):
                     return dumper.represent_sequence('tag:yaml.org,2002:seq', data, flow_style=True)
-
                 InlineListDumper.add_representer(list, represent_inline_list)
-
-                # Dump to YAML
-                yaml.dump(vars_serializable, f, Dumper=InlineListDumper, default_flow_style=False)
-
+                # Dump to YAML with domain name as top-level key
+                yaml.dump({domain_name: vars_serializable}, f, Dumper=InlineListDumper, default_flow_style=False)
                 # Dump metadata
                 metadata : Dict[str, Any] = {}
-                
                 # Look for virtual constraints to get spline order
                 constraint_names = ["all_joints_virtual_constraint", "mixed_virtual_constraint"]
                 for constraint_name in constraint_names:
@@ -85,23 +61,17 @@ class TrajectoryManager:
                     if constraint:
                         metadata["spline_order"] = constraint.bezier_degree
                         break
-                
                 # If no virtual constraint found, use default
                 if "spline_order" not in metadata:
                     metadata["spline_order"] = 5  # Default Bezier degree
-
                 joint_names = list(robot.model.names)[2:]
-
                 # Custom Dumper to force just 'joint_order' to be inline
                 class FlowStyleList(list):
                     pass
-
                 def represent_flow_style_list(dumper, data):
                     return dumper.represent_sequence('tag:yaml.org,2002:seq', data, flow_style=True)
-
                 yaml.add_representer(FlowStyleList, represent_flow_style_list)
                 metadata["joint_order"] = FlowStyleList(joint_names)
-
                 yaml.dump(metadata, f, default_flow_style=False)
 
     def load_trajectory(self, filename):
@@ -119,46 +89,48 @@ class TrajectoryManager:
         # Convert the YAML data back to the optimizer's solution format
         sol = {}
         for domain_name, domain_data in yaml_data.items():
+            #check whether it is something to parsw
             # Get number of timesteps from any trajectory array
-            n_steps = len(next(iter(domain_data['q'].values())))
-            
+            if domain_name == "joint_order" or domain_name == "spline_order":
+                continue
+            n_steps = len(domain_data['q'])
             # Initialize state and input arrays
             if self.robot.planar:
-                x = np.zeros((2 * self.robot.model.nv, n_steps))  # States (q and v)
-                u = np.zeros((len(self.robot.model.names[2:]), n_steps))  # Controls
+                print("warning: planar robot not supported")
+            else:
+                nq = self.robot.model.nq
+                nv = self.robot.model.nv
+                x = np.zeros((nq + nv, n_steps))
+                u = np.zeros((self.robot.nj_act, n_steps))
+                # Fill in x and u from the YAML data
+                for i in range(n_steps):
+                    # Support both int and str keys
+                    key = str(i) if str(i) in domain_data['q'] else i
+                    x[:nq, i] = np.array(domain_data['q'][key], dtype=float)
+                    x[nq:, i] = np.array(domain_data['v'][key], dtype=float)
+                    u[:, i] = np.array(domain_data['u'][key], dtype=float)
+                    #TODO also need to load grf related variables
                 
-                # Fill in positions
-                # Base states
-                x[0, :] = np.array([float(x) for x in domain_data['q']['base_x']])
-                x[1, :] = np.array([float(x) for x in domain_data['q']['base_z']])
-                theta = np.array([float(x) for x in domain_data['q']['base_theta']])
-                x[2, :] = np.sin(theta)  # Convert back to sin/cos representation
-                x[3, :] = np.cos(theta)
-                
-                # Joint positions
-                actuated_joint_names = self.robot.model.names[2:]
-                for i, name in enumerate(actuated_joint_names):
-                    x[i+4, :] = np.array([float(x) for x in domain_data['q'][name]])
-                
-                # Fill in velocities
-                # Base velocities
-                x[self.robot.model.nv + 0, :] = np.array([float(x) for x in domain_data['v']['base_dx']])
-                x[self.robot.model.nv + 1, :] = np.array([float(x) for x in domain_data['v']['base_dz']])
-                x[self.robot.model.nv + 2, :] = np.array([float(x) for x in domain_data['v']['base_dtheta']])
-                
-                # Joint velocities
-                for i, name in enumerate(actuated_joint_names):
-                    x[self.robot.model.nv + i + 3, :] = np.array([float(x) for x in domain_data['v'][f"{name}_dot"]])
-                
-                # Fill in controls
-                for i, name in enumerate(actuated_joint_names):
-                    u[i, :] = np.array([float(x) for x in domain_data['u'][f"{name}_tau"]])
-            
-            sol[domain_name] = {
-                'x': x,
-                'u': u,
-                'S': float(domain_data['time'])
-            }
+                # Set S (time/auxiliary variable)
+                S = 1.0  # Default value'
+                #need to check whether there's virtrual constraint, if yes, also load those 
+                #i.e. s[0] is T and then s[1:num_coeff] is bezier_coeffs
+                if 'time' in domain_data:
+                    S = float(domain_data['time'])
+                elif 'bezier_coeffs' in domain_data:
+                    S = float(domain_data['bezier_coeffs'][0])
+                elif 'T' in domain_data:
+                    # T may be a list or a float
+                    T_val = domain_data['T']
+                    if isinstance(T_val, list):
+                        S = float(T_val[0])
+                    else:
+                        S = float(T_val)
+                sol[domain_name] = {
+                    'x': x,
+                    'u': u,
+                    'S': S
+                }
         
         return sol
     

@@ -72,6 +72,14 @@ def main():
     desired_pos = g1.data.oMf[frame_id].translation
     print("desired_pos: ", desired_pos)
 
+    frame_id = g1.get_frame_id("left_hand_palm_joint")
+    palm_joint_pos = g1.data.oMf[frame_id].translation
+    print("palm_joint_pos: ", palm_joint_pos)
+
+    frame_id = g1.get_frame_id("left_elbow_joint")
+    elbow_joint_pos = g1.data.oMf[frame_id].translation
+    print("elbow_joint_pos: ", elbow_joint_pos)
+
     # Create hybrid system from config file
     config_parser = ConfigParser(g1)
     config = config_parser.load_config(config_path)
@@ -94,7 +102,7 @@ def main():
         sys = hybrid_system_list[i]
         opti.export_nlp(sys, f"results/{config_name}_{i}_nlp_export.yaml")
         sys.print_domain_and_edges()
-    
+
         # Print domain details
         for domain_name, domain in sys.domains.items():
             print(f"\n=== Domain: {domain_name} ===")
@@ -102,24 +110,42 @@ def main():
             domain.print_constraints_table()
             domain.print_costs_table()
 
-    print(f"\n=== Optimization Settings ===")
-    method = "standard" if config.get('domain').get("fine_nodes", None) is None else "warm_start"
+    print("\n=== Optimization Settings ===")
+    # Check for initial_guess_file in optimization section
+    optimization_settings = config.get('optimization', {})
+    initial_guess_file = optimization_settings.get('initial_guess_file', None)
+    method = None
+    if initial_guess_file:
+        method = 'loaded_warm_start'
+    elif config.get('domain').get("fine_nodes", None) is not None:
+        method = 'warm_start'
+    else:
+        method = 'standard'
     print(f"Method: {method}")
 
     # Solve based on optimization method
     traj_manager = TrajectoryManager(g1)
-    if method == 'warm_start':
-        print("\n=== Using Warm-Start Optimization ===")
-        sol, cost = opti.solve_with_warm_start(
-            hybrid_system_list)
+    if method == 'loaded_warm_start':
+        print("\n=== Using Warm-Start from File ===")
+        sol, cost = opti.solve_with_loaded_warm_start(
+            hybrid_system_list[-1], initial_guess_file)
         traj_manager.export_trajectory(
-            sol, hybrid_system_list[1], g1, f"results/{config_name}_solution.yaml"
+            sol, hybrid_system_list[-1], g1,
+            f"results/{config_name}_solution.yaml"
+        )
+    elif method == 'warm_start':
+        print("\n=== Using Warm-Start Optimization ===")
+        sol, cost = opti.solve_with_warm_start(hybrid_system_list)
+        traj_manager.export_trajectory(
+            sol, hybrid_system_list[1], g1,
+            f"results/{config_name}_solution.yaml"
         )
     else:  # standard
         print("\n=== Using Standard Optimization ===")
         sol, cost = opti.solve(hybrid_system_list[0])
         traj_manager.export_trajectory(
-            sol, hybrid_system_list[0], g1, f"results/{config_name}_solution.yaml"
+            sol, hybrid_system_list[0], g1,
+            f"results/{config_name}_solution.yaml"
         )
     print("\nOptimization completed!")
     print(f"Cost: {cost}")
@@ -151,26 +177,32 @@ def main():
             time_value = float(S)
         dt = time_value / N
         print(f"Domain {domain_name}: {N} nodes, dt={dt:.3f}s")
-        
-        # Check if this is a stair configuration and add stair box
+
+        # Check if this is a stair configuration and add stair box visualization
         if "stair" in config_path.lower():
-            print("Detected stair configuration - adding stair box "
-                  "visualization")
+            print(
+                "Detected stair configuration - adding stair box "
+                "visualization"
+            )
             # Initialize visualizer first
             g1.display_configuration(domain_data['x'][:g1.nq, 0])
             # Add three stair boxes
             height = 0.15
             if "downstair" in config_path.lower():
                 height = -0.15
-            g1.add_three_stair_boxes(stair_height=height)  # Add three stair boxes with dark brown color
-        
+            g1.add_three_stair_boxes(stair_height=height)
+
         # Display the trajectory
         g1.display_trajectory(domain_data['x'], dt)
-        
+
         # Optionally save the animation to a video file
         # Uncomment the following lines to save the animation:
-        g1.save_trajectory_animation(domain_data['x'], dt, "stair_climbing.mp4")  # Auto FPS
-        # g1.save_trajectory_animation(domain_data['x'], dt, "stair_climbing.mp4", fps=30)  # Custom FPS
+        g1.save_trajectory_animation(
+            domain_data['x'], dt, "stair_climbing.mp4"
+        )  # Auto FPS
+        # g1.save_trajectory_animation(
+        #     domain_data['x'], dt, "stair_climbing.mp4", fps=30
+        # )  # Custom FPS
 
 
 if __name__ == "__main__":

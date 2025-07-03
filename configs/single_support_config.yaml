@@ -1,4 +1,6 @@
 # Standing Configuration
+# optimization:
+  # initial_guess_file: "results/single_support_config_solution.yaml"
 domain:
   name: "single_support"
   num_nodes: 10 #10 #2
