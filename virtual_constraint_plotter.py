@@ -6,6 +6,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import yaml
 import argparse
+import math
 from src.g1_robot import G1Robot
 from src.constraints.auxiliary.virtual_constraint import MixedVirtualConstraint
 from src.utils.math import matrix_to_rpy_numeric
@@ -156,7 +157,8 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
     pin.forwardKinematics(robot.model, robot.data, q_full,v_full)
     pin.framesForwardKinematics(robot.model, robot.data, q_full)
 
-    constraint_values = []
+    config_vals = []
+    vel_vals = []
     constraint_names = []
     
     for spec in constraint_specs:
@@ -164,17 +166,25 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
             # Joint constraints
             joint_indices = spec["indices"]
             q_joints = q_full[robot.FLOATING_POS + np.array(joint_indices)]
-            constraint_values.extend(q_joints)
+            config_vals.extend(q_joints)
             constraint_names.extend([f"joint_{i}" for i in joint_indices])
+
+            # Velocities
+            v_joints = v_full[robot.FLOATING_VEL + np.array(joint_indices)]
+            vel_vals.extend(v_joints)
             
         elif spec["type"] == "com_pos":
             # CoM position constraints
             axes = spec.get("axes", [0, 1, 2])
             pin.centerOfMass(robot.model, robot.data, q_full,v_full)
             com_pos = robot.data.com[0][axes]
-            constraint_values.extend(com_pos)
+            config_vals.extend(com_pos)
             constraint_names.extend([f"com_{['x', 'y', 'z'][i]}" for i in axes])
-            
+
+            # Velocities
+            com_vel = robot.data.vcom[0][axes]
+            vel_vals.extend(com_vel)
+
         elif spec["type"] == "ee_pos":
             # End effector position constraints
             frame = spec["frame"]
@@ -183,11 +193,18 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
             
             # Get frame position
             pos = robot.data.oMf[frame_id].translation
-            constraint_values.extend(pos[axes])
+            config_vals.extend(pos[axes])
             constraint_names.extend([
                 f"{frame}_pos_{['x', 'y', 'z'][i]}" for i in axes
             ])
-            
+
+            # Velocities
+            frame_vel = pin.getFrameVelocity(
+                robot.model, robot.data, frame_id, pin.LOCAL
+            )
+            vel = frame_vel.linear
+            vel_vals.extend(vel[axes])
+
         elif spec["type"] == "ee_ori":
             # End effector orientation constraints
             frame = spec["frame"]
@@ -198,15 +215,21 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
             ori = robot.data.oMf[frame_id].rotation
             
             # Convert rotation matrix to Euler angles (non-symbolic version)
-            
-            
+
             euler = matrix_to_rpy_numeric(ori)
-            constraint_values.extend(euler[axes])
+            config_vals.extend(euler[axes])
             constraint_names.extend([
                 f"{frame}_ori_{['roll', 'pitch', 'yaw'][i]}" for i in axes
             ])
+
+            # Velocities
+            frame_vel = pin.getFrameVelocity(
+                robot.model, robot.data, frame_id, pin.LOCAL
+            )
+            ang_vel = frame_vel.angular
+            vel_vals.extend(ang_vel[axes])
     
-    return np.array(constraint_values), constraint_names
+    return np.array(config_vals), np.array(vel_vals), constraint_names
 
 
 def main():
@@ -282,6 +305,7 @@ def main():
     # Evaluate mixed constraints for each node
     print("\n=== Evaluating Mixed Constraints ===")
     mixed_constraint_traj = []
+    mixed_constraint_vel_traj = []
     mixed_constraint_names = []
     
     # Load full trajectory data for constraint evaluation
@@ -296,19 +320,24 @@ def main():
         q_full = np.array(q_full_data[i])
         v_full = np.array(v_full_data[i])
         
-        constraint_values, constraint_names = evaluate_mixed_constraints(
+        config_vals, vel_vals, constraint_names = evaluate_mixed_constraints(
             g1, q_full, v_full, constraint_specs
         )
         
         if i == 0:
             mixed_constraint_names = constraint_names
         
-        mixed_constraint_traj.append(constraint_values)
+        mixed_constraint_traj.append(config_vals)
+        mixed_constraint_vel_traj.append(vel_vals)
     
     mixed_constraint_traj = np.array(mixed_constraint_traj).T  # [n_constraints, n_nodes]
+    mixed_constraint_vel_traj = np.array(mixed_constraint_vel_traj).T
+
     n_mixed_constraints = mixed_constraint_traj.shape[0]
-    
+    n_mixed_constraints_vel = mixed_constraint_vel_traj.shape[0]
+
     print(f"Number of mixed constraints: {n_mixed_constraints}")
+    print(f"Number of mixed constraints vel: {n_mixed_constraints_vel}")
     print(f"Constraint names: {mixed_constraint_names}")
     
     
@@ -318,7 +347,7 @@ def main():
     # Create plots
     print("\n=== Creating Plots ===")
     
-    # Position comparison plot for mixed constraints
+    # Configuration comparison plot for mixed constraints
     n_cols = min(4, n_mixed_constraints)
     n_rows = (n_mixed_constraints + n_cols - 1) // n_cols
     fig, axes = plt.subplots(n_rows, n_cols, figsize=(15, 3*n_rows))
@@ -343,7 +372,7 @@ def main():
         for t in t_norm_fine:
             val = 0.0
             for i, cp in enumerate(control_points[j, :]):
-                binom = np.math.comb(spline_order, i)
+                binom = math.comb(spline_order, i)
                 val += cp * binom * (t**i) * ((1-t)**(spline_order-i))
             bezier_values.append(val)
         
@@ -360,116 +389,64 @@ def main():
     
     plt.tight_layout()
     plt.savefig(
-        f'{args.output_dir}/g1_mixed_constraint_bezier_comparison.png',
+        f'{args.output_dir}/g1_mixed_constraint_bezier_configuration_comparison.png',
         dpi=300, bbox_inches='tight'
     )
     print(
         f'Mixed constraint comparison plot saved to '
         f'{args.output_dir}/g1_mixed_constraint_bezier_comparison.png'
     )
-    
-    # Coefficient analysis plot
-    print("\n=== Creating Coefficient Analysis ===")
-    fig, axes = plt.subplots(n_rows, n_cols, figsize=(15, 3*n_rows))
-    
+
+    # Velocity comparison plot for mixed constraints
+    n_cols = min(4, n_mixed_constraints_vel)
+    n_rows = (n_mixed_constraints_vel + n_cols - 1) // n_cols
+    fig, axes = plt.subplots(n_rows, n_cols, figsize=(15, 3 * n_rows))
+
     if n_rows == 1:
         axes = [axes] if n_cols == 1 else axes
     else:
         axes = axes.flatten()
-    
-    for j in range(n_mixed_constraints):
+
+    for j in range(n_mixed_constraints_vel):
         ax = axes[j]
-        coeffs = control_points[j, :]
-        ax.plot(range(len(coeffs)), coeffs, 'ro-', markersize=6)
-        ax.set_title(f'{mixed_constraint_names[j]} - Bezier Coefficients')
-        ax.set_xlabel('Coefficient Index')
+        ax.plot(
+            times, mixed_constraint_vel_traj[j, :], 'ko-',
+            markersize=4, label='Original Trajectory', alpha=0.7
+        )
+        #
+        # # Evaluate Bezier curve at fine grid
+        # t_fine = np.linspace(0, T, 200)
+        # t_norm_fine = t_fine / T
+        # bezier_values = []
+        #
+        # for t in t_norm_fine:
+        #     val = 0.0
+        #     for i, cp in enumerate(control_points[j, :]):
+        #         binom = math.comb(spline_order, i)
+        #         val += cp * binom * (t ** i) * ((1 - t) ** (spline_order - i))
+        #     bezier_values.append(val)
+        #
+        # ax.plot(t_fine, bezier_values, 'b-', label='Bezier Fit')
+        ax.set_title(f'{mixed_constraint_names[j]}')
+        ax.set_xlabel('Time (s)')
         ax.set_ylabel('Value')
+        ax.legend()
         ax.grid(True, alpha=0.3)
-        
-        # Add coefficient values as text
-        for i, coeff in enumerate(coeffs):
-            ax.text(i, coeff, f'{coeff:.3f}',
-                    ha='center', va='bottom', fontsize=8)
-    
+
     # Hide unused subplots
     for j in range(n_mixed_constraints, len(axes)):
         axes[j].set_visible(False)
-    
+
     plt.tight_layout()
     plt.savefig(
-        f'{args.output_dir}/g1_mixed_constraint_bezier_coefficients.png',
+        f'{args.output_dir}/g1_mixed_constraint_bezier_velocity_comparison.png',
         dpi=300, bbox_inches='tight'
     )
     print(
-        f'Coefficient analysis plot saved to '
-        f'{args.output_dir}/g1_mixed_constraint_bezier_coefficients.png'
+        f'Mixed constraint comparison plot saved to '
+        f'{args.output_dir}/g1_mixed_constraint_bezier_comparison.png'
     )
-    
-    # Also create joint-only comparison for reference
-    print("\n=== Creating Joint-Only Comparison ===")
-    
-    # Find joint constraints
-    joint_constraint_indices = []
-    for i, spec in enumerate(constraint_specs):
-        if spec["type"] == "joint":
-            joint_constraint_indices.extend(range(i, i + len(spec["indices"])))
-    
-    if joint_constraint_indices:
-        joint_control_points = control_points[joint_constraint_indices, :]
-        joint_traj = mixed_constraint_traj[joint_constraint_indices, :]
-        joint_names = [mixed_constraint_names[i] for i in joint_constraint_indices]
-        
-        # Create custom joint-only plot
-        n_joint_constraints = len(joint_constraint_indices)
-        n_cols = min(4, n_joint_constraints)
-        n_rows = (n_joint_constraints + n_cols - 1) // n_cols
-        fig, axes = plt.subplots(n_rows, n_cols, figsize=(15, 3*n_rows))
-        
-        if n_rows == 1:
-            axes = [axes] if n_cols == 1 else axes
-        else:
-            axes = axes.flatten()
-        
-        for j in range(n_joint_constraints):
-            ax = axes[j]
-            ax.plot(
-                times, joint_traj[j, :], 'ko-',
-                markersize=4, label='Original Trajectory', alpha=0.7
-            )
-            
-            # Evaluate Bezier curve at fine grid
-            t_fine = np.linspace(0, T, 200)
-            t_norm_fine = t_fine / T
-            bezier_values = []
-            
-            for t in t_norm_fine:
-                val = 0.0
-                for i, cp in enumerate(joint_control_points[j, :]):
-                    binom = np.math.comb(spline_order, i)
-                    val += cp * binom * (t**i) * ((1-t)**(spline_order-i))
-                bezier_values.append(val)
-            
-            ax.plot(t_fine, bezier_values, 'b-', label='Bezier Fit')
-            ax.set_title(f'{joint_names[j]}')
-            ax.set_xlabel('Time (s)')
-            ax.set_ylabel('Value')
-            ax.legend()
-            ax.grid(True, alpha=0.3)
-        
-        # Hide unused subplots
-        for j in range(n_joint_constraints, len(axes)):
-            axes[j].set_visible(False)
-        
-        plt.tight_layout()
-        plt.savefig(
-            f'{args.output_dir}/g1_mixed_constraint_joints_only.png',
-            dpi=300, bbox_inches='tight'
-        )
-        print(
-            f'Joint-only comparison plot saved to '
-            f'{args.output_dir}/g1_mixed_constraint_joints_only.png'
-        )
-    
+
     print("\n=== Analysis Complete ===")
     print(f"YAML solution loaded from: {args.yaml_path}")
     print(f"Config loaded from: {args.config_path}")
