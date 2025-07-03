@@ -3,7 +3,7 @@
   # initial_guess_file: "results/single_support_config_solution.yaml"
 domain:
   name: "single_support"
-  num_nodes: 10 #10 #2
+  num_nodes: 20 #10 #2
   force_dof: 6
   contact_frames: ["right_foot_middle"]
   desired_pos:
@@ -96,7 +96,51 @@ domain:
       active_nodes: "all"
       enabled: true  # Disabled by default
     
+    - name: "left_arm_frame_rate"
+      type: "frame_rate"
+      active_nodes: "all"
+      enabled: true
+      frame: "left_hand_palm_joint"
+      axes: [0, 1,2,3,4,5]
+      lb: [-1, -1, -1, -1, -1, -1]
+      ub: [1, 1, 1, 1, 1, 1]
     
+    - name: "right_arm_frame_rate"
+      type: "frame_rate"
+      active_nodes: "all"
+      enabled: true
+      frame: "right_hand_palm_joint"
+      axes: [0, 1,2,3,4,5]
+      lb: [-1, -1, -1, -1, -1, -1]
+      ub: [1, 1, 1, 1, 1, 1]
+
+    - name: "pelvis_frame_rate"
+      type: "frame_rate"
+      active_nodes: "all"
+      enabled: true
+      frame: "pelvis_link"
+      axes: [0, 1,2,3,4,5]
+      lb: [-1.1 , -1.1, -1.1, -1.1, -1.1, -1.1]
+      ub: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1]
+    
+    - name: "right_foot_frame_rate"
+      type: "frame_rate"
+      active_nodes: "all"
+      enabled: true
+      frame: "right_foot_middle"
+      axes: [0, 1,2,3,4,5]
+      lb: [-1.1, -1.1, -1.1, -1.1, -1.1, -1.1]
+      ub: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1]
+
+    - name: "left_foot_frame_rate"
+      type: "frame_rate"
+      active_nodes: "all"
+      enabled: true
+      frame: "left_foot_middle"
+      axes: [0, 1,2,3,4,5]
+      lb: [-1.1, -1.1, -1.1, -1.1, -1.1, -1.1]
+      ub: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1]
+
     - name: "domain_time"
       type: "domain_time"
       active_nodes: "first"
@@ -200,41 +244,7 @@ domain:
         - joint_group: "waist"  # Will use g1.waist_idx
           lb: [-0.2]
           ub: [0.2]
-#    - name: "left_arm_pos"
-#      type: "frame_position"
-#      active_nodes: "all"
-#      enabled: true
-#      frame: "left_hand_palm_joint"
-#      axes: [0,1,2]
-#      lower_bound: [-0.4,0.2,0.3]
-#      upper_bound: [0.4,0.5,0.55]
-#
-#    - name: "right_arm_pos"
-#      type: "frame_position"
-#      active_nodes: "all"
-#      enabled: true
-#      frame: "right_hand_palm_joint"
-#      axes: [0,1,2]
-#      lower_bound: [-0.4,-0.4,0.3]
-#      upper_bound: [0.4,-0.1,0.55]
-    
-#    - name: "left_arm_yaw"
-#      type: "frame_orientation"
-#      active_nodes: "all"
-#      enabled: true
-#      frame: "left_hand_palm_joint"
-#      axes: [2]
-#      lower_bound: [-0.1]
-#      upper_bound: [0.1]
-#
-#    - name: "right_arm_yaw"
-#      type: "frame_orientation"
-#      active_nodes: "all"
-#      enabled: true
-#      frame: "right_hand_palm_joint"
-#      axes: [2]
-#      lower_bound: [-0.1]
-#      upper_bound: [0.1]
+
 
     - name: "swing_heel_clearance"
       type: "frame_position"

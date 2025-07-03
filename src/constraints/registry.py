@@ -15,7 +15,7 @@ from src.constraints.state.com_position import CoMPositionConstraint
 from src.constraints.input.zmp import ZMPConstraint
 from src.constraints.dynamics.accelerations import JointAcceleration
 from src.constraints.state.collision import CollisionConstraint
-
+from src.constraints.state.frame_rate import FrameRateConstraint
 # Import all cost types
 from src.cost import COST_FACTORY_MAP
 
@@ -350,6 +350,7 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),
     "frame_orientation": functools.partial(_create_generic_constraint, constraint_class=FrameOrientationConstraint),
     "frame_position": functools.partial(_create_generic_constraint, constraint_class=FramePositionConstraint),
+    "frame_rate": functools.partial(_create_generic_constraint, constraint_class=FrameRateConstraint),
     "step_length": functools.partial(_create_generic_constraint, constraint_class=StepLengthConstraint),
     "com_position": functools.partial(_create_generic_constraint, constraint_class=CoMPositionConstraint),
     "sigmoid_stair": functools.partial(_create_generic_constraint, constraint_class=SigmoidStairConstraint),
