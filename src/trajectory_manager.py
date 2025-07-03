@@ -1,5 +1,6 @@
 from typing import Dict, Any
 import numpy as np
+import math
 import yaml
 import matplotlib.pyplot as plt
 from src.plotter import TrajectoryPlotter
@@ -189,7 +190,7 @@ class TrajectoryManager:
         
         
     
-    def plot_from_yaml(self, filename):
+    def plot_from_yaml(self, filename, save_path):
         """Plot trajectory data directly from YAML file structure.
         
         Args:
@@ -197,48 +198,112 @@ class TrajectoryManager:
         """
         with open(filename, 'r') as f:
             data = yaml.safe_load(f)
-        
-        for domain_name, domain_data in data.items():
-            # Create figure with 3 subplots
-            fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(10, 12))
-            fig.suptitle(f'Trajectory Data - {domain_name}')
-            
-            # Get time vector
-            n_steps = len(next(iter(domain_data['q'].values())))
-            time = np.linspace(0, domain_data['time'], n_steps)
-            
-            # Plot positions
-            ax1.set_title('Positions')
-            for name, values in domain_data['q'].items():
-                values = np.array([float(v) for v in values])
-                ax1.plot(time, values, label=name)
-            ax1.grid(True)
-            ax1.legend()
-            ax1.set_xlabel('Time (s)')
-            ax1.set_ylabel('Position')
-            
-            # Plot velocities
-            ax2.set_title('Velocities')
-            for name, values in domain_data['v'].items():
-                values = np.array([float(v) for v in values])
-                ax2.plot(time, values, label=name)
-            ax2.grid(True)
-            ax2.legend()
-            ax2.set_xlabel('Time (s)')
-            ax2.set_ylabel('Velocity')
-            
-            # Plot control inputs
-            ax3.set_title('Control Inputs')
-            for name, values in domain_data['u'].items():
-                values = np.array([float(v) for v in values])
-                ax3.plot(time, values, label=name)
-            ax3.grid(True)
-            ax3.legend()
-            ax3.set_xlabel('Time (s)')
-            ax3.set_ylabel('Torque')
-            
-            plt.tight_layout()
-            plt.show()
+
+        T = data['T']
+        q_data = data['q']
+        v_data = data['v']
+        u_data = data['u']
+
+        # TODO: Put back support for multiple domains
+        # ---------- q ---------- #
+        sorted_items = sorted(((int(k), q) for k, q in q_data.items()), key=lambda x: x[0])
+        x_vals = np.linspace(0, T, len(sorted_items)) #[k for k, _ in sorted_items]
+        q_matrix = [v for _, v in sorted_items]
+
+        # Transpose to get each dimension over time
+        q_array = np.array(q_matrix)  # shape: (num_timesteps, num_dims)
+        num_dims = q_array.shape[1]
+
+        # Determine subplot grid size (square-ish)
+        cols = math.ceil(math.sqrt(num_dims))
+        rows = math.ceil(num_dims / cols)
+
+        # Create subplots
+        fig, axes = plt.subplots(rows, cols, figsize=(cols * 4, rows * 3))
+        axes = axes.flatten()
+
+        for i in range(num_dims):
+            ax = axes[i]
+            ax.plot(x_vals, q_array[:, i])
+            if i >= 7:
+                ax.set_title(self.robot.model.names[i - 5])
+                ax.set_ylabel("angle (rad)")
+                ax.set_xlabel("time (s)")
+            else:
+                ax.set_title(f"base: {i}")
+            ax.grid(True)
+
+        axes[-1].set_xlabel("Timestep")
+
+        plt.tight_layout()
+        plt.savefig(save_path + "config_plots.png", dpi=400)
+        plt.close()
+
+        # ---------- v ---------- #
+        sorted_items = sorted(((int(k), v) for k, v in v_data.items()), key=lambda x: x[0])
+        v_matrix = [v for _, v in sorted_items]
+
+        # Transpose to get each dimension over time
+        v_array = np.array(v_matrix)  # shape: (num_timesteps, num_dims)
+        num_dims = v_array.shape[1]
+
+        # Determine subplot grid size (square-ish)
+        cols = math.ceil(math.sqrt(num_dims))
+        rows = math.ceil(num_dims / cols)
+
+        # Create subplots
+        fig, axes = plt.subplots(rows, cols, figsize=(cols * 4, rows * 3))
+        axes = axes.flatten()
+
+        for i in range(num_dims):
+            ax = axes[i]
+            ax.plot(x_vals, v_array[:, i])
+            if i >= 7:
+                ax.set_title(self.robot.model.names[i - 5])
+                ax.set_ylabel("angular vel (rad/s)")
+                ax.set_xlabel("time (s)")
+            else:
+                ax.set_title(f"base: {i}")
+            ax.grid(True)
+
+        axes[-1].set_xlabel("Timestep")
+
+        plt.tight_layout()
+        plt.savefig(save_path + "vel_plots.png", dpi=400)
+        plt.close()
+
+        # ---------- u ---------- #
+        sorted_items = sorted(((int(k), u) for k, u in u_data.items()), key=lambda x: x[0])
+        u_matrix = [u for _, u in sorted_items]
+
+        # Transpose to get each dimension over time
+        u_array = np.array(u_matrix)  # shape: (num_timesteps, num_dims)
+        num_dims = u_array.shape[1]
+
+        # Determine subplot grid size (square-ish)
+        cols = math.ceil(math.sqrt(num_dims))
+        rows = math.ceil(num_dims / cols)
+
+        # Create subplots
+        fig, axes = plt.subplots(rows, cols, figsize=(cols * 4, rows * 3))
+        axes = axes.flatten()
+
+        for i in range(num_dims):
+            ax = axes[i]
+            ax.plot(x_vals, u_array[:, i])
+            if i >= 7:
+                ax.set_title(self.robot.model.names[i - 5])
+                ax.set_ylabel("torque (Nm)")
+                ax.set_xlabel("time (s)")
+            else:
+                ax.set_title(f"base: {i}")
+            ax.grid(True)
+
+        axes[-1].set_xlabel("Timestep")
+
+        plt.tight_layout()
+        plt.savefig(save_path + "torque_plots.png", dpi=400)
+        plt.close()
     
     def visualize_3d(self, filename=None, sol=None):
         """Visualize the trajectory in 3D.
