@@ -417,9 +417,11 @@ class TrajectoryOptimizer:
                 self.opti.set_initial(self.variables[domain_name][1], fine_u)
                 
                 # For auxiliary variables (like time), use the same values
-                if len(coarse_S) > 0:
+                if isinstance(coarse_S, float):
                     self.opti.set_initial(self.variables[domain_name][2], coarse_S)
-                
+                elif len(coarse_S) > 0:
+                    self.opti.set_initial(self.variables[domain_name][2], coarse_S)
+
                 print(f"Applied simple warm start to domain {domain_name}")
                 print(f"  Coarse: {coarse_domain.num_nodes} nodes")
                 print(f"  Fine: {fine_domain.num_nodes} nodes")
