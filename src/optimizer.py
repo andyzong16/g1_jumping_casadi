@@ -211,7 +211,7 @@ class TrajectoryOptimizer:
             
         # Set solver options for better numerical stability
         p_opts = {"expand": True}       # TODO: What does this do?
-        s_opts = {"max_iter": 3000,"constr_viol_tol": 1e-2}
+        s_opts = {"max_iter": 3100,"constr_viol_tol": 1e-2}
         self.opti.solver('ipopt', p_opts, s_opts)
         
         # Solve the problem
@@ -236,7 +236,7 @@ class TrajectoryOptimizer:
 
         # Set fewer iterations for coarse problem
         p_opts = {"expand": True}
-        s_opts = {"max_iter": 3000, "constr_viol_tol": 1e-2}
+        s_opts = {"max_iter": 3100, "constr_viol_tol": 1e-2}
         self.opti.solver('ipopt', p_opts, s_opts)
 
         self.setup_problem(hybrid_system_list[0])
@@ -417,9 +417,11 @@ class TrajectoryOptimizer:
                 self.opti.set_initial(self.variables[domain_name][1], fine_u)
                 
                 # For auxiliary variables (like time), use the same values
-                if len(coarse_S) > 0:
+                if isinstance(coarse_S, float):
                     self.opti.set_initial(self.variables[domain_name][2], coarse_S)
-                
+                elif len(coarse_S) > 0:
+                    self.opti.set_initial(self.variables[domain_name][2], coarse_S)
+
                 print(f"Applied simple warm start to domain {domain_name}")
                 print(f"  Coarse: {coarse_domain.num_nodes} nodes")
                 print(f"  Fine: {fine_domain.num_nodes} nodes")

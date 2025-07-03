@@ -35,7 +35,9 @@ class TrajectoryManager:
                 for key, value in index_key.items():
                     if key != "q" and key != "v" and key != "u":
                         print(f"{key}: {value}")
-                        vars[key] = u_traj[value[0]:value[1], :].T if key in hybrid_system.domains[domain_name].contact_frames else S[value[0]:value[1]]
+                        S_val = S if isinstance(S, float) else S[value[0]:value[1]]
+                        vars[key] = u_traj[value[0]:value[1], :].T if key in hybrid_system.domains[domain_name].contact_frames else S_val
+
                 # Convert for YAML: represent 2D arrays as dicts with row indices
                 def format_for_yaml(val):
                     if isinstance(val, np.ndarray):
