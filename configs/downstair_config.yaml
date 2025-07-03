@@ -1,12 +1,12 @@
 # Standing Configuration
 domain:
   name: "single_support"
-  num_nodes: 10
-  fine_nodes: 15
+  num_nodes: 12 #10
+  fine_nodes: 18 #15
   force_dof: 6
   contact_frames: ["right_foot_middle"]
   desired_pos:
-    right_foot_middle: [0.0, -0.11850645, 0.0]
+    right_foot_middle: [0.02, -0.11850645, 0.0] #[0.0, -0.11850645, 0.0]
   desired_ori:
     right_foot_middle: [0.0, 0.0, 0.0]
     # right_heel: [-0.05000233, -0.11850645, 0.0]
@@ -73,7 +73,7 @@ domain:
     - name: "com_position"
       type: "com_position"
       active_nodes: "all"
-      enabled: true
+      enabled: false #true
       axes: [0,1]  # Constrain x, y, z axes
       lower_bound: [-0.3,-0.1]  # Lower bounds for CoM position
       upper_bound: [0.3,0.1]    # Upper bounds for CoM position
@@ -95,7 +95,10 @@ domain:
                0.0, -0.27, -0.1, 0.8]
           ub: [0.2, 0.27, 0, 1.2,
                0.2, -0.20, 0, 1.2]
-        
+#          lb: [0.0, 0.3, -0.3, 0.6,
+#               0.0, -0.4, -0.3, 0.6]
+#          ub: [0.2, 0.4, 0.2, 1.4,
+#               0.2, -0.3, 0.2, 1.4]
         # Waist joint limit using group name
         - joint_group: "waist"  # Will use g1.waist_idx
           lb: [-0.2]
@@ -260,6 +263,22 @@ domain:
       step_height: -0.15    # height of each step
       steepness: 1000.0    # steepness factor for sigmoid
       safety_margin: 0.01  # extra clearance above stair
+
+    # Collision constraints
+    # TODO: Need to tune the arm joint constraints for this I think
+#    - name: "left_hand_hip_collision"
+#      type: "collision"
+#      active_nodes: "all"
+#      enabled: true
+#      frames: ["left_hand_palm_link", "left_hip_yaw_link"]
+#      radius: 0.07
+#
+#    - name: "right_hand_hip_collision"
+#      type: "collision"
+#      active_nodes: "all"
+#      enabled: true
+#      frames: [ "right_hand_palm_link", "right_hip_yaw_link" ]
+#      radius: 0.07
 
   # Costs to include
   costs:
