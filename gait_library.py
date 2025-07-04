@@ -128,11 +128,11 @@ def main():
         help='Path to gait library configuration file '
              '(default: configs/flat_ground_library.yaml)'
     )
-    parser.add_argument(
-        '--solution_warm_start',
-        default=None,
-        help='Path to solution warm start file.'
-    )
+    # parser.add_argument(
+    #     '--solution_warm_start',
+    #     default=None,
+    #     help='Path to solution warm start file.'
+    # )
     args = parser.parse_args()
 
     # --------------------------------- #
