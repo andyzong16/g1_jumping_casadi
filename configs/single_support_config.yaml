@@ -27,7 +27,7 @@ domain:
     
     # Domain time bounds
     domain_time:
-      min_time: 0.4
+      min_time: 0.49
       max_time: 0.5
           
     contact_force:
@@ -103,8 +103,8 @@ domain:
       enabled: true
       frame: "left_hand_palm_joint"
       axes: [0, 1,2,3,4,5]
-      lb: [-1, -1, -1, -1, -1, -1]
-      ub: [1, 1, 1, 1, 1, 1]
+      lb: [-1, -1, -1, -1, -1, -0.4]
+      ub: [1, 1, 1, 1, 1, 0.4]
     
     - name: "right_arm_frame_rate"
       type: "frame_rate"
@@ -112,8 +112,8 @@ domain:
       enabled: true
       frame: "right_hand_palm_joint"
       axes: [0, 1,2,3,4,5]
-      lb: [-1, -1, -1, -1, -1, -1]
-      ub: [1, 1, 1, 1, 1, 1]
+      lb: [-1, -1, -1, -1, -1, -0.4]
+      ub: [1, 1, 1, 1, 1, 0.4]
 
     - name: "pelvis_frame_rate"
       type: "frame_rate"

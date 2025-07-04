@@ -1,4 +1,6 @@
 import time
+import threading
+
 import numpy as np
 import pinocchio as pin
 import pinocchio.casadi as cpin
@@ -265,17 +267,42 @@ class Robot:
 
     def display_trajectory(self, traj, dt):
         """Use meshcat to plot a trajectory on loop."""
+        stop_event = threading.Event()
+
+        # Thread that waits for Enter key
+        def wait_for_enter():
+            input("Press Enter to stop visualization...\n")
+            stop_event.set()
+
+        # Start the input listener thread
+        listener_thread = threading.Thread(target=wait_for_enter)
+        listener_thread.daemon = True
+        listener_thread.start()
+
         try:
-            while True:
+            while not stop_event.is_set():
                 for i in range(traj.shape[1]):
+                    if stop_event.is_set():
+                        break
                     q = traj[:self.nq, i]
                     self.display_configuration(q)
                     time.sleep(dt)
-        except KeyboardInterrupt:
-            print("\nTrajectory visualization stopped by user.")
         except Exception as e:
             print(f"Error during trajectory visualization: {e}")
-            print("Stopping visualization.")
+        finally:
+            print("Visualization stopped.")
+
+        # try:
+        #     while True:
+        #         for i in range(traj.shape[1]):
+        #             q = traj[:self.nq, i]
+        #             self.display_configuration(q)
+        #             time.sleep(dt)
+        # except KeyboardInterrupt:
+        #     print("\nTrajectory visualization stopped by user.")
+        # except Exception as e:
+        #     print(f"Error during trajectory visualization: {e}")
+        #     print("Stopping visualization.")
 
     def save_trajectory_animation(self, traj, dt, filename="trajectory_animation.mp4", fps=None):
         """Save trajectory animation to a video file.
