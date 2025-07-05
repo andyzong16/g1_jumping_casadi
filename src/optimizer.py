@@ -7,6 +7,7 @@ from collections import OrderedDict
 from src.constraints import ConstraintType
 from .hybrid_systems.hybrid_systems import HybridSystem
 from .robot import Robot
+from .trajectory_manager import TrajectoryManager
 
 
 # Custom YAML representer to format arrays as single lines
@@ -214,6 +215,23 @@ class TrajectoryOptimizer:
         s_opts = {"max_iter": 3100,"constr_viol_tol": 1e-2}
         self.opti.solver('ipopt', p_opts, s_opts)
         
+        # Solve the problem
+        sol = self.opti.solve()
+
+        return self.parse_solution(hybrid_system, sol), sol.value(self.opti.f)
+
+    def solve_with_warm_start_file(self, hybrid_system, config, solution_file):
+        """Solve the optimization problem with warm start file."""
+        self.setup_problem(hybrid_system)
+
+        # Set the warm start from the file
+        self._set_warm_start_from_file(hybrid_system, config, solution_file)
+
+        # Set solver options for better numerical stability
+        p_opts = {"expand": True}  # TODO: What does this do?
+        s_opts = {"max_iter": 3100, "constr_viol_tol": 1e-2}
+        self.opti.solver('ipopt', p_opts, s_opts)
+
         # Solve the problem
         sol = self.opti.solve()
 
@@ -427,6 +445,37 @@ class TrajectoryOptimizer:
                 print(f"  Fine: {fine_domain.num_nodes} nodes")
                 print(f"  Duplicated states for initial guess")
 
+    def _set_warm_start_from_file(self, hybrid_system, config, filename):
+        """Set the warm start from the file."""
+        traj_manager = TrajectoryManager(self.robot, config)
+        warm_start = traj_manager.load_trajectory(filename)
+
+        for domain_name in hybrid_system.domains.keys():
+            domain = hybrid_system.domains[domain_name]
+            domain_ws = warm_start[domain_name]
+
+            # Create fine trajectory by duplicating coarse states
+            x_ws = np.zeros((domain_ws['x'].shape[0], domain.num_nodes))
+            u_ws = np.zeros((domain_ws['u'].shape[0], domain.num_nodes))
+
+            # Duplicate states: each coarse node gets duplicated to fill fine nodes
+            for i in range(domain.num_nodes):
+                # Use the coarse state/control for this fine node
+                x_ws[:, i] = domain_ws['x'][:, i]
+                u_ws[:, i] = domain_ws['u'][:, i]
+
+            # Set initial values
+            self.opti.set_initial(self.variables[domain_name][0], x_ws)
+            self.opti.set_initial(self.variables[domain_name][1], u_ws)
+
+            # For auxiliary variables (like time), use the same values
+            if isinstance(domain_ws['S'], float):
+                self.opti.set_initial(self.variables[domain_name][2], domain_ws['S'])
+            elif len(domain_ws['S']) > 0:
+                self.opti.set_initial(self.variables[domain_name][2], domain_ws['S'])
+
+
+
     def solve_adaptive(self, hybrid_system, min_nodes=5, max_nodes=50, 
                       target_cost_improvement=0.1, max_iterations=3):
         """Solve with adaptive node refinement based on cost improvement.
@@ -634,38 +683,6 @@ class TrajectoryOptimizer:
             if cost in domain.get_costs_for_node(node_idx):
                 active_nodes.append(node_idx)
         return active_nodes
-
-    def solve_with_loaded_warm_start(self, hybrid_system, solution_yaml_path):
-        """Solve the optimization problem using a warm start loaded from a YAML solution file.
-        
-        Args:
-            hybrid_system: The hybrid system to optimize
-            solution_yaml_path: Path to the YAML file containing the solution
-        Returns:
-            tuple: (parsed_solution, final_cost)
-        """
-        print(f"Starting warm-start optimization from file: {solution_yaml_path}")
-        from src.trajectory_manager import TrajectoryManager
-        # Load the solution from YAML
-        loaded_solution = TrajectoryManager(self.robot).load_trajectory(solution_yaml_path)
-
-        # Reset the opti stack and set up the problem
-        self.opti = ca.Opti()
-        p_opts = {"expand": True}
-        s_opts = {"max_iter": 3000, "constr_viol_tol": 1e-2}
-        self.opti.solver('ipopt', p_opts, s_opts)
-        self.setup_problem(hybrid_system)
-
-        # Apply the loaded solution as the initial guess
-        self._apply_loaded_warm_start(hybrid_system, loaded_solution)
-        print("Warm start applied from loaded solution file")
-
-        # Solve the problem
-        sol = self.opti.solve()
-        parsed = self.parse_solution(hybrid_system, sol)
-        cost = sol.value(self.opti.f)
-        print(f"Problem solved! Cost: {cost:.6f}")
-        return parsed, cost
 
     def _apply_loaded_warm_start(self, fine_system, loaded_solution):
         """Apply a loaded solution as a warm start for the optimizer variables."""
