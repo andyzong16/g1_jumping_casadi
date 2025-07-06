@@ -86,13 +86,17 @@ class G1Robot(Robot):
         R : (nq, nq) numpy.ndarray
             Orthogonal permutation matrix such that q_mirrored = R @ q
         """
-        nq = self.model.nq
-        R = np.eye(nq)
+        nv = self.model.nv
+        R = np.eye(nv)
 
         # ----------------------------
-        # Fixed offset for floating base (7 DOF)
+        # Fixed offset for floating base 6 DOF
         # ----------------------------
-        base_offset = 7
+        #y,r,y need to be negated
+        base_offset = 6
+        R[1,1] = -1 #y
+        R[3,3] = -1 #r
+        R[5,5] = -1 #y
 
         #ignore the first corrdinate
         # for v, x,y,z,roll,pitch,yaw

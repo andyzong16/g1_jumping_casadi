@@ -43,6 +43,7 @@ class VirtualConstraintBase(AuxiliaryConstraint):
         if enforce_velocity:
             # Position and velocity constraints
             constraint_size = 2 * self.n_constraints
+            
         else:
             # Only position constraints
             constraint_size = self.n_constraints
@@ -50,15 +51,13 @@ class VirtualConstraintBase(AuxiliaryConstraint):
         lb = np.zeros(constraint_size)
         ub = np.zeros(constraint_size)
 
-        # Relax the velocity constraints
-        if enforce_velocity:
-            lb[self.n_constraints:] = -0.2
-            ub[self.n_constraints:] = 0.2
-            # Use inequality constraint when bounds are not equal
+        is_equality = True
+        if self.enforce_velocity:
+            lb[self.n_constraints:] = -0.03
+            ub[self.n_constraints:] = 0.03
             is_equality = False
-        else:
-            # Use equality constraint when all bounds are zero
-            is_equality = True
+
+        
         
         super().__init__(
             name=name,
@@ -171,7 +170,8 @@ class VirtualConstraintBase(AuxiliaryConstraint):
                 dbez = self.bezier_derivative_function(
                     t_norm, self.coeffs_for_constraint(i, S)
                 )
-                g.append(v_target[i] - dbez / ca.fmax(T, 1e-8))
+                vel_err = v_target[i] - dbez / ca.fmax(T, 1e-8)
+                g.append(vel_err*0.0001)
 
         return ca.vertcat(*g)
     

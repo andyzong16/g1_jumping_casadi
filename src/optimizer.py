@@ -237,6 +237,33 @@ class TrajectoryOptimizer:
 
         return self.parse_solution(hybrid_system, sol), sol.value(self.opti.f)
 
+    def solve_with_warm_start_file_fine(self, hybrid_system_list, config, solution_file):
+        """Solve the optimization problem with warm start file."""
+        coarse_parsed = self.solve_with_warm_start_file(hybrid_system_list[0], config, solution_file)
+
+        self._apply_simple_warm_start(hybrid_system_list[1], coarse_parsed, hybrid_system_list[0])
+        print("Warm start applied from coarse solution")
+
+        self.opti = ca.Opti()       # Reset the opti stack
+
+        # Set normal iterations for fine problem
+        p_opts = {"expand": True}
+        s_opts = {"max_iter": 3000, "constr_viol_tol": 1e-2}
+        self.opti.solver('ipopt', p_opts, s_opts)
+
+        self.setup_problem(hybrid_system_list[1])
+
+        fine_sol = self.opti.solve()
+        fine_parsed = self.parse_solution(hybrid_system_list[1], fine_sol)
+        fine_cost = fine_sol.value(self.opti.f)
+
+        print(f"Fine problem solved! Cost: {fine_cost:.6f}")
+
+        return fine_parsed, fine_cost
+
+
+
+
     def solve_with_warm_start(self, hybrid_system_list: list[HybridSystem]):
         """Solve the optimization problem using warm-starting with coarse-to-fine refinement.
         

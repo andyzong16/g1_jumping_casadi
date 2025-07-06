@@ -61,7 +61,7 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
         plot_path = f"results/gait_lib/result_{vel_cm}/"
         traj_manager.export_trajectory(sol, hybrid_system, robot, output_file)
 
-        traj_manager.plot_from_yaml(output_file, plot_path)
+        # traj_manager.plot_from_yaml(output_file, plot_path)
 
         if gl_config['viz'] is True:
             print("Visualizing trajectory...")

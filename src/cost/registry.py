@@ -3,12 +3,12 @@ import inspect
 import functools
 from typing import Dict, Callable
 
-from .cost import Cost
 from .torque_cost import TorqueCost
 from .configuration_cost import ConfigurationCost
 from .velocity_cost import VelocityCost
 from .force_cost import ForceCost
 from .cost_of_transport import CostOfTransport
+from .CM import CentroidalMomentum
 
 # --- Generic Cost Factory ---
 
@@ -82,4 +82,5 @@ COST_FACTORY_MAP: Dict[str, Callable] = {
     "torque_cost": functools.partial(_create_generic_cost, cost_class=TorqueCost),
     "velocity_cost": functools.partial(_create_generic_cost, cost_class=VelocityCost),
     "force_cost": functools.partial(_create_generic_cost, cost_class=ForceCost),
+    "centroidal_momentum": functools.partial(_create_generic_cost, cost_class=CentroidalMomentum),
 } 

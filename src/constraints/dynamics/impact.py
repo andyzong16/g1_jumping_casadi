@@ -13,8 +13,8 @@ class DiscreteMap(Constraint):
                  contact_frames: List[str] = None):
         if relaxation < 0:
             raise ValueError("Relaxation must be positive!")
-        lb = -relaxation*np.ones(robot.nv - 3 + robot.nj_act)
-        ub = relaxation*np.ones(robot.nv - 3 + robot.nj_act)
+        lb = -relaxation*np.ones(robot.nv + robot.nj_act + 3)
+        ub = relaxation*np.ones(robot.nv + robot.nj_act + 3)
 
         super().__init__(name=name,
                          is_equality=False, #True,
@@ -25,7 +25,6 @@ class DiscreteMap(Constraint):
         self.name = name
         # Relabel matrix (numpy or CasADi)
         self.R = relabel_matrix
-        self.Rv = relabel_matrix[1:,1:]
         self.robot = robot
         self.frame = frame
         self.index_key = index_key
@@ -65,7 +64,7 @@ class DiscreteMap(Constraint):
             Jc_rows.append(J6)
 
 
-        Jc = ca.vertcat(*Jc_rows)  # shape: (5, nv)
+        Jc = ca.vertcat(*Jc_rows)  # shape: (6, nv)
 
 
         # --- 3. Build the reset matrix Δ ----------------------------------------
@@ -90,36 +89,32 @@ class DiscreteMap(Constraint):
 
         qn_rpy = ca.vertcat(euler_xyz_from_quat(qn[3:7]), qn[-self.robot.nj_act:])
 
-        pos_err = q_post - qn_rpy
-        vel_err = (dq_post- vn)[-self.robot.nj_act:]
+        pos_err = q_post[3:] - qn_rpy
+        vel_err = (dq_post- vn)
+        vel_err[2] *= 0.0
 
         self.constraint = ca.Function("disc_map", [q, v, qn, vn], [pos_err, vel_err], ["q", "v", "qn", "vn"],
                                         ["q_err", "dq_err"])
 
     def impact_reset_map(self, q, dq):
         # R(q⁻) → q⁺        
-        q_post = self.R @ q
 
         # Relabel the base orientation
         rpy = euler_xyz_from_quat(q[3:7], False)
 
-        # Remap roll, pitch, yaw
-        rpy_remap = ca.vertcat(
-            -rpy[0],  # -roll
-            rpy[1],  # pitch
-            -rpy[2],  # -yaw
-        )
-
         # Output the orientation in rpy
-        qrpy_post = ca.vertcat(rpy_remap, q_post[-self.robot.nj_act:])
+        qrpy = ca.vertcat(q[0:3],rpy, q[-self.robot.nj_act:])
+
+        q_post = self.R @ qrpy
 
         # --- 2. Velocity reset -------------------------------------------------
         Delta_q = self.velocity_reset_map(q)
-
+        
+        
         # --- 3. Chain rule: dq⁺ = ∂R/∂q ⋅ Δ ⋅ dq⁻ ------------------------------
-        dq_post = self.Rv @ Delta_q @ dq
+        dq_post = self.R @ Delta_q @ dq
 
-        return qrpy_post, dq_post
+        return q_post, dq_post
 
     def constraint_function(self, x, xn):
         q = x[self.index_key["q"][0]:self.index_key["q"][1]]

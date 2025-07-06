@@ -61,13 +61,6 @@ def main():
     desired_pos = g1.data.oMf[frame_id].translation
     print("desired_pos: ", desired_pos)
 
-    frame_id = g1.get_frame_id("left_hand_palm_joint")
-    palm_joint_pos = g1.data.oMf[frame_id].translation
-    print("palm_joint_pos: ", palm_joint_pos)
-
-    frame_id = g1.get_frame_id("left_elbow_joint")
-    elbow_joint_pos = g1.data.oMf[frame_id].translation
-    print("elbow_joint_pos: ", elbow_joint_pos)
 
     # Create hybrid system from config file
     config_parser = ConfigParser(g1)
@@ -104,7 +97,9 @@ def main():
     optimization_settings = config.get('optimization', {})
     initial_guess_file = optimization_settings.get('initial_guess_file', None)
     method = None
-    if initial_guess_file:
+    if initial_guess_file and config.get('domain').get("fine_nodes", None) is not None:
+        method = "loaded_warm_start_fine"
+    elif initial_guess_file:
         method = 'loaded_warm_start'
     elif config.get('domain').get("fine_nodes", None) is not None:
         method = 'warm_start'
@@ -114,14 +109,22 @@ def main():
 
     # Solve based on optimization method
     traj_manager = TrajectoryManager(g1)
-    if method == 'loaded_warm_start':
-        print("\n=== Using Warm-Start from File ===")
-        sol, cost = opti.solve_with_warm_start_file(
-            hybrid_system_list[-1], config, initial_guess_file)
+    if method == "loaded_warm_start_fine":
+        sol, cost = opti.solve_with_warm_start_file_fine(
+            hybrid_system_list, config, initial_guess_file)
         traj_manager.export_trajectory(
-            sol, hybrid_system_list[-1], g1,
+            sol, hybrid_system_list[1], g1,
             f"results/{config_name}_solution.yaml"
         )
+    elif method == 'loaded_warm_start':
+        print("\n=== Using Warm-Start from File ===")
+        sol, cost = opti.solve_with_warm_start_file(
+            hybrid_system_list[0], config, initial_guess_file)
+        traj_manager.export_trajectory(
+            sol, hybrid_system_list[0], g1,
+            f"results/{config_name}_solution.yaml"
+        )
+    
     elif method == 'warm_start':
         print("\n=== Using Warm-Start Optimization ===")
         sol, cost = opti.solve_with_warm_start(hybrid_system_list)

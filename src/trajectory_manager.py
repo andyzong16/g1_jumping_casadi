@@ -63,7 +63,44 @@ class TrajectoryManager:
                     constraint = hybrid_system.domains[domain_name].get_constraint_by_name(constraint_name)
                     if constraint:
                         metadata["spline_order"] = constraint.bezier_degree
+                        if constraint_name == "mixed_virtual_constraint":
+                            # Format constraint_specs for YAML export with inline formatting
+                            formatted_specs = []
+                            for spec in constraint.constraint_specs:
+                                formatted_spec = {}
+                                for key, value in spec.items():
+                                    if key == "indices" and isinstance(value, (list, np.ndarray)):
+                                        formatted_spec[key] = [int(x) for x in value]
+                                    elif key == "axes" and isinstance(value, (list, np.ndarray)):
+                                        formatted_spec[key] = [int(x) for x in value]
+                                    else:
+                                        formatted_spec[key] = value
+                                formatted_specs.append(formatted_spec)
+                            
+                            # Create custom classes for inline formatting of axes/indices
+                            class InlineList(list):
+                                pass
+                            
+                            def represent_inline_list(dumper, data):
+                                return dumper.represent_sequence('tag:yaml.org,2002:seq', data, flow_style=True)
+                            
+                            yaml.add_representer(InlineList, represent_inline_list)
+                            
+                            # Format the constraint specs with inline axes/indices
+                            formatted_specs_with_inline = []
+                            for spec in formatted_specs:
+                                formatted_spec = {}
+                                for key, value in spec.items():
+                                    if key in ["axes", "indices"] and isinstance(value, list):
+                                        formatted_spec[key] = InlineList(value)
+                                    else:
+                                        formatted_spec[key] = value
+                                formatted_specs_with_inline.append(formatted_spec)
+                            
+                            metadata["constraint_specs"] = formatted_specs_with_inline
                         break
+                   
+
                 # If no virtual constraint found, use default
                 if "spline_order" not in metadata:
                     metadata["spline_order"] = 5  # Default Bezier degree
@@ -75,6 +112,8 @@ class TrajectoryManager:
                     return dumper.represent_sequence('tag:yaml.org,2002:seq', data, flow_style=True)
                 yaml.add_representer(FlowStyleList, represent_flow_style_list)
                 metadata["joint_order"] = FlowStyleList(joint_names)
+                
+                # Use the custom dumper for metadata
                 yaml.dump(metadata, f, default_flow_style=False)
 
     def load_trajectory(self, filename):
@@ -96,7 +135,7 @@ class TrajectoryManager:
         sol = {}
         for domain_name, domain_data in yaml_data.items():
             # Get number of timesteps from any trajectory array
-            if domain_name == "joint_order" or domain_name == "spline_order":
+            if domain_name in ["joint_order","spline_order","constraint_specs"]:
                 continue
             n_steps = len(domain_data['q'])
 

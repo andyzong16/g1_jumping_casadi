@@ -272,6 +272,10 @@ class ConfigParser:
             return list(range(num_nodes - 1))
         elif active_nodes_spec == "all_except_ends":
             return list(range(1, num_nodes - 1))
+        elif active_nodes_spec == "second_to_last":
+            return [num_nodes - 2]
+        elif active_nodes_spec == "seventy_percent":
+            return [int(num_nodes * 0.7)]
         elif isinstance(active_nodes_spec, list):
             return active_nodes_spec
         else:
