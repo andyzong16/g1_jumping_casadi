@@ -1,7 +1,7 @@
 # Standing Configuration
 # Note: this is supported
-# optimization:
-#   initial_guess_file: "results/single_support_config_solution.yaml"
+optimization:
+  initial_guess_file: "results/single_support_config_solution.yaml"
 domain:
   name: "single_support"
   num_nodes: 15 #10 #2
@@ -195,7 +195,7 @@ domain:
           frame: "left_foot_middle"
           axes: [0, 1,2]
         - type: "joint"
-          indices: [12]
+          joint_names: ["waist_yaw_joint"]
         - type: "ee_pos"
           frame: "left_hand_palm_joint"
           axes: [0, 1,2]
@@ -491,8 +491,6 @@ domain:
     - name: "centroidal_momentum_cost"
       type: "centroidal_momentum"
       weight: 1.0
-      movement_frame: "base_link"  # optional, defaults to "base_link"
-      local_movement_dir: "x"      # optional, defaults to "x"
       active_nodes: "all"
       enabled: true
 # Edge configuration (for transitions between domains)

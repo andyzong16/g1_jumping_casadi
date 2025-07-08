@@ -93,9 +93,12 @@ class DynamicsConstraint(Constraint):
             #     forces[jnt_idx] += self.robot.cdata.oMi[jnt_idx].act(F[i])
             forcetpl = cpin.Force.Zero()
             forcetpl.linear = F[i][:3]
+      
             if self.force_dof == 6:
                 forcetpl.angular = F[i][3:]
-
+            elif self.force_dof == 5:
+                forcetpl.angular[0] = F[i][3]
+                forcetpl.angular[2] = F[i][4]
             forces[jnt_idx] += self.robot.cdata.oMi[jnt_idx].act(forcetpl)
 
         return forces

@@ -1,6 +1,6 @@
 import yaml
 import numpy as np
-from typing import Dict, Union
+from typing import Dict, Union, Any
 from pathlib import Path
 import inspect
 import functools
@@ -25,11 +25,76 @@ class ConfigParser:
         self.robot = robot
         self.constraint_factories = CONSTRAINT_FACTORY_MAP
         self.cost_factories = COST_FACTORY_MAP
+        self.global_config = {}  # Store global configuration for parameter resolution
     
     def load_config(self, config_path: Union[str, Path]) -> Dict:
         """Load configuration from YAML file."""
         with open(config_path, 'r') as file:
-            return yaml.safe_load(file)
+            config = yaml.safe_load(file)
+        
+        # Store global configuration for parameter resolution
+        self.global_config = config
+        return config
+    
+    def resolve_parameter_reference(self, value: Any) -> Any:
+        """Resolve parameter references in the format 'section.parameter'.
+        
+        Args:
+            value: The value to resolve. If it's a string starting with a section name,
+                   it will be resolved from the global config.
+                   
+        Returns:
+            The resolved value from the global config or the original value.
+        """
+        if isinstance(value, str) and '.' in value:
+            # Check if this is a parameter reference
+            parts = value.split('.')
+            if len(parts) == 2:
+                section, param = parts
+                if section in self.global_config and param in self.global_config[section]:
+                    return self.global_config[section][param]
+                else:
+                    print(f"Warning: Parameter reference '{value}' not found in config")
+                    return value
+            else:
+                return value
+        elif isinstance(value, list):
+            # Check if this is a list with a single parameter reference
+            if len(value) == 1 and isinstance(value[0], str) and '.' in value[0]:
+                # This is a list containing a single parameter reference
+                resolved_value = self.resolve_parameter_reference(value[0])
+                # If the resolved value is already a list, return it directly
+                if isinstance(resolved_value, list):
+                    return resolved_value
+                else:
+                    # If it's not a list, wrap it in a list (for backward compatibility)
+                    return [resolved_value]
+            else:
+                # Recursively resolve list elements
+                return [self.resolve_parameter_reference(item) for item in value]
+        else:
+            return value
+    
+    def resolve_config_parameters(self, config: Dict) -> Dict:
+        """Recursively resolve all parameter references in a configuration dictionary.
+        
+        Args:
+            config: Configuration dictionary that may contain parameter references
+            
+        Returns:
+            Configuration dictionary with all parameter references resolved
+        """
+        resolved_config = {}
+        
+        for key, value in config.items():
+            if isinstance(value, dict):
+                resolved_config[key] = self.resolve_config_parameters(value)
+            elif isinstance(value, list):
+                resolved_config[key] = [self.resolve_parameter_reference(item) for item in value]
+            else:
+                resolved_config[key] = self.resolve_parameter_reference(value)
+        
+        return resolved_config
     
     def create_domain_from_config(self, config: Dict,
                                  domain_type: str = "coarse",
@@ -96,7 +161,7 @@ class ConfigParser:
                     
                     for spec in constraint_specs:
                         if spec["type"] == "joint":
-                            n_constraints += len(spec["indices"])
+                            n_constraints += len(spec["joint_names"])
                         elif spec["type"] in ["ee_pos", "ee_ori", "com_pos"]:
                             axes = spec.get("axes", [0, 1, 2])
                             n_constraints += len(axes)
@@ -230,9 +295,12 @@ class ConfigParser:
             print(f"Warning: Unknown constraint type '{constraint_type}'")
             return None
         
+        # Resolve parameter references in the constraint config
+        resolved_config = self.resolve_config_parameters(constraint_config)
+        
         return self.constraint_factories[constraint_type](
             robot=self.robot,
-            config=constraint_config, 
+            config=resolved_config, 
             domain=domain, 
             x0=x0, 
             desired_pos=desired_pos, 
@@ -250,9 +318,12 @@ class ConfigParser:
             print(f"Warning: Unknown cost type '{cost_type}'")
             return None
         
+        # Resolve parameter references in the cost config
+        resolved_config = self.resolve_config_parameters(cost_config)
+        
         return self.cost_factories[cost_type](
             robot=self.robot,
-            config=cost_config, 
+            config=resolved_config, 
             domain=domain, 
             x0=x0, 
             reference=reference

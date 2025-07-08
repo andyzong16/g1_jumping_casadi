@@ -244,11 +244,42 @@ def _create_mixed_virtual_constraint(robot, config: Dict, domain, **kwargs):
         print("Warning: No constraint_specs provided for mixed_virtual_constraint")
         return None
     
+    # Convert joint names to indices if needed
+    processed_specs = []
+    for spec in constraint_specs:
+        processed_spec = spec.copy()
+        if spec["type"] == "joint":
+            if "joint_names" in spec:
+                # Convert joint names to indices
+                joint_indices = []
+                for joint_name in spec["joint_names"]:
+                    try:
+                        joint_id = robot.model.getJointId(joint_name)
+                        # Convert to actuated joint index (skip floating base)
+                        actuated_joint_idx = joint_id - 2  # Skip world and root joints
+                        if 0 <= actuated_joint_idx < robot.nj_act:
+                            joint_indices.append(actuated_joint_idx)
+                        else:
+                            print(f"Warning: Joint '{joint_name}' is not an actuated joint")
+                    except Exception as e:
+                        print(f"Warning: Could not find joint '{joint_name}': {e}")
+                
+                processed_spec["indices"] = joint_indices
+                del processed_spec["joint_names"]  # Remove joint_names from processed spec
+            elif "indices" in spec:
+                # Keep existing indices format for backward compatibility
+                pass
+            else:
+                print("Warning: Joint constraint must specify either 'joint_names' or 'indices'")
+                continue
+        
+        processed_specs.append(processed_spec)
+    
     return MixedVirtualConstraint(
         name=config['name'],
         robot=robot,
         index_key=domain.index_key,
-        constraint_specs=constraint_specs,
+        constraint_specs=processed_specs,
         stance_foot_frame=stance_foot_frame,
         bezier_degree=bezier_degree,
         enforce_velocity=enforce_velocity,

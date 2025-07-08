@@ -178,11 +178,25 @@ def main():
             )
             # Initialize visualizer first
             g1.display_configuration(domain_data['x'][:g1.nq, 0])
-            # Add three stair boxes
-            height = 0.15
-            if "downstair" in config_path.lower():
-                height = -0.15
-            g1.add_three_stair_boxes(stair_height=height)
+            
+            # Get stair configuration
+            stair_config = config.get('stair_config', None)
+            stair_height = 0.15  # Default fallback
+            
+            if stair_config is not None:
+                stair_height = stair_config.get('step_height', stair_height)
+                print(f"Using stair config: step_height={stair_height}")
+                
+                # For downstair configurations, use negative height
+                if "downstair" in config_path.lower():
+                    stair_height = -abs(stair_height)
+                    print(f"Downstair detected, using negative height: {stair_height}")
+                
+                # Pass the full stair configuration for flexible positioning
+                g1.add_three_stair_boxes(stair_height=stair_height, stair_config=stair_config)
+            else:
+                print(f"Using default stair height: {stair_height}")
+                g1.add_three_stair_boxes(stair_height=stair_height)
 
         # Display the trajectory
         g1.display_trajectory(domain_data['x'], dt)

@@ -51,12 +51,18 @@ class ZMPConstraint(InputConstraint):
         self.force_dof = index_key[self.contact_frames[0]][1] - index_key[self.contact_frames[0]][0]
 
         # Check that we have 6 DOF for forces (fx, fy, fz, mx, my, mz)
-        if self.force_dof != 6:
-            raise ValueError("ZMP constraint requires 6 DOF forces (fx, fy, fz, mx, my, mz)")
+        if self.force_dof != 6 and self.force_dof != 5:
+            raise ValueError("ZMP constraint requires 6 or 5 DOF forces (fx, fy, fz, mx, my, mz)")
 
         # --- bounds: g(u) >= 0  →  lb = 0, ub = +∞ ---------------------------
         # Four constraints per contact frame (la*fz > mx, mx > -lb*fz, Lb*fz > my, my > -La*fz)
-        n_per = 4
+        if self.force_dof == 6:
+            n_per = 4
+        elif self.force_dof == 5:
+            n_per = 2
+        else:
+            raise ValueError("ZMP constraint requires 6 or 5 DOF forces (fx, fy, fz, mx, my, mz)")
+
         if lb is None:
             lb = np.zeros(len(self.contact_frames) * n_per)
         if ub is None:
@@ -93,21 +99,29 @@ class ZMPConstraint(InputConstraint):
         so we don't rebuild symbolic graphs every time `evaluate` is called.
         """
         # F = [fx, fy, fz, mx, my, mz]
-        Fsym = ca.SX.sym("F", 6)
-        fx, fy, fz, mx, my, mz = Fsym[0], Fsym[1], Fsym[2], Fsym[3], Fsym[4], Fsym[5]
-        
         # ZMP constraints:
         # la*fz > mx    (ZMP_x > -la)
         # mx > -lb*fz   (ZMP_x < lb)
         # Lb*fz > my    (ZMP_y > -Lb)
         # my > -La*fz   (ZMP_y < La)
-        
-        gsym = ca.vertcat(
-            self.la * fz - mx,      # la*fz > mx
-            mx + self.lb * fz,      # mx > -lb*fz
-            self.Lb * fz - my,      # Lb*fz > my
-            my + self.La * fz       # my > -La*fz
-        )
+        if self.force_dof == 6:
+            Fsym = ca.SX.sym("F", 6)
+            fx, fy, fz, mx, my, mz = Fsym[0], Fsym[1], Fsym[2], Fsym[3], Fsym[4], Fsym[5]
+            gsym = ca.vertcat(
+                self.la * fz - mx,      # la*fz > mx
+                mx + self.lb * fz,      # mx > -lb*fz
+                self.Lb * fz - my,      # Lb*fz > my
+                my + self.La * fz       # my > -La*fz
+            )
+        elif self.force_dof == 5:
+            Fsym = ca.SX.sym("F", 5)
+            fx, fy, fz, mx, mz = Fsym[0], Fsym[1], Fsym[2], Fsym[3], Fsym[4]
+
+      
+            gsym = ca.vertcat(
+                self.la * fz - mx,      # la*fz > mx
+                mx + self.lb * fz,      # mx > -lb*fz
+            )
 
         # cached callable: g(F) → ℝ⁴
         self._zmp_fun = ca.Function("zmp", [Fsym], [gsym], ["F"], ["g"])

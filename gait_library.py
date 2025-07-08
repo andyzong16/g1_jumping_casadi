@@ -2,6 +2,7 @@ import os
 import numpy as np
 import argparse
 import yaml
+import copy
 
 from src.g1_robot import G1Robot
 from src.optimizer import TrajectoryOptimizer
@@ -19,57 +20,134 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
     """Generate a Gait Library using the config dict."""
     traj_manager = TrajectoryManager(robot, traj_config)
 
-    # Make a new directory for the gait lib
+    # Detect if this is a stair configuration
+    is_stair_config = 'stair_config' in traj_config
+    config_type = "stair" if is_stair_config else "flat"
+    
+    print(f"Detected configuration type: {config_type}")
+
+    # Set up base directory for gait library
     repo_root = os.environ.get("AMBER_TRAJ_OPT")
-    os.makedirs(repo_root + "/results/gait_lib/", exist_ok=True)
+    base_gait_lib_dir = "stair_gait_lib" if is_stair_config else "gait_lib"
+    gait_lib_dir = repo_root + f"/results/{base_gait_lib_dir}/"
+    os.makedirs(gait_lib_dir, exist_ok=True)
 
     vel_cm = None
+    prev_vel_cm = None
     for i in range(gl_config['num_gaits']):
-        length_change = gl_config['length_change']
-
         opti = TrajectoryOptimizer(robot=robot)
 
-        step_len = 0
-        for domain_name, domain in hybrid_system.domains.items():
-            # Adjust the constraints in the hybrid system
-            if gl_config['length_direction'] == "decrease":
-                length_change *= -1
-            elif gl_config['length_direction'] != "increase":
-                raise NotImplementedError("Only increase or decrease length direction supported for now!")
+        if is_stair_config:
+            # Make a deep copy of the config to avoid modifying the original
+            traj_config_copy = copy.deepcopy(traj_config)
+            
+            # Handle stair configuration - modify stair parameters
+            height_change = gl_config['height_change']
+            
+            if gl_config['height_direction'] == "decrease":
+                height_change *= -1
+            elif gl_config['height_direction'] != "increase":
+                raise NotImplementedError("Only increase or decrease height direction supported for stairs!")
 
-            domain.get_constraint_by_name(gl_config['length_constraint_name']).lower_bound[0] += length_change
-            domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0] += length_change
-            step_len = domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0]
+            # Calculate total height change for this iteration
+            total_height_change = height_change * i
+            
+            # Update stair configuration parameters - modify the reference directly
+            stair_config = traj_config_copy['stair_config']
+         
+            # Update step height based on original value plus accumulated change
+            original_step_height = traj_config['stair_config']['step_height']
+            stair_config['step_height'] = original_step_height + total_height_change
+            
+
+            stair_config['foot_clearance'] = -stair_config['step_height'] 
+            
+            stair_config['initial_foot_height'] = -stair_config['step_height'] 
+            
+            stair_config['step_length_z'] = stair_config['step_height'] 
+            
+            # No need to update traj_config_copy['stair_config'] since we modified the reference
+            
+            # Use step height for naming (in cm)
+            step_height_cm = int(stair_config['step_height'] * 100)
+            vel_cm = step_height_cm  # Use step height for directory naming
+            
+            # Recreate hybrid system with updated config
+            config_parser = ConfigParser(robot)
+            
+            # Update the config parser's global config to use our modified config
+            config_parser.global_config = traj_config_copy
+            
+            # Add relabel matrix to the edge configuration if needed
+            if 'edges' in traj_config_copy and len(traj_config_copy['edges']) > 0:
+                traj_config_copy['edges'][0]['relabel_matrix'] = robot.get_relabel_matrix().tolist()
+            
+            # Create hybrid system with updated config
+            hybrid_system_list = config_parser.create_hybrid_system_from_config(
+                traj_config_copy, 
+                relabel_matrix={"impact": robot.get_relabel_matrix()}
+            )
+            hybrid_system = hybrid_system_list[0]  # Get the first (and only) domain
+            
+            # Use the updated config for optimization
+            current_config = traj_config_copy
+        else:
+            # Handle flat ground configuration - modify step length
+            current_config = traj_config  # Use original config for flat ground
+            length_change = gl_config['length_change']
+            step_len = 0
+            
+            for domain_name, domain in hybrid_system.domains.items():
+                # Adjust the constraints in the hybrid system
+                if gl_config['length_direction'] == "decrease":
+                    length_change *= -1
+                elif gl_config['length_direction'] != "increase":
+                    raise NotImplementedError("Only increase or decrease length direction supported for now!")
+
+                domain.get_constraint_by_name(gl_config['length_constraint_name']).lower_bound[0] += length_change
+                domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0] += length_change
+                step_len = domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0]
+
+            # Compute foot velocity for flat ground
+            vel_cm = int((step_len / 0.7) * 100)  # Assume 0.7s duration for naming
 
         # Warm start with the most recent solve
         if i != 0:
-            warm_start = f"results/gait_lib/result_{vel_cm}/{config_name}_solution_{vel_cm}.yaml"
+            warm_start = f"{gait_lib_dir}result_{prev_vel_cm}/{config_name}_solution_{prev_vel_cm}.yaml"
         else:
             warm_start = gl_config['warm_start_file']
 
-        sol, cost = opti.solve_with_warm_start_file(hybrid_system, traj_config, warm_start)
+        sol, cost = opti.solve_with_warm_start_file(hybrid_system, current_config, warm_start)
 
-        # Compute foot velocity
-        # TODO: Make this work with multiple domains
-        T = sol['single_support']['S'][0]
-        vel_cm = int((step_len / T) * 100)  # make it an int to put into the file names
+        # For stair configs, keep using step height for naming (don't recompute vel_cm)
+        # For flat ground, compute actual velocity from solution for naming
+        if not is_stair_config:
+            T = sol['single_support']['S'][0]
+            step_len = domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0]
+            vel_cm = int((step_len / T) * 100)
 
-        os.makedirs(repo_root + f"/results/gait_lib/result_{vel_cm}/", exist_ok=True)
-        opti.export_nlp(hybrid_system, f"results/gait_lib/result_{vel_cm}/{config_name}_{vel_cm}_nlp_export.yaml")
+        # Create result directory and export files
+        result_dir = f"{gait_lib_dir}result_{vel_cm}/"
+        os.makedirs(result_dir, exist_ok=True)
+        opti.export_nlp(hybrid_system, f"{result_dir}{config_name}_{vel_cm}_nlp_export.yaml")
 
-        output_file = f"results/gait_lib/result_{vel_cm}/{config_name}_solution_{vel_cm}.yaml"
-        plot_path = f"results/gait_lib/result_{vel_cm}/"
+        output_file = f"{result_dir}{config_name}_solution_{vel_cm}.yaml"
+        plot_path = result_dir
         traj_manager.export_trajectory(sol, hybrid_system, robot, output_file)
+        
+        # Store current vel_cm for next iteration's warm start
+        prev_vel_cm = vel_cm
 
         # traj_manager.plot_from_yaml(output_file, plot_path)
 
         if gl_config['viz'] is True:
             print("Visualizing trajectory...")
-            viz_gait(sol, robot, type="flat")   # TODO: Make type not hard-coded
+            stair_config = traj_config.get('stair_config') if is_stair_config else None
+            viz_gait(sol, robot, type=config_type, stair_config=stair_config)
 
-    print(f"All gaits exported to {repo_root}/results/gait_lib/")
+    print(f"All gaits exported to {gait_lib_dir}")
 
-def viz_gait(sol, robot, type):
+def viz_gait(sol, robot, type, stair_config=None):
     # ----------------------------------- #
     # ---------- Visualization ---------- #
     # ----------------------------------- #
@@ -86,18 +164,21 @@ def viz_gait(sol, robot, type):
         print(f"Domain {domain_name}: {N} nodes, dt={dt:.3f}s")
 
         # Check if this is a stair configuration and add stair box visualization
-        if type == "stair" :
+        if type == "stair":
             print(
                 "Detected stair configuration - adding stair box "
                 "visualization"
             )
             # Initialize visualizer first
             robot.display_configuration(domain_data['x'][:robot.nq, 0])
-            # Add three stair boxes
-            height = 0.15
-            if type == "downstair":
-                height = -0.15
-            robot.add_three_stair_boxes(stair_height=height)
+            
+            # Add stair boxes with proper configuration
+            if stair_config is not None:
+                robot.add_three_stair_boxes(stair_height=stair_config['step_height'], 
+                                          stair_config=stair_config)
+            else:
+                # Fallback to default height
+                robot.add_three_stair_boxes(stair_height=0.15)
 
         # Display the trajectory
         robot.display_trajectory(domain_data['x'], dt)

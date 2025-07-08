@@ -1,4 +1,4 @@
-from typing import Dict, Any
+from typing import Dict, Any, List
 import numpy as np
 import math
 import yaml
@@ -18,6 +18,28 @@ class TrajectoryManager:
         self.robot = robot
         self.plotter = TrajectoryPlotter(robot)
         self.config = config
+
+    def _map_indices_to_joint_names(self, indices: List[int]) -> List[str]:
+        """Map joint indices back to joint names.
+        
+        Args:
+            indices: List of joint indices
+            
+        Returns:
+            List of joint names corresponding to the indices
+        """
+        joint_names = []
+        # Get all joint names from robot model (skip world and root joints)
+        all_joint_names = list(self.robot.model.names)[2:]  # Skip world and root
+        
+        for idx in indices:
+            if 0 <= idx < len(all_joint_names):
+                joint_names.append(all_joint_names[idx])
+            else:
+                print(f"Warning: Joint index {idx} out of range, using index as name")
+                joint_names.append(f"joint_{idx}")
+        
+        return joint_names
 
     def export_trajectory(self, sol, hybrid_system, robot, filename="trajectory.yaml"):
         """Export trajectory data to a YAML file with a top-level domain name key."""
@@ -70,7 +92,9 @@ class TrajectoryManager:
                                 formatted_spec = {}
                                 for key, value in spec.items():
                                     if key == "indices" and isinstance(value, (list, np.ndarray)):
-                                        formatted_spec[key] = [int(x) for x in value]
+                                        # Map indices back to joint names
+                                        joint_names = self._map_indices_to_joint_names([int(x) for x in value])
+                                        formatted_spec["joint_names"] = joint_names
                                     elif key == "axes" and isinstance(value, (list, np.ndarray)):
                                         formatted_spec[key] = [int(x) for x in value]
                                     else:
@@ -91,7 +115,7 @@ class TrajectoryManager:
                             for spec in formatted_specs:
                                 formatted_spec = {}
                                 for key, value in spec.items():
-                                    if key in ["axes", "indices"] and isinstance(value, list):
+                                    if key in ["axes", "joint_names"] and isinstance(value, list):
                                         formatted_spec[key] = InlineList(value)
                                     else:
                                         formatted_spec[key] = value
@@ -165,20 +189,21 @@ class TrajectoryManager:
                         u_idx += force_dof
 
                 # Set S (time/auxiliary variable)
-                S = 1.0  # Default value'
+                S = []  # Default value'
                 #need to check whether there's virtrual constraint, if yes, also load those 
                 #i.e. s[0] is T and then s[1:num_coeff] is bezier_coeffs
                 if 'time' in domain_data:
-                    S = float(domain_data['time'])
-                elif 'bezier_coeffs' in domain_data:
-                    S = float(domain_data['bezier_coeffs'][0])
+                    S = domain_data['time']
                 elif 'T' in domain_data:
                     # T may be a list or a float
                     T_val = domain_data['T']
                     if isinstance(T_val, list):
-                        S = float(T_val[0])
+                        S = T_val
                     else:
-                        S = float(T_val)
+                        S.append(T_val)
+                elif 'bezier_coeffs' in domain_data:
+                    S.append(domain_data['bezier_coeffs'])
+                S = np.array(S)
                 sol[domain_name] = {
                     'x': x,
                     'u': u,

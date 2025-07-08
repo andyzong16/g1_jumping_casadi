@@ -59,10 +59,16 @@ class HolonomicConstraint(StateConstraint):
 
 
         frame_euler = matrix_to_rpy_symbolic(frame_ori)
-        foot_ori_err = frame_euler - self.desired_ori
+        if len(self.desired_ori) == 2:
+            foot_ori_err = frame_euler - [self.desired_ori[0], 0.0, self.desired_ori[1]]
+        else:
+            foot_ori_err = frame_euler - self.desired_ori
         foot_vel_err = frame_vel.linear 
         foot_ori_vel_err = frame_vel.angular 
 
+        if len(self.desired_ori) == 2:
+            foot_ori_err[1] *= 0.0
+            foot_ori_vel_err[1] *= 0.0
         err = ca.vertcat(foot_pos_err, foot_vel_err, foot_ori_err, foot_ori_vel_err)
         # err = frame_pos 
         # - self.desired_pos

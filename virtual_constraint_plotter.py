@@ -93,9 +93,40 @@ def create_mixed_virtual_constraint_from_config(robot, config_path):
     enforce_velocity = mixed_constraint_config.get('enforce_velocity', True)
     stance_foot_frame = mixed_constraint_config.get('stance_foot_frame', 'right_foot_middle')
     
-    # Calculate total number of constraints
-    n_constraints = 0
+    # Process constraint specs to convert joint names to indices (same logic as registry)
+    processed_specs = []
     for spec in constraint_specs:
+        processed_spec = spec.copy()
+        if spec["type"] == "joint":
+            if "joint_names" in spec:
+                # Convert joint names to indices
+                joint_indices = []
+                for joint_name in spec["joint_names"]:
+                    try:
+                        joint_id = robot.model.getJointId(joint_name)
+                        # Convert to actuated joint index (skip floating base)
+                        actuated_joint_idx = joint_id - 2  # Skip world and root joints
+                        if 0 <= actuated_joint_idx < robot.nj_act:
+                            joint_indices.append(actuated_joint_idx)
+                        else:
+                            print(f"Warning: Joint '{joint_name}' is not an actuated joint")
+                    except Exception as e:
+                        print(f"Warning: Could not find joint '{joint_name}': {e}")
+                
+                processed_spec["indices"] = joint_indices
+                del processed_spec["joint_names"]  # Remove joint_names from processed spec
+            elif "indices" in spec:
+                # Keep existing indices format for backward compatibility
+                pass
+            else:
+                print("Warning: Joint constraint must specify either 'joint_names' or 'indices'")
+                continue
+        
+        processed_specs.append(processed_spec)
+    
+    # Calculate total number of constraints using processed specs
+    n_constraints = 0
+    for spec in processed_specs:
         if spec["type"] == "joint":
             n_constraints += len(spec["indices"])
         elif spec["type"] in ["ee_pos", "ee_ori", "com_pos"]:
@@ -114,11 +145,11 @@ def create_mixed_virtual_constraint_from_config(robot, config_path):
         name=mixed_constraint_config.get('name', 'mixed_virtual_constraint'),
         robot=robot,
         index_key=index_key,
-        constraint_specs=constraint_specs,
+        constraint_specs=processed_specs,
         stance_foot_frame=stance_foot_frame,
         bezier_degree=bezier_degree,
         enforce_velocity=enforce_velocity
-    ), constraint_specs
+    ), processed_specs
 
 
 def fit_bezier_to_trajectory(trajectory, times, degree=5):

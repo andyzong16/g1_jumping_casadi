@@ -3,8 +3,11 @@
 # Script to copy solution YAML files from gait library results to a specified directory
 
 # Default source and destination directories
-SOURCE_DIR="results/gait_lib"
-DEST_DIR="../robot_rl/source/robot_rl/robot_rl/assets/robots/gait_library"
+SOURCE_DIR="results/stair_gait_lib"
+DEST_DIR="../robot_rl/source/robot_rl/robot_rl/assets/robots/stair_gait_library"
+
+# Solution file pattern - can be easily modified
+SOLUTION_FILE_PATTERN="stair_config_solution_"
 
 # Function to show usage
 show_usage() {
@@ -64,7 +67,7 @@ for result_dir in "$SOURCE_DIR"/result_*; do
         velocity=$(basename "$result_dir" | sed 's/result_//')
         
         # Find the solution file
-        solution_file="$result_dir/single_support_config_solution_${velocity}.yaml"
+        solution_file="$result_dir/$SOLUTION_FILE_PATTERN${velocity}.yaml"
         
         if [[ -f "$solution_file" ]]; then
             # Copy the file with original name

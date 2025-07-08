@@ -97,6 +97,8 @@ class FrictionConeConstraint(InputConstraint):
                 Fsym = ca.SX.sym("F", 3)
             elif self.force_dof == 6:
                 Fsym = ca.SX.sym("F", 6)
+            elif self.force_dof == 5:
+                Fsym = ca.SX.sym("F", 5)
             else:
                 raise NotImplementedError
             fx, fy, fz = Fsym[0], Fsym[1], Fsym[2]
@@ -114,6 +116,10 @@ class FrictionConeConstraint(InputConstraint):
                 gsym = ca.vertcat(gsym,
                                   Fsym[5] + (gamma * fz),
                                   -Fsym[5] + (gamma * fz))
+            elif self.force_dof == 5:
+                gsym = ca.vertcat(gsym,
+                                  Fsym[4] + (gamma * fz),
+                                  -Fsym[4] + (gamma * fz))
 
         # cached callable:  g(F) → ℝⁿ   (n = 3 or 5)
         self._cone_fun = ca.Function("cone", [Fsym], [gsym], ["F"], ["g"])

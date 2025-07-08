@@ -91,6 +91,7 @@ class DiscreteMap(Constraint):
 
         pos_err = q_post[3:] - qn_rpy
         vel_err = (dq_post- vn)
+
         vel_err[2] *= 0.0
 
         self.constraint = ca.Function("disc_map", [q, v, qn, vn], [pos_err, vel_err], ["q", "v", "qn", "vn"],

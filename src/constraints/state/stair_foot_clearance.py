@@ -26,7 +26,7 @@ class SigmoidStairConstraint(StateConstraint):
         """
         self.robot = robot
         self.frame = frame
-        self.step_x = step_x
+        self.step_x = step_x.squeeze()
         self.step_height = step_height
         self.steepness = steepness
         self.safety_margin = safety_margin

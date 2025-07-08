@@ -1,0 +1,10 @@
+gait_lib:
+  # For stairs, we modify step_height instead of step_length
+  height_constraint_name: "stair_config.step_height"
+  height_change: 0.01  # Increment step height by 1cm each iteration
+  num_gaits: 4
+  height_direction: "decrease"  # "increase", "decrease", "both"
+  start_config: "stair_config.yaml"
+  warm_start_file: "results/stair_gait_lib/result_12/stair_config_solution_12.yaml"  # optional
+  viz: false  # true
+  
