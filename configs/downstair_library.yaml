@@ -1,0 +1,10 @@
+gait_lib:
+  # For stairs, we modify step_height instead of step_length
+  height_constraint_name: "stair_config.step_height"
+  height_change: 0.01  # Increment step height by 1cm each iteration
+  num_gaits: 6
+  height_direction: "decrease"  # "increase", "decrease", "both"
+  start_config: "downstair_config.yaml"
+  warm_start_file: "/home/amy/gitrepo/traj_opt/results/stair_gait_lib/result_-9/downstair_config_solution_-9.yaml"  # optional
+  viz: false  # true
+  

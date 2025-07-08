@@ -61,7 +61,6 @@ def main():
     desired_pos = g1.data.oMf[frame_id].translation
     print("desired_pos: ", desired_pos)
 
-
     # Create hybrid system from config file
     config_parser = ConfigParser(g1)
     config = config_parser.load_config(config_path)

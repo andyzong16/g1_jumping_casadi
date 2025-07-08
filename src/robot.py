@@ -255,9 +255,14 @@ class Robot:
             # First stair (before first step transition)
             first_stair_center_x = x1 - stair_width/2
       
-            first_stair_height = 0.0 - step_height*1.5
+            abs_height = abs(step_height)
+
+            # First stair (before first step transition)
+            first_stair_center_z = 0.0 - step_height - abs_height * 0.5
+
+
             self.add_stair_box(
-                position=[first_stair_center_x, 0.15, first_stair_height],
+                position=[first_stair_center_x, 0.15, first_stair_center_z],
                 size=[stair_width, 0.5, abs(step_height)],
                 color=brown_color,
                 name="stair_box_1"
@@ -265,9 +270,9 @@ class Robot:
             
             # Second stair (between step transitions)
             second_stair_center_x = (x1 + x2) / 2
-            second_stair_height = 0.0 - step_height/2
+            second_stair_center_z = 0.0 - abs_height * 0.5
             self.add_stair_box(
-                position=[second_stair_center_x, 0.15, second_stair_height],
+                position=[second_stair_center_x, 0.15, second_stair_center_z],
                 size=[stair_width, 0.5, abs(step_height)],
                 color=brown_color,
                 name="stair_box_2"
@@ -275,46 +280,15 @@ class Robot:
             
             # Third stair (after second step transition)
             third_stair_center_x = x2 + stair_width/2
-            third_stair_height = 0.0 + step_height/2
+            third_stair_center_z = step_height - abs_height * 0.5
             self.add_stair_box(
-                position=[third_stair_center_x, 0.15, third_stair_height],
+                position=[third_stair_center_x, 0.15, third_stair_center_z],
                 size=[stair_width, 0.5, abs(step_height)],
                 color=brown_color,
                 name="stair_box_3"
             )
-        else:
-            # Fallback to original hardcoded positions
-            print("Warning: Using fallback stair positions")
-            
-            # Ground level stair (bottom at z=0)
-            first_stair_center_z = abs(step_height)/2.0
-            # First step level stair (bottom at step_height)
-            second_stair_center_z = abs(step_height) + abs(step_height)/2.0
-            # Second step level stair (bottom at 2*step_height)
-            third_stair_center_z = 2*abs(step_height) + abs(step_height)/2.0
-            
-            self.add_stair_box(
-                position=[-0.3, 0, first_stair_center_z],
-                size=[0.3, 0.5, abs(step_height)],
-                color=brown_color,
-                name="stair_box_1"
-            )
-            
-            self.add_stair_box(
-                position=[0.0, 0, second_stair_center_z],
-                size=[0.3, 0.5, abs(step_height)],
-                color=brown_color,
-                name="stair_box_2"
-            )
-            
-            self.add_stair_box(
-                position=[0.3, 0, third_stair_center_z],
-                size=[0.3, 0.5, abs(step_height)],
-                color=brown_color,
-                name="stair_box_3"
-            )
         
-        print(f"Added three stair boxes with height {step_height}m")
+            print(f"Added three stair boxes with height {step_height}m")
 
     
 

@@ -47,7 +47,10 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
             if gl_config['height_direction'] == "decrease":
                 height_change *= -1
             elif gl_config['height_direction'] != "increase":
-                raise NotImplementedError("Only increase or decrease height direction supported for stairs!")
+                raise NotImplementedError(
+                    "Only increase or decrease height direction supported "
+                    "for stairs!"
+                )
 
             # Calculate total height change for this iteration
             total_height_change = height_change * i
@@ -59,14 +62,25 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
             original_step_height = traj_config['stair_config']['step_height']
             stair_config['step_height'] = original_step_height + total_height_change
             
-
-            stair_config['foot_clearance'] = -stair_config['step_height'] 
+            # Check if this is a downstairs configuration
+            is_downstair_config = original_step_height < 0
             
-            stair_config['initial_foot_height'] = -stair_config['step_height'] 
-            
-            stair_config['step_length_z'] = stair_config['step_height'] 
-            
-            # No need to update traj_config_copy['stair_config'] since we modified the reference
+            if is_downstair_config:
+                # Downstairs configuration: step_height is negative
+                # foot_clearance should be positive (clearance above the lower step)
+                stair_config['foot_clearance'] = stair_config['step_height']
+                # initial_foot_height should be positive (height above the lower step)
+                stair_config['initial_foot_height'] = abs(stair_config['step_height'])
+                # step_length_z should remain negative (moving down)
+                stair_config['step_length_z'] = stair_config['step_height']
+            else:
+                # Upstairs configuration: step_height is positive
+                # foot_clearance should be negative (clearance above the higher step)
+                stair_config['foot_clearance'] = -stair_config['step_height']
+                # initial_foot_height should be negative (height above the higher step)
+                stair_config['initial_foot_height'] = -stair_config['step_height']
+                # step_length_z should remain positive (moving up)
+                stair_config['step_length_z'] = stair_config['step_height']
             
             # Use step height for naming (in cm)
             step_height_cm = int(stair_config['step_height'] * 100)
@@ -79,8 +93,11 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
             config_parser.global_config = traj_config_copy
             
             # Add relabel matrix to the edge configuration if needed
-            if 'edges' in traj_config_copy and len(traj_config_copy['edges']) > 0:
-                traj_config_copy['edges'][0]['relabel_matrix'] = robot.get_relabel_matrix().tolist()
+            if ('edges' in traj_config_copy and 
+                len(traj_config_copy['edges']) > 0):
+                traj_config_copy['edges'][0]['relabel_matrix'] = (
+                    robot.get_relabel_matrix().tolist()
+                )
             
             # Create hybrid system with updated config
             hybrid_system_list = config_parser.create_hybrid_system_from_config(
