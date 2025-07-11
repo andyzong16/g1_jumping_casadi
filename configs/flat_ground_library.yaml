@@ -1,8 +1,8 @@
 gait_lib:
   length_constraint_name: "step_length"
-  length_change: 0.025 #0.05
-  num_gaits: 4
-  length_direction: "increase" # "increase", "decrease", "both"
+  length_change: 0.01 #0.05
+  num_gaits: 20
+  length_direction: "decrease" # "increase", "decrease", "both"
   start_config: "single_support_config.yaml"
-  warm_start_file: "results/single_support_config_solution.yaml" # optional
+  warm_start_file: "/home/amy/gitrepo/traj_opt/results/gait_lib/result_38/single_support_config_solution_38.yaml" # optional
   viz: false #true

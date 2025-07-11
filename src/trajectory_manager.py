@@ -201,8 +201,8 @@ class TrajectoryManager:
                         S = T_val
                     else:
                         S.append(T_val)
-                elif 'bezier_coeffs' in domain_data:
-                    S.append(domain_data['bezier_coeffs'])
+                if 'bezier_coeffs' in domain_data:
+                    S.extend(domain_data['bezier_coeffs'])
                 S = np.array(S)
                 sol[domain_name] = {
                     'x': x,

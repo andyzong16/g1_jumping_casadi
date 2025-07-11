@@ -42,6 +42,7 @@ def main():
     g1.display_configuration(q0)
 
 
+
     # Get relabel matrix from G1Robot
     R = g1.get_relabel_matrix()
     

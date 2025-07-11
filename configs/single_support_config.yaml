@@ -18,18 +18,18 @@ domain:
     # Torque limits are now read from URDF file
     # Velocity limits (for all actuated joints)
     velocity:
-      lower: -1.57
-      upper: 1.57
+      lower: -2.2
+      upper: 2.2
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-0.2, -0.5, 0.74]
+      lower: [-0.2, -0.5, 0.72]
       upper: [1, 0.5, 1.0]
     
     # Domain time bounds
     domain_time:
-      min_time: 0.49
-      max_time: 0.5
+      min_time: 0.39
+      max_time: 0.40
           
     contact_force:
       lower: [-100, -100, 0.0, -80, -100, -40]
@@ -104,8 +104,8 @@ domain:
       enabled: true
       frame: "left_hand_palm_joint"
       axes: [0, 1,2,3,4,5]
-      lb: [-1, -1, -1, -1, -1, -0.4]
-      ub: [1, 1, 1, 1, 1, 0.4]
+      lb: [-1.5, -1.5, -1.5, -1.5, -1.5, -1.5]
+      ub: [1.5, 1.5, 1.5, 1.5, 1.5, 1.5]
     
     - name: "right_arm_frame_rate"
       type: "frame_rate"
@@ -113,8 +113,8 @@ domain:
       enabled: true
       frame: "right_hand_palm_joint"
       axes: [0, 1,2,3,4,5]
-      lb: [-1, -1, -1, -1, -1, -0.4]
-      ub: [1, 1, 1, 1, 1, 0.4]
+      lb: [-1.5, -1.5, -1.5, -1.5, -1.5, -1.5]
+      ub: [1.5, 1.5, 1.5, 1.5, 1.5, 1.5]
 
     - name: "pelvis_frame_rate"
       type: "frame_rate"
@@ -122,26 +122,17 @@ domain:
       enabled: true
       frame: "pelvis_link"
       axes: [0, 1,2,3,4,5]
-      lb: [-1.1 , -0.6, -0.3, -0.6, -0.6, -0.3]
-      ub: [1.1, 0.6,0.3, 0.6, 0.6, 0.3]
+      lb: [-1.5 , -0.6, -0.3, -0.6, -0.6, -0.3]
+      ub: [1.5, 0.6,0.3, 0.6, 0.6, 0.3]
     
-    - name: "right_foot_frame_rate"
-      type: "frame_rate"
-      active_nodes: "all"
-      enabled: true
-      frame: "right_foot_middle"
-      axes: [0, 1,2,3,4,5]
-      lb: [-1.1, -1.1, -1.1, -1.1, -1.1, -1.1]
-      ub: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1]
-
     - name: "left_foot_frame_rate"
       type: "frame_rate"
       active_nodes: "all"
-      enabled: true
+      enabled: false
       frame: "left_foot_middle"
       axes: [1,2,3,4,5]
-      lb: [-1.1, -1.1, -1.1, -1.1, -1.1]
-      ub: [1.1, 1.1, 1.1, 1.1, 1.1]
+      lb: [-1.5, -1.5, -1.5, -1.5, -1.5]
+      ub: [1.5, 1.5, 1.5, 1.5, 1.5]
 
     - name: "left_foot_frame_rate_first_node"
       type: "frame_rate"
@@ -150,7 +141,7 @@ domain:
       frame: "left_foot_middle"
       axes: [0,1,2,3]
       lb: [0.0,0.0,0.0,-0.05]
-      ub: [0.3,0.3,0.4,0.05]
+      ub: [0.3,0.3,0.5,0.05]
 
     - name: "left_foot_frame_rate_last_node"
       type: "frame_rate"
@@ -238,23 +229,23 @@ domain:
       enabled: true
       contact_frame: "right_foot_middle"
 
-    - name: "left_hand_position_y"
+    - name: "left_hand_position_z"
       type: "frame_position"
       active_nodes: "all"
       enabled: true
       frame: "left_hand_palm_joint"
       axes: [2]
       lower_bound: [0.4]
-      upper_bound: [0.73]
+      upper_bound: [0.8]
     
-    - name: "right_hand_position_y"
+    - name: "right_hand_position_z"
       type: "frame_position"
       active_nodes: "all"
       enabled: true
       frame: "right_hand_palm_joint"
       axes: [2]
       lower_bound: [0.4]
-      upper_bound: [0.73]
+      upper_bound: [0.8]
 
     - name: "left_hand_position"
       type: "frame_position"
@@ -298,8 +289,8 @@ domain:
       enabled: true
       frame: "left_hand_palm_joint"
       axes: [2]
-      lower_bound: [-0.3]
-      upper_bound: [0.3]
+      lower_bound: [-0.5]
+      upper_bound: [0.5]
 
     - name: "right_hand_orientation"
       type: "frame_orientation"
@@ -307,8 +298,8 @@ domain:
       enabled: true
       frame: "right_hand_palm_joint"
       axes: [2]
-      lower_bound: [-0.3]
-      upper_bound: [0.3]
+      lower_bound: [-0.5]
+      upper_bound: [0.5]
 
     - name: "swing_toe_clearance"
       type: "frame_position"
@@ -326,7 +317,7 @@ domain:
       frame: "left_toe"
       axes: [2]
       lower_bound: [0.0]
-      upper_bound: [0.01]
+      upper_bound: [0.0]
 
     - name: "swing_toe_middle_clearance"
       type: "frame_position"
@@ -352,7 +343,7 @@ domain:
       enabled: true
       frame: "left_heel"
       axes: [2]
-      lower_bound: [0.05]
+      lower_bound: [0.04]
       upper_bound: [0.1]
 
     - name: "joint_limit"
@@ -369,7 +360,7 @@ domain:
         #        0.2, -0.20, 0, 1.2]
 
         # Waist joint limit using group name
-        - joint_group: "waist"  # Will use g1.waist_idx
+        - joint_group: "waist"  #
           lb: [-0.2]
           ub: [0.2]
 
@@ -399,7 +390,7 @@ domain:
       enabled: true
       frame: "left_toe"
       axes: [2]
-      lower_bound: [0.07]
+      lower_bound: [0.06]
       upper_bound: [0.1]
 
 
@@ -410,8 +401,8 @@ domain:
       frame1: "right_toe"
       frame2: "left_toe"
       axes: [0,1,2]  # Only constrain x-axis (forward direction)
-      lb: [0.25,0.26,-0.01]  # Minimum step length (meters) - REQUIRED
-      ub: [0.25,0.26,0.01]  # Maximum step length (meters) - REQUIRED
+      lb: [0.15,0.26,-0.01]  # Minimum step length (meters) - REQUIRED
+      ub: [0.15,0.26,0.01]  # Maximum step length (meters) - REQUIRED
 
     - name: "swing_y"
       type: "step_length"

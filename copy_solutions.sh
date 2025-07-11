@@ -3,11 +3,11 @@
 # Script to copy solution YAML files from gait library results to a specified directory
 
 # Default source and destination directories
-SOURCE_DIR="results/stair_gait_lib"
-DEST_DIR="../robot_rl/source/robot_rl/robot_rl/assets/robots/stair_gait_library"
+SOURCE_DIR="results/gait_lib"
+DEST_DIR="../robot_rl/source/robot_rl/robot_rl/assets/robots/gait_library"
 
 # Solution file pattern - can be easily modified
-SOLUTION_FILE_PATTERN="stair_config_solution_"
+SOLUTION_FILE_PATTERN="single_support_config_solution_"
 
 # Function to show usage
 show_usage() {

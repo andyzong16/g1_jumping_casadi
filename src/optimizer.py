@@ -496,10 +496,7 @@ class TrajectoryOptimizer:
             self.opti.set_initial(self.variables[domain_name][1], u_ws)
 
             # For auxiliary variables (like time), use the same values
-            if isinstance(domain_ws['S'], float):
-                self.opti.set_initial(self.variables[domain_name][2], domain_ws['S'])
-            elif len(domain_ws['S']) > 0:
-                self.opti.set_initial(self.variables[domain_name][2], domain_ws['S'])
+            self.opti.set_initial(self.variables[domain_name][2], domain_ws['S'])
 
 
 
