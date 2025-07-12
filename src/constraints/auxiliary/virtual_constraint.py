@@ -307,7 +307,9 @@ class MixedVirtualConstraint(VirtualConstraintBase):
             parameters: Additional parameters
         """
         self.constraint_specs = constraint_specs
+        stance_foot_frame = "right_ankle_roll_link"
         self.stance_foot_frame = stance_foot_frame
+
         self._n_constraints = self._calculate_total_constraints()
         self._n_coefficients = self._n_constraints * (bezier_degree + 1)
         
