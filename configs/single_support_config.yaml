@@ -384,8 +384,8 @@ domain:
       frame1: "right_toe"
       frame2: "left_toe"
       axes: [0,1,2]  # Only constrain x-axis (forward direction)
-      lb: [0.3,0.26,-0.01]  # Minimum step length (meters) - REQUIRED
-      ub: [0.3,0.26,0.01]  # Maximum step length (meters) - REQUIRED
+      lb: [0.0,0.26,-0.01]  # Minimum step length (meters) - REQUIRED
+      ub: [0.0,0.26,0.01]  # Maximum step length (meters) - REQUIRED
 
     - name: "swing_y"
       type: "step_length"

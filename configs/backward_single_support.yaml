@@ -1,7 +1,7 @@
 # Standing Configuration
 # Note: this is supported
 optimization:
-  initial_guess_file: "results/single_support_config_solution.yaml"
+  initial_guess_file: "results/backward_single_support_solution.yaml"
 domain:
   name: "single_support"
   num_nodes: 15 #10 #2
@@ -23,8 +23,8 @@ domain:
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-0.2, -0.5, 0.72]
-      upper: [1, 0.5, 1.0]
+      lower: [-0.5, -0.5, 0.72]
+      upper: [0.5, 0.5, 1.0]
     
     # Domain time bounds
     domain_time:
@@ -66,13 +66,6 @@ domain:
       active_nodes: "all"
       enabled: true
     
-    - name: "accelerations"
-      type: "joint_acceleration"
-      active_nodes: "last"
-      enabled: false
-      joint_idx: "all"
-      lb: -50.0
-      ub: 50.0
 
     - name: "com_position"
       type: "com_position"
@@ -180,25 +173,15 @@ domain:
           frame: "pelvis_link"
           axes: [0, 1,2]
         - type: "ee_pos"
-          frame: "left_foot_middle"
+          frame: "left_ankle_roll_link"
           axes: [0, 1,2]
         - type: "ee_ori"
-          frame: "left_foot_middle"
+          frame: "left_ankle_roll_link"
           axes: [0, 1,2]
         - type: "joint"
-          joint_names: ["waist_yaw_joint"]
-        - type: "ee_pos"
-          frame: "left_hand_palm_joint"
-          axes: [0, 1,2]
-        - type: "ee_ori"
-          frame: "left_hand_palm_joint"
-          axes: [2]
-        - type: "ee_pos"
-          frame: "right_hand_palm_joint"
-          axes: [0, 1,2]
-        - type: "ee_ori"
-          frame: "right_hand_palm_joint"
-          axes: [2]
+          joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
+                        "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
+                        "right_elbow_joint"]
       bezier_degree: 5
       enforce_velocity: false
       active_nodes: "all"
@@ -236,7 +219,7 @@ domain:
       frame: "left_hand_palm_joint"
       axes: [2]
       lower_bound: [0.4]
-      upper_bound: [0.8]
+      upper_bound: [0.7]
     
     - name: "right_hand_position_z"
       type: "frame_position"
@@ -245,7 +228,7 @@ domain:
       frame: "right_hand_palm_joint"
       axes: [2]
       lower_bound: [0.4]
-      upper_bound: [0.8]
+      upper_bound: [0.7]
 
     - name: "left_hand_position"
       type: "frame_position"
@@ -254,7 +237,7 @@ domain:
       frame: "left_hand_palm_joint"
       axes: [0]
       lower_bound: [-0.4]
-      upper_bound: [-0.15]
+      upper_bound: [-0.05]
 
     - name: "left_hand_position"
       type: "frame_position"
@@ -262,7 +245,7 @@ domain:
       enabled: true
       frame: "left_hand_palm_joint"
       axes: [1]
-      lower_bound: [0.35]
+      lower_bound: [0.4]
       upper_bound: [0.45]
 
     - name: "right_hand_position"
@@ -271,17 +254,9 @@ domain:
       enabled: true
       frame: "right_hand_palm_joint"
       axes: [0]
-      lower_bound: [0.05]
+      lower_bound: [0.2]
       upper_bound: [0.5]
 
-    - name: "right_hand_position"
-      type: "frame_position"
-      active_nodes: "all"
-      enabled: true
-      frame: "right_hand_palm_joint"
-      axes: [2]
-      lower_bound: [0.5]
-      upper_bound: [0.9]
 
     - name: "left_hand_orientation"
       type: "frame_orientation"
@@ -343,7 +318,7 @@ domain:
       enabled: true
       frame: "left_heel"
       axes: [2]
-      lower_bound: [0.04]
+      lower_bound: [0.02]
       upper_bound: [0.1]
 
     - name: "joint_limit"
@@ -380,7 +355,7 @@ domain:
       enabled: true
       frame: "left_heel"
       axes: [2]
-      lower_bound: [0.03]
+      lower_bound: [0.02]
       upper_bound: [0.1]
 
 
@@ -390,7 +365,7 @@ domain:
       enabled: true
       frame: "left_toe"
       axes: [2]
-      lower_bound: [0.06]
+      lower_bound: [0.04]
       upper_bound: [0.1]
 
 
@@ -401,8 +376,8 @@ domain:
       frame1: "right_toe"
       frame2: "left_toe"
       axes: [0,1,2]  # Only constrain x-axis (forward direction)
-      lb: [-0.05,0.26,-0.01]  # Minimum step length (meters) - REQUIRED
-      ub: [-0.05,0.26,0.01]  # Maximum step length (meters) - REQUIRED
+      lb: [-0.30,0.26,-0.01]  # Minimum step length (meters) - REQUIRED
+      ub: [-0.30,0.26,0.01]  # Maximum step length (meters) - REQUIRED
 
     - name: "swing_y"
       type: "step_length"
