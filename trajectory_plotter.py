@@ -4,6 +4,7 @@ import argparse
 
 from src.g1_robot import G1Robot
 from src.trajectory_manager import TrajectoryManager
+from src.hybrid_systems.config_parser import ConfigParser
 
 parser = argparse.ArgumentParser(
     description='Load YAML solution and plot Bezier trajectories for mixed constraints'
@@ -41,7 +42,12 @@ mesh_dir = repo_root + "/rsc/g1"
 
 robot = G1Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
 
-traj_manager = TrajectoryManager(robot)
+# Create hybrid system from config file
+config_path = args.config_path
+config_parser = ConfigParser(robot)
+config = config_parser.load_config(config_path)
+
+traj_manager = TrajectoryManager(robot, config=config)
 
 save_path = repo_root + "/results/"
 traj_manager.plot_from_yaml(args.solution_path, save_path)
