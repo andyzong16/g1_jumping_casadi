@@ -6,7 +6,7 @@ import casadi as ca
 from src.constraints.base import InputConstraint
 from src.robot import Robot
 
-
+# TODO: Support multiple feet
 class ZMPConstraint(InputConstraint):
     """
     Inequality constraint enforcing ZMP (Zero Moment Point) constraints

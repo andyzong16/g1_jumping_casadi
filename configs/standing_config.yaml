@@ -1,7 +1,7 @@
 # Standing Configuration
 domain:
   name: "double_support"
-  num_nodes: 2 #2
+  num_nodes: 10
   force_dof: 6
   contact_frames: ["right_foot_middle","left_foot_middle"]
   desired_pos:
@@ -20,8 +20,8 @@ domain:
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-0.5, -0.5, 0.7]
-      upper: [0.5, 0.5, 1.0]
+      lower: [-0.02, -0.2, 0.7]
+      upper: [0.02, 0.2, 1.0]
     
     
     # Domain time bounds
@@ -74,15 +74,15 @@ domain:
       custom_limits:
         # Arm joint limits using group name
         - joint_group: "arm"  # Will use g1.arm_idx
-          lb: [0.14, 0.67, -0.45, 1.1,
-               0.14, -0.73, 0.4, 1.1]
-          ub: [0.15, 0.7, -0.4, 1.2,
-               0.15, -0.7, 0.45, 1.2]
+          lb: [ 0.07, 0.236, 0, 1.39,
+                0.07, -0.236, 0, 1.39 ]
+          ub: [ 0.07, 0.236, 0, 1.39,
+                0.07, -0.236, 0, 1.39 ]
 
         # Waist joint limit using group name
         - joint_group: "waist"  #
-          lb: [-0.2]
-          ub: [0.2]
+          lb: [0]
+          ub: [0]
     
     - name: "base_limit"
       type: "base_limit"
@@ -107,41 +107,50 @@ domain:
       relaxation: 0.001
       # Parameters will be set dynamically based on desired_pos
 
-    # - name: "left_hand_position"
-    #   type: "frame_position"
-    #   active_nodes: "all"
-    #   enabled: true
-    #   frame: "left_hand_palm_joint"
-    #   axes: [0,1,2]
-    #   lower_bound: [-0.1,0.3,0.4]
-    #   upper_bound: [0.1,0.5,0.7]
-    
-    # - name: "right_hand_position"
-    #   type: "frame_position"
-    #   active_nodes: "all"
-    #   enabled: true
-    #   frame: "right_hand_palm_joint"
-    #   axes: [0,1,2]
-    #   lower_bound: [-0.1,-0.5,0.4]
-    #   upper_bound: [0.1,0,0.7]
-    
-    # - name: "left_hand_orientation"
-    #   type: "frame_orientation"
-    #   active_nodes: "all"
-    #   enabled: true
-    #   frame: "left_hand_palm_joint"
-    #   axes: [0,1,2]
-    #   lower_bound: [-0.5,-0.1,-0.1]
-    #   upper_bound: [0.5,0.1,0.1]
+    - name: "com_position"
+      type: "com_position"
+      active_nodes: "all"
+      enabled: true
+      axes: [1]  # Constrain x, y, z axes
+      lower_bound: [0.0]  # Lower bounds for CoM position
+      upper_bound: [0.135]    # Upper bounds for CoM position
 
-    # - name: "right_hand_orientation"
-    #   type: "frame_orientation"
-    #   active_nodes: "all"
-    #   enabled: true
-    #   frame: "right_hand_palm_joint"
-    #   axes: [0,1,2]
-    #   lower_bound: [-0.5,-0.1,-0.1]
-    #   upper_bound: [0.5,0.1,0.1]
+# NOTE: These are not being used as the hand joints are fixed
+#    - name: "left_hand_position"
+#      type: "frame_position"
+#      active_nodes: "all"
+#      enabled: true
+#      frame: "left_hand_palm_joint"
+#      axes: [0,1,2]
+#      lower_bound: [-0.1,0.4,0.4]
+#      upper_bound: [0.1,0.5,0.7]
+#
+#    - name: "right_hand_position"
+#      type: "frame_position"
+#      active_nodes: "all"
+#      enabled: true
+#      frame: "right_hand_palm_joint"
+#      axes: [0,1,2]
+#      lower_bound: [-0.1,-0.15,0.4]
+#      upper_bound: [0.1,-0.05,0.7]
+    
+#    - name: "left_hand_orientation"
+#      type: "frame_orientation"
+#      active_nodes: "all"
+#      enabled: true
+#      frame: "left_hand_palm_joint"
+#      axes: [0,1,2]
+#      lower_bound: [-10,-10,-10]
+#      upper_bound: [10,10,10]
+
+#    - name: "right_hand_orientation"
+#      type: "frame_orientation"
+#      active_nodes: "all"
+#      enabled: true
+#      frame: "right_hand_palm_joint"
+#      axes: [0,1,2]
+#      lower_bound: [-1,-1,-1]
+#      upper_bound: [1,1,1]
 
     - name: "right_toe_contact_force"
       type: "contact_force_limit"
@@ -161,8 +170,8 @@ domain:
       enabled: true
       frame: "pelvis_link"
       axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
-      lb: [-0.08,-0.1,0.0]  # Lower bound for yaw (radians)
-      ub: [0.08,0.1,0.0]  # Upper bound for yaw (radians) - creates equality constraint
+      lb: [-0.01,-0.1,0.0]  # Lower bound for yaw (radians)
+      ub: [0.01,0.1,0.0]  # Upper bound for yaw (radians) - creates equality constraint
 
     - name: "left_arm_frame_rate"
       type: "frame_rate"
@@ -190,7 +199,6 @@ domain:
       axes: [0, 1,2,3,4,5]
       lb: [-0.1 , -0.1, -0.1, -0.1, -0.1, -0.1]
       ub: [0.1, 0.1,0.1, 0.1, 0.1, 0.1]
-    
 
     - name: "mixed_virtual_constraint"
       type: "mixed_virtual_constraint"
@@ -211,7 +219,7 @@ domain:
           joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
                         "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
                         "right_elbow_joint"]
-     
+
       bezier_degree: 5
       enforce_velocity: false
       active_nodes: "all"
@@ -228,11 +236,11 @@ domain:
       type: "configuration_cost"
       weight: 1.0
       active_nodes: "all"
-      enabled: true
+      enabled: false
 
     - name: "velocity_cost"
       type: "velocity_cost"
-      weight: 1
+      weight: 0.1
       active_nodes: "all"
       enabled: true
 
@@ -241,14 +249,6 @@ domain:
       weight: 0.001
       active_nodes: "all"
       enabled: true
-
-# Edge configuration (for transitions between domains)
-edges:
-  - name: "impact"
-    from_domain: "double_support"
-    to_domain: "double_support"  # Self-transition for now
-    type: "impact"
-    enabled: true
 
 # Hybrid system configuration
 hybrid_system:
