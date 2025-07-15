@@ -32,6 +32,13 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
     gait_lib_dir = repo_root + f"/results/{base_gait_lib_dir}/"
     os.makedirs(gait_lib_dir, exist_ok=True)
 
+    init_vel = int(gl_config['init_vel'] * 100)
+
+    if gl_config.get('keyword',None):
+        keyword = gl_config['keyword']
+    else:
+        keyword = config_name
+
     vel_cm = None
     prev_vel_cm = None
     for i in range(gl_config['num_gaits']):
@@ -112,12 +119,14 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
             # Handle flat ground configuration - modify step length
             current_config = traj_config  # Use original config for flat ground
             length_change = gl_config['length_change']
+            vel_change = int(gl_config['length_change'] / traj_config['domain']['bounds']['domain_time']['max_time'] * 100)
             step_len = 0
             
             for domain_name, domain in hybrid_system.domains.items():
                 # Adjust the constraints in the hybrid system
                 if gl_config['length_direction'] == "decrease":
                     length_change *= -1
+                    vel_change *= -1
                 elif gl_config['length_direction'] != "increase":
                     raise NotImplementedError("Only increase or decrease length direction supported for now!")
 
@@ -131,11 +140,12 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
                 domain.get_constraint_by_name(gl_config['arm_constraint_name']).upper_bound[0] -= length_change
 
             # Compute foot velocity for flat ground
-            vel_cm = int((step_len / 0.7) * 100)  # Assume 0.7s duration for naming
+            vel_cm = init_vel + vel_change * (i+1)
+
 
         # Warm start with the most recent solve
         if i != 0:
-            warm_start = f"{gait_lib_dir}result_{prev_vel_cm}/{config_name}_solution_{prev_vel_cm}.yaml"
+            warm_start = f"{gait_lib_dir}result_{prev_vel_cm}/{keyword}_solution_{prev_vel_cm}.yaml"
         else:
             warm_start = gl_config['warm_start_file']
 
@@ -143,17 +153,17 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
 
         # For stair configs, keep using step height for naming (don't recompute vel_cm)
         # For flat ground, compute actual velocity from solution for naming
-        if not is_stair_config:
-            T = sol['single_support']['S'][0]
-            step_len = domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0]
-            vel_cm = int((step_len / T) * 100)
+        # if not is_stair_config:
+        #     T = sol['single_support']['S'][0]
+            # step_len = domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0]
+            # vel_cm = int((step_len / T) * 100)
 
         # Create result directory and export files
         result_dir = f"{gait_lib_dir}result_{vel_cm}/"
         os.makedirs(result_dir, exist_ok=True)
-        opti.export_nlp(hybrid_system, f"{result_dir}{config_name}_{vel_cm}_nlp_export.yaml")
-
-        output_file = f"{result_dir}{config_name}_solution_{vel_cm}.yaml"
+        
+        opti.export_nlp(hybrid_system, f"{result_dir}{keyword}_nlp_export.yaml")
+        output_file = f"{result_dir}{keyword}_solution_{vel_cm}.yaml"
         plot_path = result_dir
         traj_manager.export_trajectory(sol, hybrid_system, robot, output_file)
         

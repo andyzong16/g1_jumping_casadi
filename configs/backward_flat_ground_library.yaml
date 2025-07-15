@@ -5,5 +5,7 @@ gait_lib:
   num_gaits: 14
   length_direction: "increase" # "increase", "decrease", "both"
   start_config: "backward_single_support.yaml"
-  warm_start_file: "/home/zolkin/AmberLab/traj_opt/results/backward_single_support_solution.yaml" # optional
-  viz: true
+  warm_start_file: "results/backward_single_support_solution.yaml" # optional
+  viz: false
+  init_vel: -0.75
+  keyword: "single_support_config"
