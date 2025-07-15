@@ -22,27 +22,27 @@ def main():
         description='Display G1 Robot Trajectory from YAML file'
     )
     parser.add_argument(
-        '--trajectory_file', '-t',
+        '--solution-path', '-t',
         required=True,
         help='Path to trajectory YAML file to display'
     )
 
     parser.add_argument(
-        '--config_file', '-c',
+        '--config-file', '-c',
         help='Path to configuration file (required for loading trajectory)'
     )
     parser.add_argument(
-        '--step_height', '-sh',
+        '--step-height', '-sh',
         type=float,
         help='Step height in meters (for stair visualization)'
     )
     parser.add_argument(
-        '--save_video', '-s',
+        '--save-video', '-s',
         action='store_true',
         help='Save animation to video file'
     )
     parser.add_argument(
-        '--video_filename',
+        '--video-filename',
         default="trajectory_animation.mp4",
         help='Output video filename (default: trajectory_animation.mp4)'
     )
@@ -62,7 +62,7 @@ def main():
     # ---------- Load Configuration ---------- #
     # ------------------------------------------ #
     if not args.config_file:
-        print("Error: --config_file is required for loading trajectory")
+        print("Error: --config-file is required for loading trajectory")
         return
         
     config_parser = ConfigParser(g1)
@@ -82,8 +82,8 @@ def main():
     traj_manager = TrajectoryManager(g1, config)
     
 
-    trajectory_data = traj_manager.load_trajectory(args.trajectory_file)
-    print(f"Successfully loaded trajectory from {args.trajectory_file}")
+    trajectory_data = traj_manager.load_trajectory(args.solution_path)
+    print(f"Successfully loaded trajectory from {args.solution_path}")
 
 
     # ------------------------------------------ #

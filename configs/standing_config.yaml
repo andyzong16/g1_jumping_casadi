@@ -15,13 +15,13 @@ domain:
     # Torque limits are now read from URDF file
     # Velocity limits (for all actuated joints)
     velocity:
-      lower: -0.5
-      upper: 0.5
+      lower: -0.005
+      upper: 0.005
     
-    # Base position limits [z, x, theta]
+    # Base position limits [x, y, z]
     base:
       lower: [-0.02, -0.2, 0.7]
-      upper: [0.02, 0.2, 1.0]
+      upper: [0.02, 0.2, 0.77]
     
     
     # Domain time bounds
@@ -112,7 +112,7 @@ domain:
       active_nodes: "all"
       enabled: true
       axes: [1]  # Constrain x, y, z axes
-      lower_bound: [0.0]  # Lower bounds for CoM position
+      lower_bound: [0.13]  # Lower bounds for CoM position
       upper_bound: [0.135]    # Upper bounds for CoM position
 
 # NOTE: These are not being used as the hand joints are fixed
@@ -170,8 +170,8 @@ domain:
       enabled: true
       frame: "pelvis_link"
       axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
-      lb: [-0.01,-0.1,0.0]  # Lower bound for yaw (radians)
-      ub: [0.01,0.1,0.0]  # Upper bound for yaw (radians) - creates equality constraint
+      lb: [-0.01,-0.05,0.01]  # Lower bound for yaw (radians)
+      ub: [0.01,0.05,0.01]  # Upper bound for yaw (radians) - creates equality constraint
 
     - name: "left_arm_frame_rate"
       type: "frame_rate"
@@ -202,7 +202,7 @@ domain:
 
     - name: "mixed_virtual_constraint"
       type: "mixed_virtual_constraint"
-      stance_foot_frame: "right_foot_middle"
+      stance_foot_frame: "right_ankle_roll_link"
       constraint_specs:
         - type: "com_pos"
           axes: [0, 1,2]
@@ -223,7 +223,7 @@ domain:
       bezier_degree: 5
       enforce_velocity: false
       active_nodes: "all"
-      enabled: false
+      enabled: true
   # Costs to include
   costs:
     - name: "torque_minimization"

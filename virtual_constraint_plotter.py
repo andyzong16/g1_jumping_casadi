@@ -9,14 +9,16 @@ import argparse
 import math
 from src.g1_robot import G1Robot
 from src.constraints.auxiliary.virtual_constraint import MixedVirtualConstraint
+from src.hybrid_systems.config_parser import ConfigParser
 from src.utils.math import matrix_to_rpy_numeric
 import pinocchio as pin
-def load_yaml_solution(yaml_path):
+
+def load_yaml_solution(yaml_path, config):
     """Load solution data from YAML file."""
     with open(yaml_path, 'r') as file:
         data = yaml.safe_load(file)
     
-    data = data['single_support']
+    data = data[config['domain']['name']]
     # Extract key data
     T = data['T'][0]  # Duration
     bezier_coeffs = np.array(data['bezier_coeffs'])
@@ -217,6 +219,7 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
             vel_vals.extend(com_vel)
 
         elif spec["type"] == "ee_pos":
+            # TODO: Compute relative to the contact foot frame in the constraint!
             # End effector position constraints
             frame = spec["frame"]
             axes = spec.get("axes", [0, 1, 2])
@@ -269,7 +272,7 @@ def main():
         description='Load YAML solution and plot Bezier trajectories for mixed constraints'
     )
     parser.add_argument(
-        '--yaml-path', 
+        '--solution-path',
         default='results/single_support_config_solution.yaml',
         help='Path to YAML solution file'
     )
@@ -298,9 +301,14 @@ def main():
     
     g1 = G1Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
 
+    # Parse the config
+    config_path = args.config_path
+    config_parser = ConfigParser(g1)
+    config = config_parser.load_config(config_path)
+
     # Load YAML solution
-    if not os.path.exists(args.yaml_path):
-        print(f"Solution file {args.yaml_path} not found!")
+    if not os.path.exists(args.solution_path):
+        print(f"Solution file {args.solution_path} not found!")
         return
     
     # Load config
@@ -309,7 +317,7 @@ def main():
         return
     
     print("=== Loading YAML Solution ===")
-    solution = load_yaml_solution(args.yaml_path)
+    solution = load_yaml_solution(args.solution_path, config)
     
     print("=== Loading Config ===")
     mixed_constraint, constraint_specs = create_mixed_virtual_constraint_from_config(
@@ -340,9 +348,9 @@ def main():
     mixed_constraint_names = []
     
     # Load full trajectory data for constraint evaluation
-    with open(args.yaml_path, 'r') as file:
+    with open(args.solution_path, 'r') as file:
         full_data = yaml.safe_load(file)
-    full_data = full_data['single_support']
+    full_data = full_data[config["domain"]["name"]]
     
     q_full_data = full_data['q']
     v_full_data = full_data['v']
@@ -479,7 +487,7 @@ def main():
     )
 
     print("\n=== Analysis Complete ===")
-    print(f"YAML solution loaded from: {args.yaml_path}")
+    print(f"YAML solution loaded from: {args.solution_path}")
     print(f"Config loaded from: {args.config_path}")
     print("Plots saved to:", args.output_dir)
 
