@@ -358,6 +358,29 @@ def _create_collision_constraint(robot, config: Dict, domain, **kwargs):
         radius=radius,
     )
 
+
+def _create_symmetric_config_constraint(robot, config: Dict, domain, **kwargs):
+    """Create symmetric configuration constraint."""
+    from .state.symmetric_config import SymmetricConfig
+    
+    relabel_matrix = config.get('relabel_matrix')
+    if relabel_matrix is None:
+        # Always get relabel matrix from robot if not provided
+        relabel_matrix = robot.get_relabel_matrix()
+    # Convert to numpy array if it's a list
+    if isinstance(relabel_matrix, list):
+        relabel_matrix = np.array(relabel_matrix)
+    # Add parameters needed for the constraint
+    parameters = {"nodes": domain.num_nodes}
+    return SymmetricConfig(
+        name=config['name'],
+        robot=robot,
+        index_key=domain.index_key,
+        relabel_matrix=relabel_matrix,
+        parameters=parameters
+    )
+
+
 # --- The Main Factory Map ---
 
 # A map from constraint type names to their creation functions.
@@ -376,7 +399,7 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "zmp": _create_zmp_constraint,
     "joint_acceleration": _create_joint_acceleration_constraint,
     "collision": _create_collision_constraint,
-    
+    "symmetric_config": _create_symmetric_config_constraint,
     # Constraints that can use the generic factory
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),
     "frame_orientation": functools.partial(_create_generic_constraint, constraint_class=FrameOrientationConstraint),

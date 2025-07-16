@@ -70,9 +70,7 @@ class HolonomicConstraint(StateConstraint):
             foot_ori_err[1] *= 0.0
             foot_ori_vel_err[1] *= 0.0
         err = ca.vertcat(foot_pos_err, foot_vel_err, foot_ori_err, foot_ori_vel_err)
-        # err = frame_pos 
-        # - self.desired_pos
-        # import pdb; pdb.set_trace()
+
         # Setup the constraint
 
         if self.robot.planar:

@@ -73,11 +73,6 @@ domain:
       # Custom joint limits using joint group names or indices
       custom_limits:
         # Arm joint limits using group name
-#        - joint_group: "arm"  # Will use g1.arm_idx
-#          lb: [ 0.07, 0.236, 0, 1.39,
-#                0.07, -0.236, 0, 1.39 ]
-#          ub: [ 0.07, 0.236, 0, 1.39,
-#                0.07, -0.236, 0, 1.39 ]
         - joint_group: "arm"  # Will use g1.arm_idx
           lb: [ 0.07, 0.24, 0, 1.09,
                 0.07, -0.24, 0, 1.09 ]
@@ -117,46 +112,14 @@ domain:
       active_nodes: "all"
       enabled: true
       axes: [1]  # Constrain x, y, z axes
-      lower_bound: [0.13]  # Lower bounds for CoM position
-      upper_bound: [0.135]    # Upper bounds for CoM position
+      lower_bound: [0.128]  # Lower bounds for CoM position
+      upper_bound: [0.132]    # Upper bounds for CoM position
 
-# NOTE: These are not being used as the hand joints are fixed
-#    - name: "left_hand_position"
-#      type: "frame_position"
-#      active_nodes: "all"
-#      enabled: true
-#      frame: "left_hand_palm_joint"
-#      axes: [0,1,2]
-#      lower_bound: [-0.1,0.4,0.4]
-#      upper_bound: [0.1,0.5,0.7]
-#
-#    - name: "right_hand_position"
-#      type: "frame_position"
-#      active_nodes: "all"
-#      enabled: true
-#      frame: "right_hand_palm_joint"
-#      axes: [0,1,2]
-#      lower_bound: [-0.1,-0.15,0.4]
-#      upper_bound: [0.1,-0.05,0.7]
-    
-#    - name: "left_hand_orientation"
-#      type: "frame_orientation"
-#      active_nodes: "all"
-#      enabled: true
-#      frame: "left_hand_palm_joint"
-#      axes: [0,1,2]
-#      lower_bound: [-10,-10,-10]
-#      upper_bound: [10,10,10]
-
-#    - name: "right_hand_orientation"
-#      type: "frame_orientation"
-#      active_nodes: "all"
-#      enabled: true
-#      frame: "right_hand_palm_joint"
-#      axes: [0,1,2]
-#      lower_bound: [-1,-1,-1]
-#      upper_bound: [1,1,1]
-
+    - name: "symmetric_config"  
+      type: "symmetric_config" 
+      active_nodes: "all"
+      enabled: true
+      
     - name: "right_toe_contact_force"
       type: "contact_force_limit"
       active_nodes: "all"
@@ -184,8 +147,8 @@ domain:
       enabled: true
       frame: "left_hand_palm_joint"
       axes: [0, 1,2,3,4,5]
-      lb: [-0.1, -0.1, -0.1, -0.1, -0.1, -0.1]
-      ub: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
+      lb: [-0.01, -0.01, -0.01, -0.01, -0.01, -0.01]
+      ub: [0.01, 0.01, 0.01, 0.01, 0.01, 0.01]
     
     - name: "right_arm_frame_rate"
       type: "frame_rate"
@@ -193,8 +156,8 @@ domain:
       enabled: true
       frame: "right_hand_palm_joint"
       axes: [0, 1,2,3,4,5]
-      lb: [-0.1, -0.1, -0.1, -0.1, -0.1, -0.1]
-      ub: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
+      lb: [-0.01, -0.01, -0.01, -0.01, -0.01, -0.01]
+      ub: [0.01, 0.01, 0.01, 0.01, 0.01, 0.01]
 
     - name: "pelvis_frame_rate"
       type: "frame_rate"
@@ -202,8 +165,8 @@ domain:
       enabled: true
       frame: "pelvis_link"
       axes: [0, 1,2,3,4,5]
-      lb: [-0.1 , -0.1, -0.1, -0.1, -0.1, -0.1]
-      ub: [0.1, 0.1,0.1, 0.1, 0.1, 0.1]
+      lb: [-0.01 , -0.01, -0.01, -0.01, -0.01, -0.01]
+      ub: [0.01, 0.01,0.01, 0.01, 0.01, 0.01]
 
     - name: "mixed_virtual_constraint"
       type: "mixed_virtual_constraint"
@@ -233,7 +196,7 @@ domain:
   costs:
     - name: "torque_minimization"
       type: "torque_cost"
-      weight: 0.1
+      weight: 0.001
       active_nodes: "all"
       enabled: true  # Disabled by default
     
