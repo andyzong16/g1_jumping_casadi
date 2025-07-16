@@ -35,12 +35,15 @@ class G1Robot(Robot):
         ]
         
         waist_joint_names = ["waist_yaw_joint"]
+
+        swing_knee_joint_names = ["left_knee_joint"]
         
         # Find indices for each joint group
         self.arm_idx = []
         self.leg_idx = []
         self.waist_idx = []
-        
+        self.swing_knee_idx = []
+
         for joint_name in arm_joint_names:
             try:
                 joint_id = self.model.getJointId(joint_name)
@@ -67,6 +70,15 @@ class G1Robot(Robot):
                     self.waist_idx.append(actuated_joint_idx)
             except:
                 pass
+
+        for joint_name in swing_knee_joint_names:
+            try:
+                joint_id = self.model.getJointId(joint_name)
+                actuated_joint_idx = joint_id - base_size
+                if 0 <= actuated_joint_idx < self.nj_act:
+                    self.swing_knee_idx.append(actuated_joint_idx)
+            except:
+                pass
         
         print(f"G1: Found {len(self.arm_idx)} arm joints, {len(self.leg_idx)} leg joints, {len(self.waist_idx)} waist joints")
         if self.arm_idx:
@@ -75,7 +87,9 @@ class G1Robot(Robot):
             print(f"G1 Leg joint indices: {self.leg_idx}")
         if self.waist_idx:
             print(f"G1 Waist joint indices: {self.waist_idx}")
-    
+        if self.swing_knee_idx:
+            print(f"G1 Swing knee joint indices: {self.swing_knee_idx}")
+
     def _build_relabel_matrix(self) -> np.ndarray:
         """
         Build a relabel (mirror symmetry) matrix R for the G1 humanoid model.
