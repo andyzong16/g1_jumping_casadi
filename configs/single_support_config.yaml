@@ -2,7 +2,10 @@
 # Note: this is supported
 optimization:
   # NOTE: To generate this warm start, set the velocity limits to 2.5 then decrease by 0.1 to 1.9
-  initial_guess_file: "results/single_support_config_solution.yaml"
+  initial_guess_file: "results/gait_lib/result_69/single_support_config_solution_69.yaml"
+#optimization:
+#  # NOTE: To generate this warm start, set the velocity limits to 2.5 then decrease by 0.1 to 1.9
+#  initial_guess_file: "results/single_support_config_solution.yaml"
 domain:
   name: "single_support"
   num_nodes: 10 #15 #10 #2
@@ -24,7 +27,7 @@ domain:
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-0.2, -0.5, 0.72]
+      lower: [-0.2, -0.5, 0.75]
       upper: [1, 0.5, 1.0]
     
     # Domain time bounds
@@ -195,7 +198,6 @@ domain:
       active_nodes: "all"
       enabled: true
 
-
     - name: "swing_frame_orientation"
       type: "frame_orientation"
       active_nodes: "all"
@@ -220,23 +222,14 @@ domain:
       enabled: true
       contact_frame: "right_foot_middle"
 
-    - name: "left_hand_position"
-      type: "frame_position"
-      active_nodes: "all"
-      enabled: true
-      frame: "left_hand_palm_joint"
-      axes: [1, 2]
-      lower_bound: [0.37, 0.5]
-      upper_bound: [0.44, 0.7]
-
     - name: "left_hand_position_first_node"
       type: "frame_position"
       active_nodes: "first"
       enabled: true
       frame: "left_hand_palm_joint"
       axes: [0]
-      lower_bound: [0.05]
-      upper_bound: [0.5]
+      lower_bound: [0]
+      upper_bound: [0.1]
 
     - name: "right_hand_position_first_node"
       type: "frame_position"
@@ -244,80 +237,64 @@ domain:
       enabled: true
       frame: "right_hand_palm_joint"
       axes: [0]
-      lower_bound: [-0.4]
-      upper_bound: [-0.15]
+      lower_bound: [-0.3]
+      upper_bound: [-0.2]
 
-    - name: "right_hand_position"
-      type: "frame_position"
-      active_nodes: "all"
-      enabled: true
-      frame: "right_hand_palm_joint"
-      axes: [2]
-      lower_bound: [0.5]
-      upper_bound: [0.7]
-
-#    - name: "left_hand_orientation"
-#      type: "frame_orientation"
+#    - name: "swing_toe_clearance"
+#      type: "frame_position"
 #      active_nodes: "all"
 #      enabled: true
-#      frame: "left_hand_palm_joint"
+#      frame: "left_toe"
 #      axes: [2]
-#      lower_bound: [-0.5]
-#      upper_bound: [0.5]
-#
-#    - name: "right_hand_orientation"
-#      type: "frame_orientation"
-#      active_nodes: "all"
+#      lower_bound: [0.0]
+#      upper_bound: [1.0]
+
+#    - name: "swing_toe_clearance_first"
+#      type: "frame_position"
+#      active_nodes: "first"
 #      enabled: true
-#      frame: "right_hand_palm_joint"
+#      frame: "left_toe"
 #      axes: [2]
-#      lower_bound: [-0.5]
-#      upper_bound: [0.5]
+#      lower_bound: [0.0]
+#      upper_bound: [0.0]
 
-    - name: "swing_toe_clearance"
-      type: "frame_position"
-      active_nodes: "all"
-      enabled: true
-      frame: "left_toe"
-      axes: [2]
-      lower_bound: [0.0]
-      upper_bound: [1.0]
+#    - name: "swing_toe_middle_clearance"
+#      type: "frame_position"
+#      active_nodes: "all_except_ends"
+#      enabled: true
+#      frame: "left_toe"
+#      axes: [2]
+#      lower_bound: [0.01]
+#      upper_bound: [0.1]
 
-    - name: "swing_toe_clearance_first"
-      type: "frame_position"
-      active_nodes: "first"
-      enabled: true
-      frame: "left_toe"
-      axes: [2]
-      lower_bound: [0.0]
-      upper_bound: [0.0]
+#    - name: "swing_heel_middle_clearance"
+#      type: "frame_position"
+#      active_nodes: "all_except_ends"
+#      enabled: true
+#      frame: "left_heel"
+#      axes: [2]
+#      lower_bound: [0.01]
+#      upper_bound: [0.1]
 
-    - name: "swing_toe_middle_clearance"
-      type: "frame_position"
-      active_nodes: "all_except_ends"
-      enabled: true
-      frame: "left_toe"
-      axes: [2]
-      lower_bound: [0.01]
-      upper_bound: [0.1]
+#    - name: "swing_heel_first_clearance"
+#      type: "frame_position"
+#      active_nodes: [2]
+#      enabled: true
+#      frame: "left_heel"
+#      axes: [2]
+#      lower_bound: [0.04]
+#      upper_bound: [0.1]
 
-    - name: "swing_heel_middle_clearance"
-      type: "frame_position"
-      active_nodes: "all_except_ends"
+    - name: "knee_joint_limit"
+      type: "joint_limit"
+      active_nodes: [5]
       enabled: true
-      frame: "left_heel"
-      axes: [2]
-      lower_bound: [0.01]
-      upper_bound: [0.1]
-
-    - name: "swing_heel_first_clearance"
-      type: "frame_position"
-      active_nodes: [2]
-      enabled: true
-      frame: "left_heel"
-      axes: [2]
-      lower_bound: [0.04]
-      upper_bound: [0.1]
+      # Custom joint limits using joint group names or indices
+      custom_limits:
+        # Waist joint limit using group name
+        - joint_group: "swing_knee"  #
+          lb: [0.8]
+          ub: [1.2]
 
     - name: "joint_limit"
       type: "joint_limit"
@@ -325,44 +302,44 @@ domain:
       enabled: true
       # Custom joint limits using joint group names or indices
       custom_limits:
-#        # Arm joint limits using group name
-#         - joint_group: "arm"  # Will use g1.arm_idx
-#           lb: [0.0, 0.20, -0.1, 0.8,
-#                0.0, -0.27, -0.1, 0.8]
-#           ub: [0.2, 0.27, 0, 1.2,
-#                0.2, -0.20, 0, 1.2]
+        # Arm joint limits using group name
+        - joint_group: "arm"  # Will use g1.arm_idx
+          lb: [-0.3, 0.24, 0, 0.7,
+               -0.3, -0.24, 0, 0.7]
+          ub: [0.5, 0.24, 0, 1.3,
+               0.5, -0.24, 0, 1.3]
 
         # Waist joint limit using group name
         - joint_group: "waist"  #
-          lb: [-0.2]
-          ub: [0.2]
+          lb: [-0.1]
+          ub: [0.1]
 
-    - name: "swing_heel_clearance"
-      type: "frame_position"
-      active_nodes: "all"
-      enabled: true
-      frame: "left_heel"
-      axes: [2]
-      lower_bound: [0.0]
-      upper_bound: [1.0]
+#    - name: "swing_heel_clearance"
+#      type: "frame_position"
+#      active_nodes: "all"
+#      enabled: true
+#      frame: "left_heel"
+#      axes: [2]
+#      lower_bound: [0.0]
+#      upper_bound: [1.0]
 
-    - name: "swing_heel_clearance_70"
-      type: "frame_position"
-      active_nodes: "seventy_percent"
-      enabled: true
-      frame: "left_heel"
-      axes: [2]
-      lower_bound: [0.03]
-      upper_bound: [0.1]
-
-    - name: "swing_toe_clearance_70"
-      type: "frame_position"
-      active_nodes: "seventy_percent"
-      enabled: true
-      frame: "left_toe"
-      axes: [2]
-      lower_bound: [0.06]
-      upper_bound: [0.1]
+#    - name: "swing_heel_clearance_70"
+#      type: "frame_position"
+#      active_nodes: "seventy_percent"
+#      enabled: true
+#      frame: "left_heel"
+#      axes: [2]
+#      lower_bound: [0.03]
+#      upper_bound: [0.1]
+#
+#    - name: "swing_toe_clearance_70"
+#      type: "frame_position"
+#      active_nodes: "seventy_percent"
+#      enabled: true
+#      frame: "left_toe"
+#      axes: [2]
+#      lower_bound: [0.06]
+#      upper_bound: [0.1]
 
     - name: "step_length"
       type: "step_length"
@@ -451,7 +428,7 @@ domain:
 
     - name: "centroidal_momentum_cost"
       type: "centroidal_momentum"
-      weight: 1.0
+      weight: 10. #1.0
       active_nodes: "all"
       enabled: true
 # Edge configuration (for transitions between domains)
