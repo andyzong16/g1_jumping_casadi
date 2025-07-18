@@ -136,8 +136,9 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
 
                 # TODO: Verify the sign for the forward gait
                 print("---- WARNING USING ARM LENGTH CHANGE! ----")
-                domain.get_constraint_by_name(gl_config['arm_constraint_name']).lower_bound[0] -= length_change
-                domain.get_constraint_by_name(gl_config['arm_constraint_name']).upper_bound[0] -= length_change
+                if gl_config.get('arm_constraint_name', None):
+                    domain.get_constraint_by_name(gl_config['arm_constraint_name']).lower_bound[0] -= length_change
+                    domain.get_constraint_by_name(gl_config['arm_constraint_name']).upper_bound[0] -= length_change
 
             # Compute foot velocity for flat ground
             vel_cm = init_vel + vel_change * (i+1)

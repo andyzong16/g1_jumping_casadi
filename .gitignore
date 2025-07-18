@@ -60,3 +60,7 @@ Thumbs.db
 *.npy
 *.npz 
 results/
+
+rsc/g1/meshes/m4.STL
+
+rsc/g1/mesh/backup_mm/m4.STL

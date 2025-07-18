@@ -9,7 +9,7 @@ optimization:
 domain:
   name: "single_support"
   num_nodes: 10 #15 #10 #2
-  # fine_nodes: 16
+  # fine_nodes: 12
   force_dof: 6
   contact_frames: ["right_foot_middle"]
   desired_pos:
@@ -22,12 +22,12 @@ domain:
     # Torque limits are now read from URDF file
     # Velocity limits (for all actuated joints)
     velocity:
-      lower: -2.2
-      upper: 2.2
+      lower: -2.15
+      upper: 2.15
     
     # Base position limits [z, x, theta]
     base:
-      lower: [-0.2, -0.5, 0.76]
+      lower: [-0.2, -0.5, 0.75]
       upper: [1, 0.5, 1.0]
     
     # Domain time bounds
@@ -102,23 +102,6 @@ domain:
       active_nodes: "all"
       enabled: true  # Disabled by default
     
-#    - name: "left_arm_frame_rate"
-#      type: "frame_rate"
-#      active_nodes: "all"
-#      enabled: true
-#      frame: "left_hand_palm_joint"
-#      axes: [0, 1,2,3,4,5]
-#      lb: [-1.5, -1.5, -1.5, -1.5, -1.5, -1.5]
-#      ub: [1.5, 1.5, 1.5, 1.5, 1.5, 1.5]
-#
-#    - name: "right_arm_frame_rate"
-#      type: "frame_rate"
-#      active_nodes: "all"
-#      enabled: true
-#      frame: "right_hand_palm_joint"
-#      axes: [0, 1,2,3,4,5]
-#      lb: [-1.5, -1.5, -1.5, -1.5, -1.5, -1.5]
-#      ub: [1.5, 1.5, 1.5, 1.5, 1.5, 1.5]
 
     - name: "pelvis_frame_rate"
       type: "frame_rate"
@@ -144,7 +127,7 @@ domain:
       enabled: true
       frame: "left_foot_middle"
       axes: [0,1,2,3]
-      lb: [0.0,0.0,0.0,-0.05]
+      lb: [-0.1,0.0,0.0,-0.05]
       ub: [0.3,0.3,0.5,0.05]
 
     - name: "left_foot_frame_rate_last_node"
@@ -153,7 +136,7 @@ domain:
       enabled: true
       frame: "left_foot_middle"
       axes: [0]
-      lb: [0.0]
+      lb: [-0.1]
       ub: [0.3]
 
     - name: "domain_time"
@@ -204,8 +187,8 @@ domain:
       enabled: true  # Disabled by default
       frame: "left_heel"
       axes: [0,2]
-      lb: [-0.01,0.0]  # Lower bound for yaw (radians)
-      ub: [0.01,0.0]  # Upper bound for yaw (radians) - creates equality constraint
+      lb: [-0.01,-0.01]  # Lower bound for yaw (radians)
+      ub: [0.01,0.01]  # Upper bound for yaw (radians) - creates equality constraint
 
     - name: "pelvis_frame_orientation"
       type: "frame_orientation"
@@ -213,8 +196,8 @@ domain:
       enabled: true
       frame: "pelvis_link"
       axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
-      lb: [-0.08,-0.2,-0.01]  # Lower bound for yaw (radians)
-      ub: [0.08,0.2,0.01]  # Upper bound for yaw (radians) - creates equality constraint
+      lb: [-0.08,-0.2,-0.05]  # Lower bound for yaw (radians)
+      ub: [0.08,0.2,0.05]  # Upper bound for yaw (radians) - creates equality constraint
 
     - name: "right_foot_middle_contact_force"
       type: "contact_force_limit"
@@ -300,7 +283,7 @@ domain:
       enabled: true  # Disabled by default
       frame: "left_heel"
       axes: [1]
-      lb: [0.18]
+      lb: [0.175]
       ub: [0.7]
 
 
@@ -367,8 +350,8 @@ domain:
       frame1: "right_toe"
       frame2: "left_toe"
       axes: [0,1,2]  # Only constrain x-axis (forward direction)
-      lb: [0.3,0.26,-0.01]  # Minimum step length (meters) - REQUIRED
-      ub: [0.3,0.26,0.01]  # Maximum step length (meters) - REQUIRED
+      lb: [0.08,0.26,-0.01]  # Minimum step length (meters) - REQUIRED
+      ub: [0.08,0.26,0.01]  # Maximum step length (meters) - REQUIRED
 
     - name: "swing_y"
       type: "step_length"
@@ -415,7 +398,7 @@ domain:
   costs:
     - name: "torque_minimization"
       type: "torque_cost"
-      weight: 0.01
+      weight: 0.005
       active_nodes: "all"
       enabled: true  # Disabled by default
     

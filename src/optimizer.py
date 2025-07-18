@@ -229,7 +229,10 @@ class TrajectoryOptimizer:
 
         # Set solver options for better numerical stability
         p_opts = {"expand": True}  # TODO: What does this do?
-        s_opts = {"max_iter": 3100, "constr_viol_tol": 1e-2}
+        s_opts = {"max_iter": 3100, 
+                  "acceptable_tol": 1e-3,
+                  "acceptable_constr_viol_tol": 1e-2,
+                  "constr_viol_tol": 1e-2}
         self.opti.solver('ipopt', p_opts, s_opts)
 
         # Solve the problem
