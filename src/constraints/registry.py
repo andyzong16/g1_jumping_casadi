@@ -79,17 +79,15 @@ def _create_torque_limit_constraint(robot, config: Dict, domain, **kwargs):
         lb = -robot.torque_lims[robot.FLOATING_VEL:]
         ub = robot.torque_lims[robot.FLOATING_VEL:]
     else:
-        bounds = domain.config_bounds.get('torque', {})
-        lb = bounds.get('lower', -1.0) * np.ones(robot.nj_act)
-        ub = bounds.get('upper', 1.0) * np.ones(robot.nj_act)
+        lb = config.get('lower', -1.0) * np.ones(robot.nj_act)
+        ub = config.get('upper', 1.0) * np.ones(robot.nj_act)
     
     return TorqueLimitConstraint(name=config['name'], lb=lb, ub=ub, index_key=domain.index_key)
 
 def _create_velocity_limit_constraint(robot, config: Dict, domain, **kwargs):
     """Create velocity limit constraint."""
-    bounds = domain.config_bounds.get('velocity', {})
-    lb = bounds.get('lower', -1.0)
-    ub = bounds.get('upper', 1.0)
+    lb = config.get('lower', -1.0)
+    ub = config.get('upper', 1.0)
     
     return VelocityLimitConstraint(
         name=config['name'], robot=robot, lb=lb * np.ones(robot.nj_act),
@@ -105,9 +103,13 @@ def _create_dynamics_constraint(robot, config: Dict, domain, **kwargs):
 
 def _create_base_limit_constraint(robot, config: Dict, domain, **kwargs):
     """Create base limit constraint."""
-    base_bounds = domain.config_bounds.get('base', {})
-    lower_bound = np.array(base_bounds.get('lower', [-1.4, -1.0, -0.5]))
-    upper_bound = np.array(base_bounds.get('upper', [-1.25, 1.0, 0.5]))
+    lower_bound = config.get('lower_bound', [-1.4, -1.0, -0.5])
+    upper_bound = config.get('upper_bound', [-1.25, 1.0, 0.5])
+    
+    if isinstance(lower_bound, list):
+        lower_bound = np.array(lower_bound)
+    if isinstance(upper_bound, list):
+        upper_bound = np.array(upper_bound)
     
     return BaseLimitConstraints(
         name=config['name'], robot=robot, index_key=domain.index_key,
@@ -116,9 +118,8 @@ def _create_base_limit_constraint(robot, config: Dict, domain, **kwargs):
 
 def _create_domain_time_constraint(robot, config: Dict, domain, **kwargs):
     """Create domain time constraint."""
-    time_bounds = domain.config_bounds.get('domain_time', {})
-    min_time = time_bounds.get('min_time', 0.5)
-    max_time = time_bounds.get('max_time', 0.5)
+    min_time = config.get('min_time', 0.5)
+    max_time = config.get('max_time', 0.5)
     
     return DomainTimeConstraint(
         name=config['name'], min_time=min_time, max_time=max_time, index_key=domain.index_key
@@ -126,9 +127,8 @@ def _create_domain_time_constraint(robot, config: Dict, domain, **kwargs):
 
 def _create_friction_cone_constraint(robot, config: Dict, domain, **kwargs):
     """Create friction cone constraint."""
-    friction_bounds = domain.config_bounds.get('friction_cone', {})
-    mu = friction_bounds.get('mu', 0.5)
-    gamma = friction_bounds.get('gamma', 0.5)
+    mu = config.get('mu', 0.5)
+    gamma = config.get('gamma', 0.5)
 
     return FrictionConeConstraint(
         name=config['name'], robot=robot, index_key=domain.index_key,
@@ -161,9 +161,13 @@ def _create_contact_force_limit_constraint(robot, config: Dict, domain, **kwargs
         print("Warning: contact_frame not specified for contact_force_limit constraint")
         return None
     
-    force_bounds = domain.config_bounds.get('contact_force', {})
-    lb = np.array(force_bounds.get('lower', [-100, -100, 0.0]))
-    ub = np.array(force_bounds.get('upper', [100, 100, 1000]))
+    lb = config.get('lower', [-100, -100, 0.0])
+    ub = config.get('upper', [100, 100, 1000])
+    
+    if isinstance(lb, list):
+        lb = np.array(lb)
+    if isinstance(ub, list):
+        ub = np.array(ub)
     
     return ContactForceLimitConstraint(
         name=config['name'], contact_frame=contact_frame, lb=lb, ub=ub, index_key=domain.index_key
@@ -316,10 +320,9 @@ def _create_joint_acceleration_constraint(robot, config: Dict, domain, **kwargs)
     if joint_idx == "all":
         joint_idx = list(range(robot.nj_act))
     
-    # Get acceleration bounds from config or domain bounds
-    acceleration_bounds = domain.config_bounds.get('acceleration', {})
-    lb = config.get('lb', acceleration_bounds.get('lower', -10.0))
-    ub = config.get('ub', acceleration_bounds.get('upper', 10.0))
+    # Get acceleration bounds from config
+    lb = config.get('lb', -10.0)
+    ub = config.get('ub', 10.0)
     
     # Convert bounds to arrays if we have multiple joints
     if isinstance(joint_idx, list) and len(joint_idx) > 1:
@@ -367,14 +370,10 @@ def _create_swing_trajectory_constraint(robot, config: Dict, domain, **kwargs):
         print("Warning: frame not specified for swing_trajectory constraint")
         return None
     
-    # Get clearance parameters from config or domain bounds
-    clearance_bounds = domain.config_bounds.get('swing_trajectory', {})
-    min_clearance = config.get('min_clearance', 
-                              clearance_bounds.get('min_clearance', 0.0))
-    max_clearance = config.get('max_clearance', 
-                              clearance_bounds.get('max_clearance', 0.075))
-    peak_time = config.get('peak_time', 
-                          clearance_bounds.get('peak_time', 0.75))
+    # Get clearance parameters from config
+    min_clearance = config.get('min_clearance', 0.0)
+    max_clearance = config.get('max_clearance', 0.075)
+    peak_time = config.get('peak_time', 0.75)
     
     # Prepare parameters for swing trajectory constraint
     parameters = {

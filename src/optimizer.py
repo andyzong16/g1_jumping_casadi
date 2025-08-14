@@ -385,7 +385,6 @@ class TrajectoryOptimizer:
         new_domain.aux_index = original_domain.aux_index
         
         # Copy configuration
-        new_domain.config_bounds = original_domain.config_bounds.copy()
         new_domain.config_reference = original_domain.config_reference.copy()
         
         # Copy constraints with simple node mapping
