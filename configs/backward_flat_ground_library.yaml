@@ -1,11 +1,11 @@
 gait_lib:
   length_constraint_name: "step_length"
-  arm_constraint_name: "right_hand_position"
+  arm_constraint_name: "right_hand_position_first_node"
   length_change: 0.02 #0.05
   num_gaits: 14
   length_direction: "increase" # "increase", "decrease", "both"
   start_config: "backward_single_support.yaml"
   warm_start_file: "results/backward_single_support_solution.yaml" # optional
-  viz: false
+  viz: true
   init_vel: -0.75
   keyword: "single_support_config"

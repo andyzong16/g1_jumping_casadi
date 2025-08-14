@@ -176,7 +176,6 @@ class ConfigParser:
             auxiliary_variables=aux_vars
         )
         
-        domain.config_bounds = domain_config.get('bounds', {})
         domain.config_reference = reference
         
         for constraint_config in domain_config.get('constraints', []):

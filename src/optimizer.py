@@ -229,7 +229,7 @@ class TrajectoryOptimizer:
 
         # Set solver options for better numerical stability
         p_opts = {"expand": True}  # TODO: What does this do?
-        s_opts = {"max_iter": 3100, 
+        s_opts = {"max_iter": 3100,
                   "acceptable_tol": 1e-3,
                   "acceptable_constr_viol_tol": 1e-2,
                   "constr_viol_tol": 1e-2}
@@ -385,7 +385,6 @@ class TrajectoryOptimizer:
         new_domain.aux_index = original_domain.aux_index
         
         # Copy configuration
-        new_domain.config_bounds = original_domain.config_bounds.copy()
         new_domain.config_reference = original_domain.config_reference.copy()
         
         # Copy constraints with simple node mapping
