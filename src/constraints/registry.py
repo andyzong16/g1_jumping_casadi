@@ -16,6 +16,7 @@ from src.constraints.input.zmp import ZMPConstraint
 from src.constraints.dynamics.accelerations import JointAcceleration
 from src.constraints.state.collision import CollisionConstraint
 from src.constraints.state.frame_rate import FrameRateConstraint
+from src.constraints.auxiliary.swing_traj import SwingTrajectoryConstraint
 # Import all cost types
 from src.cost import COST_FACTORY_MAP
 
@@ -359,6 +360,47 @@ def _create_collision_constraint(robot, config: Dict, domain, **kwargs):
     )
 
 
+def _create_swing_trajectory_constraint(robot, config: Dict, domain, **kwargs):
+    """Create swing trajectory constraint."""
+    frame = config.get('frame')
+    if frame is None:
+        print("Warning: frame not specified for swing_trajectory constraint")
+        return None
+    
+    # Get clearance parameters from config or domain bounds
+    clearance_bounds = domain.config_bounds.get('swing_trajectory', {})
+    min_clearance = config.get('min_clearance', 
+                              clearance_bounds.get('min_clearance', 0.0))
+    max_clearance = config.get('max_clearance', 
+                              clearance_bounds.get('max_clearance', 0.075))
+    peak_time = config.get('peak_time', 
+                          clearance_bounds.get('peak_time', 0.75))
+    
+    # Prepare parameters for swing trajectory constraint
+    parameters = {
+        "num_nodes": domain.num_nodes,
+        "min_clearance": min_clearance,
+        "max_clearance": max_clearance,
+        "peak_time": peak_time
+    }
+    
+    # Set bounds for the constraint (clearance should be above desired trajectory)
+    # The constraint is: clearance - desired_clearance >= 0
+    # So we want the foot to be above the desired trajectory
+    lb = np.array([0.0])  # Lower bound: clearance must be >= desired_clearance
+    ub = np.array([0.1])  # No upper bound
+    
+    return SwingTrajectoryConstraint(
+        name=config['name'],
+        robot=robot,
+        frame=frame,
+        index_key=domain.index_key,
+        parameters=parameters,
+        lb=lb,
+        ub=ub
+    )
+
+
 def _create_symmetric_config_constraint(robot, config: Dict, domain, **kwargs):
     """Create symmetric configuration constraint."""
     from .state.symmetric_config import SymmetricConfig
@@ -399,6 +441,7 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "zmp": _create_zmp_constraint,
     "joint_acceleration": _create_joint_acceleration_constraint,
     "collision": _create_collision_constraint,
+    "swing_trajectory": _create_swing_trajectory_constraint,
     "symmetric_config": _create_symmetric_config_constraint,
     # Constraints that can use the generic factory
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),

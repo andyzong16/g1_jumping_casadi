@@ -6,7 +6,6 @@ from .frame_position import FramePositionConstraint
 from .holonomic import HolonomicConstraint
 from .joint_limit import JointLimitConstraints
 from .step_length import StepLengthConstraint
-from .swing_traj import SwingTrajectoryConstraint
 from .unilateral import UnilateralConstraint
 from .velocity_limit import VelocityLimitConstraint
 
@@ -18,7 +17,6 @@ __all__ = [
     "HolonomicConstraint",
     "JointLimitConstraints",
     "StepLengthConstraint",
-    "SwingTrajectoryConstraint",
     "UnilateralConstraint",
     "VelocityLimitConstraint",
     "SigmoidStairConstraint"
