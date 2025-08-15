@@ -1,6 +1,6 @@
 import time
 import threading
-
+import logging
 import numpy as np
 import pinocchio as pin
 import pinocchio.casadi as cpin
@@ -8,6 +8,7 @@ from pinocchio.visualize import MeshcatVisualizer
 import subprocess
 import os
 
+logger = logging.getLogger(__name__)
 
 class Robot:
     """Robot model class for trajectory optimization using Pinocchio CasADi."""
@@ -107,6 +108,10 @@ class Robot:
                 return
         
         try:
+            if abs(1.0 - np.linalg.norm(q[3:7])) > 1e-4:
+                logger.warning(f"Un-normalized quaternion in display configuration... normalizing!")
+                # Normalize the quaternion
+                q[3:7] = q[3:7]/np.linalg.norm(q[3:7])
             self.viz.display(q)
         except Exception as e:
             print(f"Error displaying configuration: {e}")
@@ -293,7 +298,7 @@ class Robot:
     
 
     def display_trajectory(self, traj, dt):
-        """Use meshcat to plot a trajectory on loop."""
+        """Use meshcat to display a trajectory on loop."""
         stop_event = threading.Event()
 
         # Thread that waits for Enter key

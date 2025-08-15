@@ -86,9 +86,9 @@ def main():
     print(f"Successfully loaded trajectory from {args.solution_path}")
 
 
-    # ------------------------------------------ #
+    # ---------------------------------------- #
     # ---------- Display Trajectory ---------- #
-    # ------------------------------------------ #
+    # ---------------------------------------- #
     for domain_name, domain_data in trajectory_data.items():
         N = domain_data['x'].shape[1]
         

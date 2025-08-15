@@ -1,3 +1,5 @@
+import sys
+import logging
 from typing import Dict, Any, List
 import numpy as np
 import math
@@ -5,6 +7,7 @@ import yaml
 import matplotlib.pyplot as plt
 from src.plotter import TrajectoryPlotter
 
+logger = logging.getLogger(__name__)
 
 class TrajectoryManager:
     """Class to handle trajectory data export and visualization."""
@@ -59,7 +62,8 @@ class TrajectoryManager:
             for key, value in index_key.items():
                 if key != "q" and key != "v" and key != "u":
                     print(f"{key}: {value}")
-                    S_val = S if isinstance(S, float) else S[value[0]:value[1]]
+                    S_val = [S] if isinstance(S, float) else S[value[0]:value[1]]
+                    # S_val = S_val[0] if isinstance(S_val, np.ndarray) and len(S_val) == 1 else S_val
                     vars[key] = u_traj[value[0]:value[1], :].T if key in hybrid_system.domains[domain_name].contact_frames else S_val
 
             # Convert for YAML: represent 2D arrays as dicts with row indices
@@ -157,7 +161,7 @@ class TrajectoryManager:
 
         with open(filename, 'r') as f:
             yaml_data = yaml.safe_load(f)
-        
+
         # Convert the YAML data back to the optimizer's solution format
         sol = {}
         for domain_name, domain_data in yaml_data.items():
@@ -193,6 +197,8 @@ class TrajectoryManager:
                 for i in range(n_steps):
                     # Support both int and str keys
                     key = str(i) if str(i) in domain_data['q'] else i
+                    if abs(np.linalg.norm(domain_data['q'][key][3:7]) - 1.0) > 1e-4:
+                        logger.warning("WARNING: Quaternion is NOT normalized!")
                     x[:nq, i] = np.array(domain_data['q'][key], dtype=float)
                     x[nq:, i] = np.array(domain_data['v'][key], dtype=float)
                     u[:self.robot.nj_act, i] = np.array(domain_data['u'][key], dtype=float)
@@ -260,6 +266,7 @@ class TrajectoryManager:
             filename: Path to YAML file containing trajectory data
             save_path: Path to save the plots
         """
+        print(f"Attempting to plot the trajectory from {filename}...")
         with open(filename, 'r') as f:
             all_data = yaml.safe_load(f)
 
@@ -281,7 +288,7 @@ class TrajectoryManager:
         total_time = 0
 
         for domain_name, data in domains_data.items():
-            T = data.get('T')
+            T = data.get('T')[0]
             q_data = data['q']
             v_data = data['v']
             u_data = data['u']
@@ -339,7 +346,7 @@ class TrajectoryManager:
         fig, axes = plt.subplots(rows, cols, figsize=(cols * 4, rows * 3))
         axes = axes.flatten()
 
-        for i in range(num_dims):
+        for i in range(num_dims - 1):
             ax = axes[i]
             for domain_idx, (v_array, x_vals, domain_name) in enumerate(zip(all_v_arrays, all_x_vals, domain_names)):
                 ax.plot(x_vals, v_array[:, i], label=domain_name, alpha=0.8)
