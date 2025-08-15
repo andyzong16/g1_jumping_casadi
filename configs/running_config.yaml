@@ -67,11 +67,40 @@ domains:
         active_nodes: "all"
         enabled: true
 
+      # ----- Joint Limits ----- #
       - name: "joint_limit"
         type: "joint_limit"
         active_nodes: "all"
         enabled: true
 
+      - name: "knee_joint_limit"
+        type: "joint_limit"
+        active_nodes: [5]
+        enabled: false
+        # Custom joint limits using joint group names or indices
+        custom_limits:
+          # Waist joint limit using group name
+          - joint_group: "swing_knee"  #
+            lb: [0.8]
+            ub: [1.2]
+
+      - name: "joint_limit"
+        type: "joint_limit"
+        active_nodes: "all"
+        enabled: true
+        # Custom joint limits using joint group names or indices
+        custom_limits:
+          # Arm joint limits using group name
+          - joint_group: "arm"  # Will use g1.arm_idx
+            lb: [-0.3, 0.24, 0, 0.7,
+                 -0.3, -0.24, 0, 0.7]
+            ub: [0.5, 0.24, 0, 1.3,
+                 0.5, -0.24, 0, 1.3]
+
+          # Waist joint limit using group name
+          - joint_group: "waist"  #
+            lb: [-0.1]
+            ub: [0.1]
 
       - name: "base_limit"
         type: "base_limit"
@@ -160,16 +189,7 @@ domains:
         bezier_degree: 5
         enforce_velocity: false
         active_nodes: "all"
-        enabled: true
-
-      - name: "swing_frame_orientation"
-        type: "frame_orientation"
-        active_nodes: "all"
-        enabled: true  # Disabled by default
-        frame: "left_heel"
-        axes: [0,2]
-        lb: [-0.01,-0.01]  # Lower bound for yaw (radians)
-        ub: [0.01,0.01]  # Upper bound for yaw (radians) - creates equality constraint
+        enabled: false
 
       - name: "pelvis_frame_orientation"
         type: "frame_orientation"
@@ -188,6 +208,9 @@ domains:
         lower: [-100, -100, 0.0, -80, -100, -40]
         upper: [100, 100, 1000, 80, 100, 40]
 
+      # ---------------------------- #
+      # ------ Hand Locations ------ #
+      # ---------------------------- #
       - name: "left_hand_position_first_node"
         type: "frame_position"
         active_nodes: "first"
@@ -206,6 +229,9 @@ domains:
         lower_bound: [-0.3]
         upper_bound: [-0.2]
 
+      # ---------------------------- #
+      # ----- Swing Toe Height ----- #
+      # ---------------------------- #
       - name: "swing_toe_clearance"
         type: "frame_position"
         active_nodes: "all"
@@ -233,20 +259,23 @@ domains:
         lower_bound: [0.01]
         upper_bound: [0.1]
 
+      - name: "swing_toe_clearance_70"
+        type: "frame_position"
+        active_nodes: "seventy_percent"
+        enabled: true
+        frame: "left_toe"
+        axes: [2]
+        lower_bound: [0.05]
+        upper_bound: [0.1]
+
+      # ----------------------------- #
+      # ----- Swing Heel Height ----- #
+      # ----------------------------- #
       - name: "swing_heel_middle_clearance"
         type: "frame_position"
         active_nodes: "all_except_ends"
         enabled: true
         frame: "left_heel"
-        axes: [2]
-        lower_bound: [0.01]
-        upper_bound: [0.1]
-
-      - name: "swing_toe_first_clearance"
-        type: "frame_position"
-        active_nodes: [2]
-        enabled: true
-        frame: "left_toe"
         axes: [2]
         lower_bound: [0.01]
         upper_bound: [0.1]
@@ -259,45 +288,6 @@ domains:
         axes: [2]
         lower_bound: [0.065]
         upper_bound: [0.1]
-
-      - name: "swing_frame_orientation_pitch"
-        type: "frame_orientation"
-        active_nodes: [2]
-        enabled: true  # Disabled by default
-        frame: "left_heel"
-        axes: [1]
-        lb: [0.175]
-        ub: [0.7]
-
-
-      - name: "knee_joint_limit"
-        type: "joint_limit"
-        active_nodes: [5]
-        enabled: false
-        # Custom joint limits using joint group names or indices
-        custom_limits:
-          # Waist joint limit using group name
-          - joint_group: "swing_knee"  #
-            lb: [0.8]
-            ub: [1.2]
-
-      - name: "joint_limit"
-        type: "joint_limit"
-        active_nodes: "all"
-        enabled: true
-        # Custom joint limits using joint group names or indices
-        custom_limits:
-          # Arm joint limits using group name
-          - joint_group: "arm"  # Will use g1.arm_idx
-            lb: [-0.3, 0.24, 0, 0.7,
-                 -0.3, -0.24, 0, 0.7]
-            ub: [0.5, 0.24, 0, 1.3,
-                 0.5, -0.24, 0, 1.3]
-
-          # Waist joint limit using group name
-          - joint_group: "waist"  #
-            lb: [-0.1]
-            ub: [0.1]
 
       - name: "swing_heel_clearance"
         type: "frame_position"
@@ -317,15 +307,30 @@ domains:
         lower_bound: [0.03]
         upper_bound: [0.1]
 
-      - name: "swing_toe_clearance_70"
-        type: "frame_position"
-        active_nodes: "seventy_percent"
-        enabled: true
-        frame: "left_toe"
-        axes: [2]
-        lower_bound: [0.05]
-        upper_bound: [0.1]
+      # ----------------------------------- #
+      # ----- Swing Frame Orientation ----- #
+      # ----------------------------------- #
+      - name: "swing_frame_orientation_pitch"
+        type: "frame_orientation"
+        active_nodes: [2]
+        enabled: true  # Disabled by default
+        frame: "left_heel"
+        axes: [1]
+        lb: [0.175]
+        ub: [0.7]
 
+      - name: "swing_frame_orientation"
+        type: "frame_orientation"
+        active_nodes: "all"
+        enabled: true  # Disabled by default
+        frame: "left_heel"
+        axes: [0,2]
+        lb: [-0.01,-0.01]  # Lower bound for yaw (radians)
+        ub: [0.01,0.01]  # Upper bound for yaw (radians) - creates equality constraint
+
+      # ----------------------- #
+      # ----- Step Length ----- #
+      # ----------------------- #
       - name: "step_length"
         type: "step_length"
         active_nodes: "last"
@@ -333,8 +338,8 @@ domains:
         frame1: "right_toe"
         frame2: "left_toe"
         axes: [0,1,2]  # Only constrain x-axis (forward direction)
-        lb: [0.15,0.26,-0.01]  # Minimum step length (meters) - REQUIRED
-        ub: [0.15,0.26,0.01]  # Maximum step length (meters) - REQUIRED
+        lb: [0.1,0.26,-0.01]  # Minimum step length (meters) - REQUIRED
+        ub: [0.1,0.26,0.01]  # Maximum step length (meters) - REQUIRED
 
       - name: "swing_y"
         type: "step_length"
@@ -355,27 +360,6 @@ domains:
           lb: 0.085  # back half-length (m)
           La: 0.03  # left half-width (m)
           Lb: 0.03  # right half-width (m)
-
-  #    - name: "left_hand_hip_collision"
-  #      type: "collision"
-  #      active_nodes: "all"
-  #      enabled: true
-  #      frames: ["left_hand_palm_link", "left_hip_yaw_link"]
-  #      radius: 0.05
-  #
-  #    - name: "right_hand_hip_collision"
-  #      type: "collision"
-  #      active_nodes: "all"
-  #      enabled: true
-  #      frames: [ "right_hand_palm_link", "right_hip_yaw_link" ]
-  #      radius: 0.05
-  #
-  #    - name: "hand_collision"
-  #      type: "collision"
-  #      active_nodes: "all"
-  #      enabled: true
-  #      frames: ["left_hand_palm_link", "right_hand_palm_link"]
-  #      radius: 0.05
 
     # Costs to include
     costs:
@@ -420,13 +404,9 @@ domains:
 # ---------- Flight Phase ---------- #
 # ---------------------------------- #
   - name: flight_phase
-    num_nodes: 3 #10
+    num_nodes: 5
     force_dof: 6
-    contact_frames: [ "right_foot_middle" ]
-    desired_pos:
-      right_foot_middle: [ 0.0, 0.0, 0.0 ]
-    desired_ori:
-      right_foot_middle: [ 0.0, 0.0, 0.0 ]
+    contact_frames: []
     reference:
       initial_guess: [ 0.0,0.118,0.76,1,0,0,0,
                        -0.1, 0, 0, 0.3, -0.2, 0,
@@ -452,23 +432,23 @@ domains:
         lower: -3.14 #-2.15
         upper: 3.14 #2.15
 
-#      - name: "com_position"
-#        type: "com_position"
-#        active_nodes: "all"
-#        enabled: true
-#        axes: [1]  # Constrain x, y, z axes
-#        lower_bound: [-0.1]  # Lower bounds for CoM position
-#        upper_bound: [0.135]    # Upper bounds for CoM position
+      - name: "com_position"
+        type: "com_position"
+        active_nodes: "all"
+        enabled: true
+        axes: [1]  # Constrain x, y, z axes
+        lower_bound: [-0.1]  # Lower bounds for CoM position
+        upper_bound: [0.135]    # Upper bounds for CoM position
 
       - name: "dynamics_constraint"
         type: "dynamics"
         active_nodes: "all"
         enabled: true
-#
-#      - name: "joint_limit"
-#        type: "joint_limit"
-#        active_nodes: "all"
-#        enabled: true
+
+      - name: "joint_limit"
+        type: "joint_limit"
+        active_nodes: "all"
+        enabled: true
 #
 #
 #      - name: "base_limit"
@@ -519,22 +499,9 @@ domains:
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: 0.2
-        max_time: 0.2
-#
-#      - name: "friction_cone"
-#        type: "friction_cone"
-#        active_nodes: "all"
-#        enabled: true
-#        mu: 0.5
-#
-#      - name: "holonomic"
-#        type: "holonomic"
-#        active_nodes: "all"
-#        enabled: true
-#        relaxation: 0.005
-#        # Parameters will be set dynamically based on desired_pos
-#
+        min_time: 0.4
+        max_time: 0.4
+
 ##      # Virtual constraint for joint-level trajectory tracking
 ##      - name: "mixed_virtual_constraint"
 ##        type: "mixed_virtual_constraint"
@@ -732,26 +699,17 @@ domains:
 ##        axes: [0,1,2]  # Only constrain x-axis (forward direction)
 ##        lb: [0.08,0.26,-0.01]  # Minimum step length (meters) - REQUIRED
 ##        ub: [0.08,0.26,0.01]  # Maximum step length (meters) - REQUIRED
-#
-#      - name: "swing_y"
-#        type: "step_length"
-#        active_nodes: "all"
-#        enabled: true
-#        frame1: "right_toe"
-#        frame2: "left_toe"
-#        axes: [1]  # Only constrain x-axis (forward direction)
-#        lb: [0.26]  # Minimum step length (meters) - REQUIRED
-#        ub: [0.26]
-#
-##      - name: "zmp_constraint"
-##        type: "zmp"
-##        active_nodes: "all"
-##        enabled: true
-##        foot_dimensions:
-##          la: 0.09  # front half-length (m)
-##          lb: 0.085  # back half-length (m)
-##          La: 0.03  # left half-width (m)
-##          Lb: 0.03  # right half-width (m)
+
+      - name: "swing_y"
+        type: "step_length"
+        active_nodes: "all"
+        enabled: true
+        frame1: "right_toe"
+        frame2: "left_toe"
+        axes: [1]  # Only constrain x-axis (forward direction)
+        lb: [0.26]  # Minimum step length (meters) - REQUIRED
+        ub: [0.26]
+
     costs:
       - name: "torque_minimization"
         type: "torque_cost"
@@ -768,12 +726,6 @@ domains:
       - name: "velocity_cost"
         type: "velocity_cost"
         weight: 0.1
-        active_nodes: "all"
-        enabled: true
-
-      - name: "force_cost"
-        type: "force_cost"
-        weight: 0.001
         active_nodes: "all"
         enabled: true
 
@@ -794,7 +746,7 @@ domains:
 edges:
   # Note: this helps with the numerics
   - name: "impact"
-    from_domain: "single_support"
+    from_domain: "flight_phase"
     to_domain: "single_support"  # Self-transition for now
     type: "impact"
     enabled: true

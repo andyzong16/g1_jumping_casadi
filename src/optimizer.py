@@ -249,15 +249,56 @@ class TrajectoryOptimizer:
         """Solve the optimization problem."""
         self.setup_problem(hybrid_system)
             
-        # Set solver options for better numerical stability
-        p_opts = {"expand": True}       # TODO: What does this do?
-        s_opts = {"max_iter": 3100,"constr_viol_tol": 1e-2}
+        # Set solver options for better numerical stability and debugging
+        p_opts = {"expand": True}
+        s_opts = {
+            "max_iter": 3100,
+            "constr_viol_tol": 1e-2,
+            # Add options to help with the restoration phase issue
+            "acceptable_tol": 1e-6,
+            "acceptable_constr_viol_tol": 1e-6,
+            # "mu_strategy": "adaptive",
+            # "nlp_scaling_method": "gradient-based",
+            # Enable more verbose output for debugging
+            # "print_level": 5,
+            # "print_frequency_iter": 1,
+            # "print_timing_statistics": "yes"
+        }
         self.opti.solver('ipopt', p_opts, s_opts)
-        
-        # Solve the problem
-        sol = self.opti.solve()
 
-        return self.parse_solution(hybrid_system, sol), sol.value(self.opti.f)
+        try:
+            # Solve the problem
+            sol = self.opti.solve()
+            return self.parse_solution(hybrid_system, sol), sol.value(self.opti.f)
+        except Exception as e:
+            print(f"\nOptimization failed with error: {e}")
+            
+            # Try to return the most recent intermediate solution using opti.debug
+            print("Attempting to extract intermediate solution using opti.debug...")
+            try:
+                # Create a mock solution object with current values
+                class MockSolution:
+                    def __init__(self, opti_instance):
+                        self.opti = opti_instance
+                    
+                    def value(self, var):
+                        return self.opti.debug.value(var)
+                
+                mock_sol = MockSolution(self.opti)
+                intermediate_parsed = self.parse_solution(hybrid_system, mock_sol)
+                
+                # Try to get objective value, use inf if not available
+                try:
+                    cost = self.opti.debug.value(self.opti.f)
+                except:
+                    cost = float('inf')
+                
+                print(f"Successfully extracted intermediate solution with cost: {cost}")
+                return intermediate_parsed, cost
+                
+            except Exception as debug_e:
+                print(f"Could not extract intermediate solution: {debug_e}")
+                raise e  # Re-raise the original exception
 
     def solve_with_warm_start_file(self, hybrid_system, config, solution_file):
         """Solve the optimization problem with warm start file."""
