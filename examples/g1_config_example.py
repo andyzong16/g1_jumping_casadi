@@ -45,6 +45,7 @@ def main():
 
     # Get relabel matrix from G1Robot
     R = g1.get_relabel_matrix()
+    I = np.eye(R.shape[0], R.shape[1])
     
     frame_id = g1.get_frame_id("left_hand_palm_joint")
     pin.forwardKinematics(g1.model, g1.data, q0)
@@ -72,7 +73,9 @@ def main():
     
     # Create hybrid system with modified config
     hybrid_system_list = config_parser.create_hybrid_system_from_config(
-        config, relabel_matrix={"impact": R}
+        # TODO: Make this work for different edges.
+        #   This should probably be read in from the yaml.
+        config, relabel_matrix={"impact": R, "take_off": I},
     )
 
     # Create optimizer and solve
@@ -97,11 +100,12 @@ def main():
     optimization_settings = config.get('optimization', {})
     initial_guess_file = optimization_settings.get('initial_guess_file', None)
     method = None
-    if initial_guess_file and config.get('domain').get("fine_nodes", None) is not None:
+    has_fine_nodes = any(domain.get("fine_nodes", None) is not None for domain in config['domains'])
+    if initial_guess_file and has_fine_nodes:
         method = "loaded_warm_start_fine"
     elif initial_guess_file:
         method = 'loaded_warm_start'
-    elif config.get('domain').get("fine_nodes", None) is not None:
+    elif has_fine_nodes:
         method = 'warm_start'
     else:
         method = 'standard'

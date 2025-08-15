@@ -57,6 +57,7 @@ class TrajectoryOptimizer:
 
         # Iterate through the domains
         for name, domain in hybrid_system.domains.items():
+            print(f"Setting up optimization for {name}...")
             start, stop = domain_node_ranges[name]
             N = stop - start
             force_dof = domain.force_dof
@@ -71,18 +72,35 @@ class TrajectoryOptimizer:
             X = self.variables[name][0]
             U = self.variables[name][1]
             S = self.variables[name][2]
+            
+            # Debug output
+            print(f"Domain '{name}' variables:")
+            print(f"  X shape: {X.shape} (states x nodes)")
+            print(f"  U shape: {U.shape} (inputs x nodes)")
+            print(f"  S shape: {S.shape if hasattr(S, 'shape') else 'scalar'} (aux vars)")
+            print(f"  aux_index: {domain.aux_index}")
+            print(f"  contact_frames: {domain.contact_frames}")
+            print(f"  force_dof: {force_dof}")
+            print(f"  Expected U size: nj_act({self.robot.nj_act}) + force_dof({force_dof})*contacts({len(domain.contact_frames)}) = {self.robot.nj_act + force_dof*len(domain.contact_frames)}")
 
             # Set the initial guess for the states
+            print(f"  Setting initial guess for {name}:")
             if domain.x_guess is not None:
+                print(f"    x_guess shape: {domain.x_guess.shape}")
                 if domain.x_guess.ndim > 1:
+                    print(f"    Using 2D x_guess directly")
                     self.opti.set_initial(X, domain.x_guess)
                 elif domain.x_guess.ndim == 1:
+                    print(f"    Broadcasting 1D x_guess to all {N} nodes")
                     for i in range(N):
                         self.opti.set_initial(X[:, i], domain.x_guess)
                 else:
                     raise ValueError("Invalid x_guess shape!")
+            else:
+                print(f"    No x_guess provided for {name}")
 
             # Set initial values for auxiliary variables
+            print(f"    aux_index: {domain.aux_index}")
             if domain.aux_index > 0:
                 S_init = np.zeros(domain.aux_index)
                 
@@ -120,8 +138,13 @@ class TrajectoryOptimizer:
                 
                 self.opti.set_initial(S, S_init)
 
+            # Print constraint/cost summary for this domain
+            total_constraints = len(domain.constraints)
+            total_costs = len(domain.costs)
+            print(f"  Domain summary: {total_constraints} constraints, {total_costs} costs")
+            
             # Iterate through the nodes for this domain
-            for i in range(*domain_node_ranges[name]):
+            for i in range(0, N): #range(*domain_node_ranges[name] - start):
                 # --------------------------------- #
                 # ---------- Constraints ---------- #
                 # --------------------------------- #
@@ -131,12 +154,12 @@ class TrajectoryOptimizer:
                 # Iterate through the constraints for this node
                 for constraint in constraints:
                     if constraint.get_constraint_type() == ConstraintType.DYNAMICS:
-                        if i < domain_node_ranges[name][1]-1:
+                        if i < N - 1:  # Use local domain size, not global ranges
                             self.opti.subject_to(
                                 constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(nstates)
                             )
                     elif constraint.get_constraint_type() == ConstraintType.ACCELERATIONS:
-                        if i < domain_node_ranges[name][1]-1:
+                        if i < N - 1:  # Use local domain size, not global ranges
                             self.opti.subject_to(
                                 constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(self.robot.nj_act)
                             )
@@ -184,6 +207,7 @@ class TrajectoryOptimizer:
 
         # Iterate through the edges
         for name, edge in hybrid_system.edges.items():
+            print(f"Setting up edge {name}...")
             # --------------------------------- #
             # ---------- Constraints ---------- #
             # --------------------------------- #
@@ -193,14 +217,29 @@ class TrajectoryOptimizer:
 
             Xk = self.variables[prev_domain_name][0][:, -1]
             Uk = self.variables[prev_domain_name][1][:, -1]
-            Sk = self.variables[prev_domain_name][2][:, -1]
+            Sk = self.variables[prev_domain_name][2]  # S is a vector, not a matrix
             Xkp1 = self.variables[next_domain_name][0][:, 0]
+            
+            # Debug output for edge variables
+            print(f"Edge '{name}' ({prev_domain_name} -> {next_domain_name}):")
+            print(f"  Xk shape: {Xk.shape} (from {prev_domain_name} last node)")
+            print(f"  Uk shape: {Uk.shape} (from {prev_domain_name} last node)")  
+            print(f"  Sk shape: {Sk.shape if hasattr(Sk, 'shape') else 'scalar'} (from {prev_domain_name})")
+            print(f"  Xkp1 shape: {Xkp1.shape} (to {next_domain_name} first node)")
+            print(f"  Edge constraints: {len(edge.constraints)}")
+
+            if len(edge.constraints) == 0:
+                raise ValueError("No edge constraint found!")
 
             # Iterate through the constraints for this node
             for constraint in edge.constraints:
                 if constraint.get_constraint_type() == ConstraintType.DYNAMICS:
+                    print(f"Setting up edge constraint {constraint.name}...")
                     lb, ub = constraint.get_bounds()
-                    self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(Xk, Uk, Xkp1, Sk), ub))
+                    print(f"  Constraint bounds shape: {len(lb)} (lb), {len(ub)} (ub)")
+                    constraint_value = constraint.evaluate(Xk, Uk, Xkp1, Sk)
+                    print(f"  Constraint output dimensions: {constraint_value.shape if hasattr(constraint_value, 'shape') else 'scalar'}")
+                    self.opti.subject_to(self.opti.bounded(lb, constraint_value, ub))
                 else:
                     raise ValueError("Edge nodes only support dynamics constraints!")
 
