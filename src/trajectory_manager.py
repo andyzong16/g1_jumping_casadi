@@ -259,7 +259,7 @@ class TrajectoryManager:
         
         
     
-    def plot_from_yaml(self, filename, save_path):
+    def plot_from_yaml(self, filename: str, domain_sequence: List[str], save_path: str):
         """Plot trajectory data from all domains in the YAML file.
         
         Args:
@@ -270,14 +270,7 @@ class TrajectoryManager:
         with open(filename, 'r') as f:
             all_data = yaml.safe_load(f)
 
-        # Find all domains with trajectory data
         domains_data = {}
-        for domain_name, domain_data in all_data.items():
-            if isinstance(domain_data, dict) and 'q' in domain_data:
-                domains_data[domain_name] = domain_data
-
-        if not domains_data:
-            raise ValueError("No valid domain data found in YAML file")
 
         # Collect data from all domains
         all_q_arrays = []
@@ -287,7 +280,11 @@ class TrajectoryManager:
         domain_names = []
         total_time = 0
 
-        for domain_name, data in domains_data.items():
+        # for domain_name, data in domains_data.items():
+        for domain in domain_sequence:
+            domains_data[domain] = all_data[domain]
+
+            data = domains_data[domain]
             T = data.get('T')[0]
             q_data = data['q']
             v_data = data['v']
@@ -310,7 +307,7 @@ class TrajectoryManager:
             all_v_arrays.append(v_array)
             all_u_arrays.append(u_array)
             all_x_vals.append(x_vals)
-            domain_names.append(domain_name)
+            domain_names.append(domain)
             
             total_time += T
 

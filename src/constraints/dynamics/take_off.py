@@ -131,8 +131,8 @@ class TakeOff(Constraint):
         pos_err = q - qn
         vel_err = v - vn
 
-        pos_err *= 0
-        vel_err *= 0
+        # pos_err *= 0
+        # vel_err *= 0
 
         print(f"pos_err shape: {pos_err.shape}")
         print(f"vel_err shape: {vel_err.shape}")

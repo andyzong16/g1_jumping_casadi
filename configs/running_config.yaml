@@ -804,7 +804,7 @@ edges:
     to_domain: "flight_phase"  # Self-transition for now
     type: "take_off"
     enabled: true
-    relaxation: 0.01
+    relaxation: 0.001
 # Hybrid system configuration
 hybrid_system:
   domain_sequence: ["single_support", "flight_phase"]
