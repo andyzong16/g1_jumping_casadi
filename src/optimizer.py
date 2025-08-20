@@ -163,6 +163,10 @@ class TrajectoryOptimizer:
                             self.opti.subject_to(
                                 constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(self.robot.nj_act)
                             )
+                    # TODO: Start by specifying the global position bc i know the original position
+                    # TODO: Add the ability to specify cross-node constraints so I can constrain
+                    #   the end of the swing phase position relative to the other foot position
+                    #   in the first node
                     elif constraint.get_constraint_type() == ConstraintType.STATE:
                         if constraint.is_equality:
                             lb, ub = constraint.get_bounds()
