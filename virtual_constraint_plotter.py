@@ -135,8 +135,9 @@ def create_mixed_virtual_constraint_from_config(robot, config_path):
     constraint_specs = mixed_constraint_config.get('constraint_specs', [])
     bezier_degree = mixed_constraint_config.get('bezier_degree', 5)
     enforce_velocity = mixed_constraint_config.get('enforce_velocity', True)
-    stance_foot_frame = mixed_constraint_config.get('stance_foot_frame', 'right_foot_middle')
-    
+    frame = mixed_constraint_config.get('frame')
+    ref_frame_type = mixed_constraint_config.get('reference_frame_type')
+
     # Process constraint specs to convert joint names to indices (same logic as registry)
     processed_specs = []
     for spec in constraint_specs:
@@ -190,9 +191,10 @@ def create_mixed_virtual_constraint_from_config(robot, config_path):
         robot=robot,
         index_key=index_key,
         constraint_specs=processed_specs,
-        stance_foot_frame=stance_foot_frame,
         bezier_degree=bezier_degree,
-        enforce_velocity=enforce_velocity
+        enforce_velocity=enforce_velocity,
+        reference_frame_type = ref_frame_type,
+        frame = frame,
     ), processed_specs, domain_sequence
 
 

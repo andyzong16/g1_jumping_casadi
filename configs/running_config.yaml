@@ -301,6 +301,8 @@ domains:
         enforce_velocity: false
         active_nodes: "all"
         enabled: true
+        reference_frame_type: "global"
+        frame: "origin"
 
     # Costs to include
     costs:
@@ -591,6 +593,8 @@ domains:
         enforce_velocity: false
         active_nodes: "all"
         enabled: true
+        reference_frame_type: "global"
+        frame: "origin"
 
     costs:
       - name: "torque_minimization"

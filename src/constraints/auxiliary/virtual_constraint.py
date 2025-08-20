@@ -283,9 +283,10 @@ class MixedVirtualConstraint(VirtualConstraintBase):
     
     def __init__(self, name: str, robot: Robot, index_key: Dict,
                  constraint_specs: List[Dict],
-                 stance_foot_frame: str = "right_foot_middle",
                  bezier_degree: int = 5,
                  enforce_velocity: bool = True,
+                 reference_frame_type: str = "global",
+                 frame: str = "origin",
                  parameters: Optional[Dict] = None):
         """
         Initialize mixed virtual constraint.
@@ -307,7 +308,6 @@ class MixedVirtualConstraint(VirtualConstraintBase):
             parameters: Additional parameters
         """
         self.constraint_specs = constraint_specs
-        self.stance_foot_frame = stance_foot_frame
 
         self._n_constraints = self._calculate_total_constraints()
         self._n_coefficients = self._n_constraints * (bezier_degree + 1)
@@ -320,7 +320,16 @@ class MixedVirtualConstraint(VirtualConstraintBase):
             enforce_velocity=enforce_velocity,
             parameters=parameters
         )
-        
+
+        self.ref_frame_type = reference_frame_type
+        self.frame = frame
+
+        if self.ref_frame_type == "global" and self.frame != "origin":
+            raise ValueError("For global reference frame, only 'origin' is currently supported!")
+
+        if self.ref_frame_type != "global" and self.ref_frame_type != "body":
+            raise ValueError("Reference frame type must be either 'global' or 'body'!")
+
         # Build single CasADi function for all constraint types
         self._build_unified_functions()
     
@@ -360,9 +369,14 @@ class MixedVirtualConstraint(VirtualConstraintBase):
         cpin.forwardKinematics(self.robot.cmodel, self.robot.cdata, q, v)
         cpin.framesForwardKinematics(self.robot.cmodel, self.robot.cdata, q)
 
-        stance_foot_pos = self.robot.cdata.oMf[
-            self.robot.get_frame_id(self.stance_foot_frame)
-        ].translation
+        if self.ref_frame_type == "body":
+            # Grab the body frame
+            ref_frame_pos = self.robot.cdata.oMf[
+                self.robot.get_frame_id(self.frame)].translation
+        else:
+            # Relative to the origin
+            ref_frame_pos = np.array([0, 0, 0])
+
 
         for spec in self.constraint_specs:
             if spec["type"] == "joint":
@@ -378,7 +392,7 @@ class MixedVirtualConstraint(VirtualConstraintBase):
                 axes = spec.get("axes", [0, 1, 2])
                 cpin.centerOfMass(self.robot.cmodel, self.robot.cdata, q, v)
                 
-                com_pos = self.robot.cdata.com[0][axes] - stance_foot_pos[axes]
+                com_pos = self.robot.cdata.com[0][axes] - ref_frame_pos[axes]
                 com_vel = self.robot.cdata.vcom[0][axes]
                 pos_expressions.append(com_pos)
                 vel_expressions.append(com_vel)
@@ -391,7 +405,7 @@ class MixedVirtualConstraint(VirtualConstraintBase):
                 
                 # Get frame position and velocity
                 pos = (self.robot.cdata.oMf[frame_id].translation - 
-                       stance_foot_pos[axes])
+                       ref_frame_pos[axes])
                 
                 frame_vel = cpin.getFrameVelocity(
                     self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL
