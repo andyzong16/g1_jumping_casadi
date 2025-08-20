@@ -95,7 +95,7 @@ class DiscreteMap(Constraint):
         vel_err[2] *= 0.0
         # pos_err[0:4] *= 0.0 # TODO: Play with this
         # pos_err *= 0.0
-        vel_err *= 0.0
+        vel_err *= 0.0  # TODO: Remove
 
         self.constraint = ca.Function("disc_map", [q, v, qn, vn], [pos_err, vel_err], ["q", "v", "qn", "vn"],
                                         ["q_err", "dq_err"])
