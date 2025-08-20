@@ -84,8 +84,8 @@ domains:
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: 0.2 #0.39
-        max_time: 0.2 #0.40
+        min_time: 0.15 #0.2 #0.39
+        max_time: 0.3 #0.2 #0.40
 
       # ------------------------ #
       # ----- Stance Foot ------ #
@@ -108,7 +108,7 @@ domains:
         enabled: true
         contact_frame: "right_foot_middle"
         lower: [ -1500, -1500, 0.0, -120, -200, -80 ]
-        upper: [ 1500, 1500, 3000, 120, 200, 80 ]
+        upper: [ 1500, 1500, 1000, 120, 200, 80 ]
 
       # ------------------------------- #
       # ----- Pelvis Orientation ------ #
@@ -247,19 +247,6 @@ domains:
         lb: [0.23]  # Minimum step length (meters) - REQUIRED
         ub: [0.29]
 
-      # ----------------------- #
-      # --------- ZMP --------- #
-      # ----------------------- #
-      - name: "zmp_constraint"
-        type: "zmp"
-        active_nodes: "all"
-        enabled: true
-        foot_dimensions:
-          la: 0.09  # front half-length (m)
-          lb: 0.085  # back half-length (m)
-          La: 0.03  # left half-width (m)
-          Lb: 0.03  # right half-width (m)
-
       # Pelvis forward
       - name: "pelvis_forward_motion"
         type: "frame_rate"
@@ -336,10 +323,12 @@ domains:
 #          - type: "ee_ori"
 #            frame: "left_ankle_roll_link"
 #            axes: [0, 1,2]
+#          - type: "joint"
+#            joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
+#                          "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
+#                          "right_elbow_joint"]
           - type: "joint"
-            joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
-                          "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
-                          "right_elbow_joint"]
+            joint_names: ["wasit_yaw_joint"]
         bezier_degree: 5
         enforce_velocity: false
         active_nodes: "all"
@@ -520,16 +509,6 @@ domains:
         axes: [0]
         lb: [0]
         ub: [1.0]
-      # Need the stance foot to end behind the swing foot still
-#      - name: "step_length"
-#        type: "step_length"
-#        active_nodes: "last"
-#        enabled: true
-#        frame1: "right_toe"
-#        frame2: "left_toe"
-#        axes: [ 0 ]  # Only constrain x-axis (forward direction)
-#        lb: [ 0.33 ]  # Minimum step length (meters) - REQUIRED
-#        ub: [ 0.33 ]  # Maximum step length (meters) - REQUIRED
 
       # ------------------------------------------ #
       # ----- Swing/Stance Frame Orientation ----- #

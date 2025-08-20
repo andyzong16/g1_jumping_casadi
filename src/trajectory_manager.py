@@ -276,6 +276,7 @@ class TrajectoryManager:
         all_q_arrays = []
         all_v_arrays = []
         all_u_arrays = []
+        all_grf_data = []
         all_x_vals = []
         domain_names = []
         total_time = 0
@@ -309,6 +310,17 @@ class TrajectoryManager:
             all_x_vals.append(x_vals)
             domain_names.append(domain)
             
+            # Check for ground reaction force data
+            grf_data_for_domain = {}
+            for key in data.keys():
+                if key not in ['T', 'q', 'v', 'u', 'constraint_specs', 'joint_order', 'spline_order', 'bezier_coeffs']:
+                    # This is likely a contact frame with force data
+                    grf_raw_data = data[key]
+                    sorted_grf = sorted(((int(k), grf) for k, grf in grf_raw_data.items()), key=lambda x: x[0])
+                    grf_array = np.array([v for _, v in sorted_grf])
+                    grf_data_for_domain[key] = grf_array
+            
+            all_grf_data.append(grf_data_for_domain)
             total_time += T
 
         # Determine dimensions from first domain
@@ -389,6 +401,55 @@ class TrajectoryManager:
         plt.tight_layout()
         plt.savefig(save_path + "torque_plots.png", dpi=400)
         plt.close()
+
+        # ---------- Ground Reaction Forces ---------- #
+        # Check if any domain has ground reaction force data
+        all_contact_frames = set()
+        for grf_data in all_grf_data:
+            all_contact_frames.update(grf_data.keys())
+        
+        if all_contact_frames:
+            for contact_frame in all_contact_frames:
+                # Create plots for both forces and moments (6 subplots total)
+                fig, axes = plt.subplots(3, 2, figsize=(16, 9))
+                force_labels = ['fx', 'fy', 'fz']
+                moment_labels = ['mx', 'my', 'mz']
+                
+                # Plot forces in left column
+                for i, force_label in enumerate(force_labels):
+                    ax = axes[i, 0]
+                    for domain_idx, (grf_data, x_vals, domain_name) in enumerate(zip(all_grf_data, all_x_vals, domain_names)):
+                        if contact_frame in grf_data:
+                            grf_array = grf_data[contact_frame]
+                            ax.plot(x_vals, grf_array[:, i], label=domain_name, alpha=0.8)
+                    
+                    ax.set_title(f'{contact_frame} - {force_label}')
+                    ax.set_ylabel('Force (N)')
+                    ax.grid(True)
+                    if i == 0:  # Add legend to first subplot
+                        ax.legend()
+                    if i == 2:  # Only bottom subplot gets x-label
+                        ax.set_xlabel('Time (s)')
+                
+                # Plot moments in right column
+                for i, moment_label in enumerate(moment_labels):
+                    ax = axes[i, 1]
+                    for domain_idx, (grf_data, x_vals, domain_name) in enumerate(zip(all_grf_data, all_x_vals, domain_names)):
+                        if contact_frame in grf_data:
+                            grf_array = grf_data[contact_frame]
+                            ax.plot(x_vals, grf_array[:, i+3], label=domain_name, alpha=0.8)
+                    
+                    ax.set_title(f'{contact_frame} - {moment_label}')
+                    ax.set_ylabel('Moment (Nm)')
+                    ax.grid(True)
+                    if i == 0:  # Add legend to first subplot
+                        ax.legend()
+                    if i == 2:  # Only bottom subplot gets x-label
+                        ax.set_xlabel('Time (s)')
+                
+                plt.tight_layout()
+                plt.savefig(save_path + f"grf_{contact_frame}.png", dpi=400)
+                plt.close()
     
     def visualize_3d(self, filename=None, sol=None):
         """Visualize the trajectory in 3D.
