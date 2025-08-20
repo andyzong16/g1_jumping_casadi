@@ -8,7 +8,7 @@
 #  initial_guess_file: "results/single_support_config_solution.yaml"
 domains:
   - name: "single_support"
-    num_nodes: 3 #5
+    num_nodes: 6 #5
     # fine_nodes: 12
     force_dof: 6
     contact_frames: ["right_foot_middle"]
@@ -377,7 +377,7 @@ domains:
 # ---------- Flight Phase ---------- #
 # ---------------------------------- #
   - name: flight_phase
-    num_nodes: 3
+    num_nodes: 6
     force_dof: 6
     contact_frames: []
     reference:
@@ -489,10 +489,10 @@ domains:
         type: "frame_position"
         active_nodes: "last"
         enabled: true
-        frame: "left_toe"
-        axes: [2]
-        lower_bound: [0.75]
-        upper_bound: [0.75]
+        frame: "left_foot_middle"
+        axes: [0]
+        lower_bound: [1.0]
+        upper_bound: [1.0]
       - name: "swing_y"
         type: "step_length"
         active_nodes: "all"
