@@ -48,6 +48,12 @@ class TrajectoryManager:
         """Export trajectory data to a YAML file with domain-specific configurations nested under each domain."""
         domain_export_data = {}
         
+        # Check for domain sequence and add to export data
+        if not hasattr(hybrid_system, 'domain_sequence') or not hybrid_system.domain_sequence:
+            raise ValueError("Hybrid system must have a domain_sequence attribute")
+        
+        domain_export_data["domain_sequence"] = hybrid_system.domain_sequence
+        
         for domain_name, domain_data in sol.items():
             # Get state trajectories
             x_traj = domain_data['x']
