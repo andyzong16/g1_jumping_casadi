@@ -187,17 +187,28 @@ class TrajectoryOptimizer:
                                 self.opti.bounded(lb, constraint.evaluate(U[:, i]), ub)
                             )
                     elif constraint.get_constraint_type() == ConstraintType.AUXILIARY:
-                        #check 
-                        # if i == domain_node_ranges[name][0]:
-                            # Only set the auxiliary constraints once in a domain
-                        if constraint.is_equality:
-                            lb, ub = constraint.get_bounds()
-                            self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub))
+                        if hasattr(constraint, 'requires_prev_frame') and constraint.requires_prev_frame():
+                            if constraint.is_equality:
+                                lb, ub = constraint.get_bounds()
+                                self.opti.subject_to(
+                                    self.opti.bounded(lb, constraint.evaluate(X[:, i], U[:, i], S, i, X[:, 0]), ub))
+                            else:
+                                lb, ub = constraint.get_bounds()
+                                self.opti.subject_to(
+                                    self.opti.bounded(lb, constraint.evaluate(X[:, i], U[:, i], S, i, X[:, 0]), ub)
+                                )
                         else:
-                            lb, ub = constraint.get_bounds()
-                            self.opti.subject_to(
-                                self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub)
-                            )
+                            #check
+                            # if i == domain_node_ranges[name][0]:
+                                # Only set the auxiliary constraints once in a domain
+                            if constraint.is_equality:
+                                lb, ub = constraint.get_bounds()
+                                self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub))
+                            else:
+                                lb, ub = constraint.get_bounds()
+                                self.opti.subject_to(
+                                    self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub)
+                                )
                     else:
                         raise NotImplementedError
 

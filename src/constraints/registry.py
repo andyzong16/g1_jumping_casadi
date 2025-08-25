@@ -135,24 +135,38 @@ def _create_friction_cone_constraint(robot, config: Dict, domain, **kwargs):
         parameters={"contact_frames": domain.contact_frames, "mu": mu, "gamma": gamma}
     )
 
-def _create_holonomic_constraint(robot, config: Dict, domain, desired_pos, desired_ori, **kwargs):
+def _create_holonomic_constraint(robot, config: Dict, domain, **kwargs):
     """Create holonomic constraint."""
-    if not desired_pos:
-        print("Warning: desired_pos not provided for holonomic constraint")
+    relaxation = config.get('relaxation', 0.0)
+    frame = config.get('frame')
+    desired_pos = config.get('desired_pos')
+    desired_ori = config.get('desired_ori')
+    axes = config.get('axes', [0, 1, 2])  # Default to all orientation axes
+    
+    if not frame:
+        print("Error: 'frame' parameter is required for holonomic constraint")
+        return None
+        
+    if desired_pos is None:
+        print(f"Error: 'desired_pos' parameter is required for holonomic constraint on frame '{frame}'")
+        return None
+        
+    if desired_ori is None:
+        print(f"Error: 'desired_ori' parameter is required for holonomic constraint on frame '{frame}'")
         return None
 
-    relaxation = config['relaxation'] if 'relaxation' in config else 0.0
-
-    constraints = []
-    for frame in domain.contact_frames:
-        if frame in desired_pos:
-            constraint = HolonomicConstraint(
-                name=f"{config['name']}_{frame}", robot=robot, frame=frame, relaxation=relaxation,
-                index_key=domain.index_key, desired_pos=desired_pos[frame], desired_ori=desired_ori[frame]
-            )
-            constraints.append(constraint)
+    constraint = HolonomicConstraint(
+        name=f"{config['name']}_{frame}", 
+        robot=robot, 
+        frame=frame, 
+        relaxation=relaxation,
+        index_key=domain.index_key, 
+        desired_pos=np.array(desired_pos), 
+        desired_ori=np.array(desired_ori),
+        axes=axes
+    )
     
-    return constraints
+    return constraint
 
 def _create_contact_force_limit_constraint(robot, config: Dict, domain, **kwargs):
     """Create contact force limit constraint."""
@@ -239,6 +253,7 @@ def _create_mixed_virtual_constraint(robot, config: Dict, domain, **kwargs):
     enforce_velocity = config.get('enforce_velocity', True)
     frame = config.get('frame')
     ref_frame_type = config.get('reference_frame_type')
+    frame_domain = config.get('frame_domain')
 
     # Add parameters needed for the constraint
     parameters = {"nodes": domain.num_nodes}
@@ -290,6 +305,7 @@ def _create_mixed_virtual_constraint(robot, config: Dict, domain, **kwargs):
         enforce_velocity=enforce_velocity,
         reference_frame_type=ref_frame_type,
         frame=frame,
+        frame_domain=frame_domain,
         parameters=parameters
     )
 

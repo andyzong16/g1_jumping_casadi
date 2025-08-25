@@ -171,6 +171,7 @@ def main():
 
     # Combine all domain trajectories for unified visualization
     combined_trajectory = []
+    combined_dt = []
     total_time = 0.0
     
     print("\n=== Combining Domain Trajectories ===")
@@ -182,13 +183,14 @@ def main():
             time_value = float(S[0])
         else:
             time_value = float(S)
-        dt = time_value / N
+        dt_domain = time_value / N
         total_time += time_value
-        print(f"Domain {domain_name}: {N} nodes, dt={dt:.3f}s, domain_time={time_value:.3f}s")
+        print(f"Domain {domain_name}: {N} nodes, dt={dt_domain:.3f}s, domain_time={time_value:.3f}s")
 
         # Add this domain's trajectory to the combined list
         for i in range(N):
             combined_trajectory.append(domain_data['x'][:, i])
+            combined_dt.append(dt_domain)
     
     # Convert to numpy array
     combined_trajectory = np.column_stack(combined_trajectory)
@@ -234,7 +236,7 @@ def main():
 
     # Display the combined trajectory
     print("\nDisplaying combined trajectory for all domains...")
-    g1.display_trajectory(combined_trajectory, average_dt)
+    g1.display_trajectory(combined_trajectory, combined_dt)
 
     # TODO: Save a video of the trajectory display
 

@@ -148,12 +148,12 @@ class VirtualConstraintBase(AuxiliaryConstraint):
         """Get target values for position and velocity constraints."""
         pass
     
-    def constraint_function(self, x, u, S, node_idx):
+    def constraint_function(self, x, u, S, node_idx, *args):
         """Evaluate the virtual constraint function."""
         total_nodes = int(self.parameters.get("nodes", 1))
         
         # Get target values from subclass
-        q_target, v_target = self.get_target_values(x, u, S, node_idx)
+        q_target, v_target = self.get_target_values(x, u, S, node_idx, *args)
         
         t_norm = 0.0 if total_nodes == 1 else node_idx / (total_nodes - 1)
 
@@ -287,6 +287,7 @@ class MixedVirtualConstraint(VirtualConstraintBase):
                  enforce_velocity: bool = True,
                  reference_frame_type: str = "global",
                  frame: str = "origin",
+                 frame_domain: str = "current",
                  parameters: Optional[Dict] = None):
         """
         Initialize mixed virtual constraint.
@@ -323,6 +324,9 @@ class MixedVirtualConstraint(VirtualConstraintBase):
 
         self.ref_frame_type = reference_frame_type
         self.frame = frame
+        self.frame_domain = frame_domain
+        self.prev_domain_frame_pos = np.zeros(3)
+        self.prev_domain_frame_pos_set = False
 
         if self.ref_frame_type == "global" and self.frame != "origin":
             raise ValueError("For global reference frame, only 'origin' is currently supported!")
@@ -343,7 +347,14 @@ class MixedVirtualConstraint(VirtualConstraintBase):
                 axes = spec.get("axes", [0, 1, 2])
                 total += len(axes)
         return total
-    
+
+    def requires_prev_frame(self):
+        """Returns a bool indicating if the previous frame is required."""
+        if self.frame_domain == "previous" and self.ref_frame_type == "body":
+            return True
+
+        return False
+
     @property
     def n_constraints(self) -> int:
         """Number of mixed constraints to enforce."""
@@ -369,14 +380,20 @@ class MixedVirtualConstraint(VirtualConstraintBase):
         cpin.forwardKinematics(self.robot.cmodel, self.robot.cdata, q, v)
         cpin.framesForwardKinematics(self.robot.cmodel, self.robot.cdata, q)
 
-        if self.ref_frame_type == "body":
+        if self.ref_frame_type == "body" and self.frame_domain == "current":
             # Grab the body frame
+            ref_frame_pos = self.robot.cdata.oMf[
+                self.robot.get_frame_id(self.frame)].translation
+        elif self.requires_prev_frame():
+            q_prev_domain = ca.SX.sym("q_prev_domain", self.robot.model.nq)
+            cpin.framesForwardKinematics(self.robot.cmodel, self.robot.cdata, q_prev_domain)
             ref_frame_pos = self.robot.cdata.oMf[
                 self.robot.get_frame_id(self.frame)].translation
         else:
             # Relative to the origin
             ref_frame_pos = np.array([0, 0, 0])
 
+        cpin.framesForwardKinematics(self.robot.cmodel, self.robot.cdata, q)
 
         for spec in self.constraint_specs:
             if spec["type"] == "joint":
@@ -446,21 +463,38 @@ class MixedVirtualConstraint(VirtualConstraintBase):
         unified_vel = ca.vertcat(*vel_expressions)
         
         # Create single CasADi functions
-        self.unified_position_function = ca.Function(
-            "mixed_pos", [q], [unified_pos], ["q"], ["position"]
-        )
-        self.unified_velocity_function = ca.Function(
-            "mixed_vel", [q, v], [unified_vel], ["q", "v"], ["velocity"]
-        )
+        if self.requires_prev_frame():
+            self.unified_position_function = ca.Function(
+                "mixed_pos", [q, q_prev_domain], [unified_pos], ["q", "q_prev_domain"], ["position"]
+            )
+            self.unified_velocity_function = ca.Function(
+                "mixed_vel", [q, v, q_prev_domain], [unified_vel], ["q", "v", "q_prev_domain"], ["velocity"]
+            )
+        else:
+            self.unified_position_function = ca.Function(
+                "mixed_pos", [q], [unified_pos], ["q"], ["position"]
+            )
+            self.unified_velocity_function = ca.Function(
+                "mixed_vel", [q, v], [unified_vel], ["q", "v"], ["velocity"]
+            )
     
-    def get_target_values(self, x, u, S, node_idx):
+    def get_target_values(self, x, u, S, node_idx, *args):
         """Get target values for all constraint types using unified functions."""
         q = x[self.index_key["q"][0]:self.index_key["q"][1]]
         v = x[self.index_key["v"][0]:self.index_key["v"][1]]
-        
+
+        if self.requires_prev_frame() and len(args) == 0:
+            raise ValueError("Virtual constraint requires additional nodes, but none were passed!")
+
+        q_prev_domain = args[0][self.index_key["q"][0]:self.index_key["q"][1]] if args else None
+
         # Use the unified functions
-        q_target = self.unified_position_function(q)
-        v_target = self.unified_velocity_function(q, v)
+        if self.requires_prev_frame():
+            q_target = self.unified_position_function(q, q_prev_domain)
+            v_target = self.unified_velocity_function(q, v, q_prev_domain)
+        else:
+            q_target = self.unified_position_function(q)
+            v_target = self.unified_velocity_function(q, v)
         
         return q_target, v_target
 

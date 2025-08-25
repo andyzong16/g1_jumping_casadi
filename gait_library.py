@@ -119,26 +119,41 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
             # Handle flat ground configuration - modify step length
             current_config = traj_config  # Use original config for flat ground
             length_change = gl_config['length_change']
-            vel_change = int(gl_config['length_change'] / traj_config['domain']['bounds']['domain_time']['max_time'] * 100)
+            # TODO: Consider handling varying times
+            # Get the total time of all domains
+            T = 0.0
+            for domain_idx in range(len(hybrid_system.domains)):
+                # Get the constraint index
+                k = 0
+                while k < len(traj_config['domains'][domain_idx]['constraints']):
+                    if traj_config['domains'][domain_idx]['constraints'][k]['name'] == 'domain_time':
+                        break
+                    else:
+                        k += 1
+
+                T += traj_config['domains'][domain_idx]['constraints'][k]['max_time']
+            vel_change = int(gl_config['length_change'] / T * 100)
             step_len = 0
             
             for domain_name, domain in hybrid_system.domains.items():
-                # Adjust the constraints in the hybrid system
-                if gl_config['length_direction'] == "decrease":
-                    length_change *= -1
-                    vel_change *= -1
-                elif gl_config['length_direction'] != "increase":
-                    raise NotImplementedError("Only increase or decrease length direction supported for now!")
+                if domain.get_constraint_by_name(gl_config['length_constraint_name']) is not None:
+                    # Adjust the constraints in the hybrid system
+                    if gl_config['length_direction'] == "decrease":
+                        length_change *= -1
+                        vel_change *= -1
+                    elif gl_config['length_direction'] != "increase":
+                        raise NotImplementedError("Only increase or decrease length direction supported for now!")
 
-                domain.get_constraint_by_name(gl_config['length_constraint_name']).lower_bound[0] += length_change
-                domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0] += length_change
-                step_len = domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0]
+                    domain.get_constraint_by_name(gl_config['length_constraint_name']).lower_bound[0] += length_change
+                    domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0] += length_change
+                    step_len = domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0]
 
-                # TODO: Verify the sign for the forward gait
                 if (gl_config.get('arm_constraint_name')):
-                    print("---- WARNING USING ARM LENGTH CHANGE! ----")
-                    domain.get_constraint_by_name(gl_config['arm_constraint_name']).lower_bound[0] -= length_change
-                    domain.get_constraint_by_name(gl_config['arm_constraint_name']).upper_bound[0] -= length_change
+                    if domain.get_constraint_by_name(gl_config['arm_constraint_name']) is not None:
+                    # TODO: Verify the sign for the forward gait
+                        print("---- WARNING USING ARM LENGTH CHANGE! ----")
+                        domain.get_constraint_by_name(gl_config['arm_constraint_name']).lower_bound[0] -= length_change
+                        domain.get_constraint_by_name(gl_config['arm_constraint_name']).upper_bound[0] -= length_change
 
             # Compute foot velocity for flat ground
             vel_cm = init_vel + vel_change * (i+1)
@@ -184,7 +199,12 @@ def viz_gait(sol, robot, type, stair_config=None):
     # ----------------------------------- #
     # ---------- Visualization ---------- #
     # ----------------------------------- #
-    # 3D visualization for each domain
+
+    # Combine all domain trajectories for unified visualization
+    combined_trajectory = []
+    total_time = 0.0
+
+    print("\n=== Combining Domain Trajectories ===")
     for domain_name, domain_data in sol.items():
         N = domain_data['x'].shape[1]
         # Extract time from auxiliary variables (first element is time T)
@@ -194,33 +214,26 @@ def viz_gait(sol, robot, type, stair_config=None):
         else:
             time_value = float(S)
         dt = time_value / N
-        print(f"Domain {domain_name}: {N} nodes, dt={dt:.3f}s")
+        total_time += time_value
+        print(f"Domain {domain_name}: {N} nodes, dt={dt:.3f}s, domain_time={time_value:.3f}s")
 
-        # Check if this is a stair configuration and add stair box visualization
-        if type == "stair":
-            print(
-                "Detected stair configuration - adding stair box "
-                "visualization"
-            )
-            # Initialize visualizer first
-            robot.display_configuration(domain_data['x'][:robot.nq, 0])
-            
-            # Add stair boxes with proper configuration
-            if stair_config is not None:
-                robot.add_three_stair_boxes(stair_height=stair_config['step_height'], 
-                                          stair_config=stair_config)
-            else:
-                # Fallback to default height
-                robot.add_three_stair_boxes(stair_height=0.15)
+        # Add this domain's trajectory to the combined list
+        for i in range(N):
+            combined_trajectory.append(domain_data['x'][:, i])
 
-        # Display the trajectory
-        robot.display_trajectory(domain_data['x'], dt)
+    # Convert to numpy array
+    combined_trajectory = np.column_stack(combined_trajectory)
+    total_nodes = combined_trajectory.shape[1]
+    average_dt = total_time / total_nodes
 
-        # Optionally save the animation to a video file
-        # Uncomment the following lines to save the animation:
-        # robot.save_trajectory_animation(
-        #     domain_data['x'], dt, "stair_climbing.mp4"
-        # )  # Auto FPS
+    print(f"\nCombined trajectory: {total_nodes} total nodes, avg_dt={average_dt:.3f}s, total_time={total_time:.3f}s")
+
+    # Initialize visualizer with first configuration
+    robot.display_configuration(combined_trajectory[:robot.nq, 0])
+
+    # Display the combined trajectory
+    print("\nDisplaying combined trajectory for all domains...")
+    robot.display_trajectory(combined_trajectory, average_dt)
 
 
 def main():
@@ -266,6 +279,7 @@ def main():
 
     # Get relabel matrix from G1Robot
     R = g1.get_relabel_matrix()
+    I = np.eye(R.shape[0], R.shape[1])
 
     # ------------------------------------------ #
     # ---------- Create Hybrid System ---------- #
@@ -279,7 +293,7 @@ def main():
 
     # Create hybrid system with modified config
     hybrid_system_list = config_parser.create_hybrid_system_from_config(
-        config, relabel_matrix={"impact": R}
+        config, relabel_matrix={"impact": R, "take_off": I}
     )
 
     # ----------------------------------------------- #

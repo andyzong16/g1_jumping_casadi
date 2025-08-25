@@ -311,6 +311,9 @@ class Robot:
         listener_thread.daemon = True
         listener_thread.start()
 
+        # if len(dt) != len(traj):
+        #     raise ValueError("dt must have same length as trajectory!")
+
         try:
             while not stop_event.is_set():
                 for i in range(traj.shape[1]):
@@ -318,7 +321,7 @@ class Robot:
                         break
                     q = traj[:self.nq, i]
                     self.display_configuration(q)
-                    time.sleep(dt)
+                    time.sleep(2*dt[i])
         except Exception as e:
             print(f"Error during trajectory visualization: {e}")
         finally:

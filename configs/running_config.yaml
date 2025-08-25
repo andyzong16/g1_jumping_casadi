@@ -1,22 +1,11 @@
-# Standing Configuration
-# Note: this is supported
-#optimization:
-#  # NOTE: To generate this warm start, set the velocity limits to 2.5 then decrease by 0.1 to 1.9
-#  initial_guess_file: "results/single_support_config_solution.yaml"
-#optimization:
-#  # NOTE: To generate this warm start, set the velocity limits to 2.5 then decrease by 0.1 to 1.9
-#  initial_guess_file: "results/single_support_config_solution.yaml"
+optimization:
+  initial_guess_file: "results/running_config_solution.yaml"
 domains:
   - name: "single_support"
     num_nodes: 6 #6 #5
     # fine_nodes: 12
     force_dof: 6
-    contact_frames: ["right_foot_middle"]
-    desired_pos:
-      right_foot_middle: [0.0, 0.0, 0.0]
-    desired_ori:
-      right_foot_middle: [0.0, 0.0, 0.0]
-      # right_heel: [-0.05000233, -0.11850645, 0.0]
+    contact_frames: ["right_foot_middle"] # TODO: remove the requirements for this
 
     reference:
       initial_guess: [0.0,0.118,0.76,1,0,0,0,
@@ -43,8 +32,8 @@ domains:
         type: "velocity_limit"
         active_nodes: "all"
         enabled: true
-        lower: -6.14
-        upper: 6.14
+        lower: -7.14
+        upper: 7.14
 
       - name: "dynamics_constraint"
         type: "dynamics"
@@ -84,8 +73,8 @@ domains:
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: 0.15 #0.2 #0.39
-        max_time: 0.3 #0.2 #0.40
+        min_time: 0.03 #0.19 #0.2 #0.39
+        max_time: 0.3 #0.2 #0.2 #0.40
 
       # ------------------------ #
       # ----- Stance Foot ------ #
@@ -101,6 +90,10 @@ domains:
         active_nodes: "all"
         enabled: true
         relaxation: 0.005
+        frame: "right_foot_middle"
+        desired_pos: [0.0, 0.0, 0.0]
+        desired_ori: [0.0, 0.0, 0.0]  # Roll and yaw angles
+        axes: [0, 1, 2]  # Constrain roll and yaw (0=roll, 1=pitch, 2=yaw)
 
       - name: "right_foot_middle_contact_force"
         type: "contact_force_limit"
@@ -152,7 +145,7 @@ domains:
         enabled: true
         frame: "left_toe"
         axes: [2]
-        lower_bound: [0.0]
+        lower_bound: [0.05]
         upper_bound: [1.0]
 
       - name: "swing_toe_clearance_first"
@@ -161,8 +154,8 @@ domains:
         enabled: true
         frame: "left_toe"
         axes: [2]
-        lower_bound: [0.1]
-        upper_bound: [0.12]
+        lower_bound: [0.07]
+        upper_bound: [0.25]
 
 #      - name: "swing_toe_middle_clearance"
 #        type: "frame_position"
@@ -185,14 +178,14 @@ domains:
         lower_bound: [ 0.0 ]
         upper_bound: [ 1.0 ]
 
-      - name: "swing_heel_first_clearance"
-        type: "frame_position"
-        active_nodes: "first"
-        enabled: true
-        frame: "left_heel"
-        axes: [2]
-        lower_bound: [0.15]
-        upper_bound: [0.25]
+#      - name: "swing_heel_first_clearance"
+#        type: "frame_position"
+#        active_nodes: "first"
+#        enabled: true
+#        frame: "left_heel"
+#        axes: [2]
+#        lower_bound: [0.18]
+#        upper_bound: [0.21]
 
 #      - name: "swing_heel_middle_clearance"
 #        type: "frame_position"
@@ -275,6 +268,19 @@ domains:
         lb: [-0.5, -0.5, -0.3]
         ub: [0.5, 0.5, 0.3]
 
+      # Swing knee start
+      - name: "knee_joint_limit"
+        type: "joint_limit"
+        active_nodes: [0]
+        enabled: true
+        # Custom joint limits using joint group names or indices
+        custom_limits:
+          # Waist joint limit using group name
+          - joint_group: "swing_knee"  #
+            lb: [0.5]
+            ub: [1.2]
+
+
       # --------------------------------- #
       # ------ Virtual Constraints ------ #
       # --------------------------------- #
@@ -307,8 +313,9 @@ domains:
         enforce_velocity: false
         active_nodes: "all"
         enabled: true
-        reference_frame_type: "global"
-        frame: "origin"
+        reference_frame_type: "body"
+        frame: "right_ankle_roll_link"
+        frame_domain: "current"
 
     # Costs to include
     costs:
@@ -353,7 +360,7 @@ domains:
 # ---------- Flight Phase ---------- #
 # ---------------------------------- #
   - name: flight_phase
-    num_nodes: 6 #6
+    num_nodes: 7 #6
     force_dof: 6
     contact_frames: []
     reference:
@@ -378,8 +385,8 @@ domains:
         type: "velocity_limit"
         active_nodes: "all"
         enabled: true
-        lower: -6.14 #-2.15
-        upper: 6.14 #2.15
+        lower: -7.14 #-2.15
+        upper: 7.14 #2.15
 
       - name: "dynamics_constraint"
         type: "dynamics"
@@ -419,11 +426,11 @@ domains:
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: 0.15
-        max_time: 0.3
+        min_time: 0.15 #0.25
+        max_time: 0.3 #0.26
 
       # ----------------------------- #
-      # ----- Swing Heel Height ----- #
+      # ----- Swing Foot Height ----- #
       # ----------------------------- #
       # End on the ground
       - name: "swing_heel_end"
@@ -434,6 +441,33 @@ domains:
         axes: [2]
         lower_bound: [0.0]
         upper_bound: [0.01]
+
+      - name: "swing_ankle_height"
+        type: "frame_position"
+        active_nodes: [0, 1, 2, 3, 4]
+        enabled: true
+        frame: "left_ankle_roll_link"
+        axes: [ 2 ]
+        lower_bound: [ 0.16 ]
+        upper_bound: [ 0.2 ]
+
+#      - name: "swing_toe_clearance"
+#        type: "frame_position"
+#        active_nodes: "all"
+#        enabled: true
+#        frame: "left_toe"
+#        axes: [ 2 ]
+#        lower_bound: [ 0.0 ]
+#        upper_bound: [ 1.0 ]
+
+      - name: "toe_above_heel"
+        type: "step_length"
+        active_nodes: [5]   # Last one before the end
+        frame1: "left_heel"
+        frame2: "left_toe"
+        axes: [2]
+        lb: [0.01]
+        ub: [0.3]
 
       # ------------------------------ #
       # ----- Stance Foot Height ----- #
@@ -605,8 +639,9 @@ domains:
         enforce_velocity: false
         active_nodes: "all"
         enabled: true
-        reference_frame_type: "global"
-        frame: "origin"
+        reference_frame_type: "body"
+        frame: "right_ankle_roll_link"
+        frame_domain: "previous"
 
     costs:
       - name: "torque_minimization"
