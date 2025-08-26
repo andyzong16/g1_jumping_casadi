@@ -321,7 +321,7 @@ class Robot:
                         break
                     q = traj[:self.nq, i]
                     self.display_configuration(q)
-                    time.sleep(2*dt[i])
+                    time.sleep(5*dt[i])
         except Exception as e:
             print(f"Error during trajectory visualization: {e}")
         finally:

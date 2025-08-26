@@ -1,21 +1,11 @@
-# Standing Configuration
-# Note: this is supported
 #optimization:
-#  # NOTE: To generate this warm start, set the velocity limits to 2.5 then decrease by 0.1 to 1.9
-#  initial_guess_file: "results/single_support_config_solution.yaml"
-#optimization:
-#  # NOTE: To generate this warm start, set the velocity limits to 2.5 then decrease by 0.1 to 1.9
 #  initial_guess_file: "results/single_support_config_solution.yaml"
 domains:
   - name: "single_support"
-    num_nodes: 5 #15 #10 #2
+    num_nodes: 10 #7 #5
     # fine_nodes: 12
     force_dof: 6
     contact_frames: ["right_foot_middle"]
-    desired_pos:
-      right_foot_middle: [0.0, 0.0, 0.0]
-    desired_ori:
-      right_foot_middle: [0.0, 0.0, 0.0]
       # right_heel: [-0.05000233, -0.11850645, 0.0]
 
     reference:
@@ -43,8 +33,8 @@ domains:
         type: "velocity_limit"
         active_nodes: "all"
         enabled: true
-        lower: -2.15
-        upper: 2.15
+        lower: -4.15
+        upper: 4.15
 
       - name: "accelerations"
         type: "joint_acceleration"
@@ -86,10 +76,13 @@ domains:
         active_nodes: "all"
         enabled: true
         frame: "pelvis_link"
-        axes: [0, 1,2,3,4,5]
-        lb: [-1.5 , -0.6, -0.3, -0.6, -0.6, -0.3]
-        ub: [1.5, 0.6,0.3, 0.6, 0.6, 0.3]
-
+        axes: [0, 1, 2, 3, 4, 5]
+        lb: [-1.5 , -0.75, -0.75, -0.6, -0.6, -0.3]
+        ub: [1.5, 0.75, 0.75, 0.6, 0.6, 0.3]
+#        axes: [0, 1, 2]
+#        lb: [-1.5 , -0.75, -0.75]
+#        ub: [1.5, 0.75, 0.75]
+#
       - name: "left_foot_frame_rate"
         type: "frame_rate"
         active_nodes: "all"
@@ -99,30 +92,31 @@ domains:
         lb: [-1.5, -1.5, -1.5, -1.5, -1.5]
         ub: [1.5, 1.5, 1.5, 1.5, 1.5]
 
-      - name: "left_foot_frame_rate_first_node"
-        type: "frame_rate"
-        active_nodes: [0]
-        enabled: true
-        frame: "left_foot_middle"
-        axes: [0,1,2,3]
-        lb: [-0.1,0.0,0.0,-0.05]
-        ub: [0.3,0.3,0.5,0.05]
-
-      - name: "left_foot_frame_rate_last_node"
-        type: "frame_rate"
-        active_nodes: "last"
-        enabled: true
-        frame: "left_foot_middle"
-        axes: [0]
-        lb: [-0.1]
-        ub: [0.3]
+    # Unsure how necessary this constraint and the final node one are
+#      - name: "left_foot_frame_rate_first_node"
+#        type: "frame_rate"
+#        active_nodes: [0]
+#        enabled: true
+#        frame: "left_foot_middle"
+#        axes: [0,1,2,3]
+#        lb: [-0.1,0.0,0.0,-0.05]
+#        ub: [0.3,0.3,0.5,0.05]
+#
+#      - name: "left_foot_frame_rate_last_node"
+#        type: "frame_rate"
+#        active_nodes: "last"
+#        enabled: true
+#        frame: "left_foot_middle"
+#        axes: [0]
+#        lb: [-0.1]
+#        ub: [0.3]
 
       - name: "domain_time"
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: 0.39
-        max_time: 0.40
+        min_time: 0.34
+        max_time: 0.35
 
       - name: "friction_cone"
         type: "friction_cone"
@@ -135,7 +129,10 @@ domains:
         active_nodes: "all"
         enabled: true
         relaxation: 0.005
-        # Parameters will be set dynamically based on desired_pos
+        frame: "right_foot_middle"
+        desired_pos: [0.0, 0.0, 0.0]
+        desired_ori: [0.0, 0.0, 0.0]  # Roll and yaw angles
+        axes: [0, 1, 2]  # Constrain roll and yaw (0=roll, 1=pitch, 2=yaw)
 
       # Virtual constraint for joint-level trajectory tracking
       - name: "mixed_virtual_constraint"
@@ -153,6 +150,12 @@ domains:
           - type: "ee_ori"
             frame: "left_ankle_roll_link"
             axes: [0, 1,2]
+          - type: "ee_pos"
+            frame: "right_ankle_roll_link"
+            axes: [ 0, 1, 2 ]
+          - type: "ee_ori"
+            frame: "right_ankle_roll_link"
+            axes: [ 0, 1, 2 ]
           - type: "joint"
             joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
                           "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
@@ -161,6 +164,9 @@ domains:
         enforce_velocity: false
         active_nodes: "all"
         enabled: true
+        reference_frame_type: "body"
+        frame: "right_ankle_roll_link"
+        frame_domain: "current"
 
       - name: "swing_frame_orientation"
         type: "frame_orientation"
@@ -231,7 +237,7 @@ domains:
         frame: "left_toe"
         axes: [2]
         lower_bound: [0.01]
-        upper_bound: [0.1]
+        upper_bound: [0.2]
 
       - name: "swing_heel_middle_clearance"
         type: "frame_position"
@@ -240,7 +246,7 @@ domains:
         frame: "left_heel"
         axes: [2]
         lower_bound: [0.01]
-        upper_bound: [0.1]
+        upper_bound: [0.2]
 
       - name: "swing_toe_first_clearance"
         type: "frame_position"
@@ -249,7 +255,7 @@ domains:
         frame: "left_toe"
         axes: [2]
         lower_bound: [0.01]
-        upper_bound: [0.1]
+        upper_bound: [0.2]
 
       - name: "swing_heel_first_clearance"
         type: "frame_position"
@@ -258,28 +264,28 @@ domains:
         frame: "left_heel"
         axes: [2]
         lower_bound: [0.065]
-        upper_bound: [0.1]
+        upper_bound: [0.2]
 
       - name: "swing_frame_orientation_pitch"
         type: "frame_orientation"
         active_nodes: [2]
-        enabled: true  # Disabled by default
+        enabled: true
         frame: "left_heel"
         axes: [1]
         lb: [0.175]
         ub: [0.7]
 
 
-      - name: "knee_joint_limit"
-        type: "joint_limit"
-        active_nodes: [5]
-        enabled: false
-        # Custom joint limits using joint group names or indices
-        custom_limits:
-          # Waist joint limit using group name
-          - joint_group: "swing_knee"  #
-            lb: [0.8]
-            ub: [1.2]
+#      - name: "knee_joint_limit"
+#        type: "joint_limit"
+#        active_nodes: [5]
+#        enabled: false
+#        # Custom joint limits using joint group names or indices
+#        custom_limits:
+#          # Waist joint limit using group name
+#          - joint_group: "swing_knee"  #
+#            lb: [0.8]
+#            ub: [1.2]
 
       - name: "joint_limit"
         type: "joint_limit"
@@ -314,8 +320,8 @@ domains:
         enabled: true
         frame: "left_heel"
         axes: [2]
-        lower_bound: [0.03]
-        upper_bound: [0.1]
+        lower_bound: [0.06]
+        upper_bound: [0.3]
 
       - name: "swing_toe_clearance_70"
         type: "frame_position"
@@ -323,8 +329,8 @@ domains:
         enabled: true
         frame: "left_toe"
         axes: [2]
-        lower_bound: [0.05]
-        upper_bound: [0.1]
+        lower_bound: [0.06]
+        upper_bound: [0.3]
 
       - name: "step_length"
         type: "step_length"
@@ -332,9 +338,9 @@ domains:
         enabled: true
         frame1: "right_toe"
         frame2: "left_toe"
-        axes: [0,1,2]  # Only constrain x-axis (forward direction)
-        lb: [0.15,0.26,-0.01]  # Minimum step length (meters) - REQUIRED
-        ub: [0.15,0.26,0.01]  # Maximum step length (meters) - REQUIRED
+        axes: [0,2]  # Only constrain x-axis (forward direction)
+        lb: [0.35,-0.01]  # Minimum step length (meters) - REQUIRED
+        ub: [0.35,0.01]  # Maximum step length (meters) - REQUIRED
 
       - name: "swing_y"
         type: "step_length"
@@ -343,13 +349,13 @@ domains:
         frame1: "right_toe"
         frame2: "left_toe"
         axes: [1]  # Only constrain x-axis (forward direction)
-        lb: [0.26]  # Minimum step length (meters) - REQUIRED
+        lb: [0.23]  # Minimum step length (meters) - REQUIRED
         ub: [0.26]
 
       - name: "zmp_constraint"
         type: "zmp"
         active_nodes: "all"
-        enabled: true
+        enabled: false
         foot_dimensions:
           la: 0.09  # front half-length (m)
           lb: 0.085  # back half-length (m)
@@ -409,13 +415,13 @@ domains:
         movement_frame: "pelvis_link"
         local_movement_dir: "x"
         active_nodes: "all"
-        enabled: true
+        enabled: false # disabling helps with convergence
 
       - name: "centroidal_momentum_cost"
         type: "centroidal_momentum"
         weight: 10.0 #10. #1.0
         active_nodes: "all"
-        enabled: true
+        enabled: false #true
 # Edge configuration (for transitions between domains)
 edges:
   - name: "impact"
@@ -424,6 +430,7 @@ edges:
     type: "impact"
     enabled: true
     relaxation: 0.01
+    use_velocity: true
 
 # Hybrid system configuration
 hybrid_system:

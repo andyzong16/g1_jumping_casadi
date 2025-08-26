@@ -199,6 +199,7 @@ class ConfigParser:
         
         if edge_config.get('type') == 'impact':
             relaxation = edge_config.get('relaxation') if 'relaxation' in edge_config else 0.0
+            use_velocity = edge_config.get('use_velocity')
             impact_constraint = DiscreteMap(
                 name="impact",
                 robot=from_domain.robot,
@@ -206,7 +207,8 @@ class ConfigParser:
                 relaxation=relaxation,
                 relabel_matrix=edge_config.get('relabel_matrix'),
                 index_key=from_domain.index_key,
-                contact_frames=to_domain.contact_frames
+                contact_frames=to_domain.contact_frames,
+                use_velocity=use_velocity,
             )
             edge.add_constraint(impact_constraint)
         elif edge_config.get('type') == 'take_off':
