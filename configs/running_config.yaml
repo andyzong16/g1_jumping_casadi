@@ -501,8 +501,8 @@ domains:
         enabled: true
         frame: "left_foot_middle"
         axes: [0]
-        lower_bound: [1.0]
-        upper_bound: [1.0]
+        lower_bound: [1.065]
+        upper_bound: [1.065]
 
       - name: "swing_y"
         type: "step_length"
