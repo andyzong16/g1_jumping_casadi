@@ -186,7 +186,7 @@ domains:
                           "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
                           "right_elbow_joint"]
 
-        bezier_degree: 5
+        bezier_degree: 2 #5
         enforce_velocity: false
         active_nodes: "all"
         enabled: true

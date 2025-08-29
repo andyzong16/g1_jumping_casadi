@@ -200,8 +200,8 @@ domains:
         enabled: true
         frame: "left_hand_palm_joint"
         axes: [0]
-        lower_bound: [0]
-        upper_bound: [0.1]
+        lower_bound: [0.0]
+        upper_bound: [0.2]
 
       - name: "right_hand_position_first_node"
         type: "frame_position"
@@ -209,8 +209,8 @@ domains:
         enabled: true
         frame: "right_hand_palm_joint"
         axes: [0]
-        lower_bound: [-0.3]
-        upper_bound: [-0.2]
+        lower_bound: [-0.2]
+        upper_bound: [-0.1]
 
       - name: "swing_toe_clearance"
         type: "frame_position"
@@ -339,8 +339,8 @@ domains:
         frame1: "right_toe"
         frame2: "left_toe"
         axes: [0,2]  # Only constrain x-axis (forward direction)
-        lb: [0.35,-0.01]  # Minimum step length (meters) - REQUIRED
-        ub: [0.35,0.01]  # Maximum step length (meters) - REQUIRED
+        lb: [0.0,-0.01]  # Minimum step length (meters) - REQUIRED
+        ub: [0.0,0.01]  # Maximum step length (meters) - REQUIRED
 
       - name: "swing_y"
         type: "step_length"

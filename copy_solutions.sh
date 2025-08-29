@@ -7,7 +7,8 @@ SOURCE_DIR="results/gait_lib"
 DEST_DIR="../robot_rl/source/robot_rl/robot_rl/assets/robots/gait_library"
 
 # Solution file pattern - can be easily modified
-SOLUTION_FILE_PATTERN="single_support_config_solution_"
+SOLUTION_FILE_PATTERN="*solution*.yaml"
+DEST_FILE_PATTERN="full_solution_"
 
 # Function to show usage
 show_usage() {
@@ -66,16 +67,25 @@ for result_dir in "$SOURCE_DIR"/result_*; do
         # Extract velocity from directory name
         velocity=$(basename "$result_dir" | sed 's/result_//')
         
-        # Find the solution file
-        solution_file="$result_dir/$SOLUTION_FILE_PATTERN${velocity}.yaml"
+        # Find solution files matching the pattern
+        solution_files=("$result_dir"/$SOLUTION_FILE_PATTERN)
         
-        if [[ -f "$solution_file" ]]; then
-            # Copy the file with original name
-            cp "$solution_file" "$DEST_DIR/"
-            echo "✓ Copied: $(basename "$solution_file")"
-            ((copied_count++))
+        # Check if any files match the pattern
+        if [[ ${#solution_files[@]} -gt 0 && -f "${solution_files[0]}" ]]; then
+            for solution_file in "${solution_files[@]}"; do
+                if [[ -f "$solution_file" ]]; then
+                    # Extract base filename without extension for renaming
+                    base_name=$(basename "$solution_file" .yaml)
+                    dest_file="$DEST_FILE_PATTERN${velocity}.yaml"
+
+                    # Copy the file with new name
+                    cp "$solution_file" "$DEST_DIR/$dest_file"
+                    echo "✓ Copied: $(basename "$solution_file") -> $dest_file"
+                    ((copied_count++))
+                fi
+            done
         else
-            echo "⚠ Warning: Solution file not found: $solution_file"
+            echo "⚠ Warning: No solution files found matching pattern '$SOLUTION_FILE_PATTERN' in $result_dir"
         fi
     fi
 done
