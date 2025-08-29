@@ -34,6 +34,14 @@ domains:
         enabled: true
         lower: -7.14
         upper: 7.14
+      
+      - name: "velocity_limit_first"
+        type: "velocity_limit"
+        active_nodes: "first"
+        enabled: true
+        lower: -6
+        upper: 6
+
 
       - name: "dynamics_constraint"
         type: "dynamics"
@@ -63,8 +71,8 @@ domains:
 
           # Waist joint limit using group name
           - joint_group: "waist"  #
-            lb: [-0.1]
-            ub: [0.1]
+            lb: [-0.05]
+            ub: [0.05]
 
       # ------------------------ #
       # ----- Domain Time ------ #
@@ -388,6 +396,13 @@ domains:
         lower: -7.14 #-2.15
         upper: 7.14 #2.15
 
+      - name: "velocity_limit_last"
+        type: "velocity_limit"
+        active_nodes: "last"
+        enabled: true
+        lower: -4
+        upper: 4
+
       - name: "dynamics_constraint"
         type: "dynamics"
         active_nodes: "all"
@@ -511,16 +526,17 @@ domains:
         frame1: "right_toe"
         frame2: "left_toe"
         axes: [ 1 ]  # Only constrain x-axis (forward direction)
-        lb: [ 0.23 ]  # Minimum step length (meters) - REQUIRED
-        ub: [ 0.29 ]
+        lb: [ 0.26 ]  # Minimum step length (meters) - REQUIRED
+        ub: [ 0.26 ]
 
-      - name: "stance_forward"
+
+      - name: "stance_pos"
         type: "frame_position"
         active_nodes: "all"
         frame: "right_foot_middle"
-        axes: [0]
-        lb: [0]
-        ub: [1.0]
+        axes: [0,1]
+        lb: [0,0.0]
+        ub: [1.0,0.0]
 
       # ------------------------------------------ #
       # ----- Swing/Stance Frame Orientation ----- #
