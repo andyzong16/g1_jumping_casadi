@@ -1,9 +1,36 @@
 gait_lib:
-  length_constraint_name: "step_length"
-  length_change: 0.0355 #0.05
   num_gaits: 19
-  length_direction: "decrease" # "increase", "decrease", "both"
+  constraint_names: ["step_length",
+#                     "left_hand_position_first_node",
+#                     "right_hand_position_first_node",
+                     "arm_length",]
+#                     "left_elbow_joint_limit",
+#                     "right_elbow_joint_limit",
+#                     "left_elbow_joint_limit",
+#                     "right_elbow_joint_limit",]
+  change_directions: ["decrease",
+#                      "decrease",
+                      "decrease",]
+#                      "increase",
+#                      "increase",
+#                      "increase",
+#                      "increase",]
+  change_amounts: [0.0355,
+#                   0.0355,
+#                   0.015, #0.005,
+                   0.005,]
+#                   0.01,
+#                   0.01,
+#                   0.01,
+#                   0.01,]
+  domain: ["flight_phase",
+#           "single_support",
+           "single_support",]
+#           "single_support",
+#           "flight_phase",
+#           "single_support",
+#           "flight_phase",]
   start_config: "running_config.yaml"
   warm_start_file: "results/running_config_solution.yaml"
-  viz: false
+  viz: false #true
   init_vel: 3.0

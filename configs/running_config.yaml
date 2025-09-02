@@ -1,5 +1,6 @@
-optimization:
-  initial_guess_file: "results/running_config_solution.yaml"
+#optimization:
+#  initial_guess_file: "results/running_config_solution.yaml"
+#  initial_guess_file: "results/gait_lib/result_170/running_config_solution_170.yaml"
 domains:
   - name: "single_support"
     num_nodes: 6 #6 #5
@@ -35,12 +36,12 @@ domains:
         lower: -7.14
         upper: 7.14
       
-      - name: "velocity_limit_first"
-        type: "velocity_limit"
-        active_nodes: "first"
-        enabled: true
-        lower: -6
-        upper: 6
+#      - name: "velocity_limit_first"
+#        type: "velocity_limit"
+#        active_nodes: "first"
+#        enabled: true
+#        lower: -6
+#        upper: 6
 
 
       - name: "dynamics_constraint"
@@ -63,16 +64,37 @@ domains:
         # Custom joint limits using joint group names or indices
         custom_limits:
           # Arm joint limits using group name
-          - joint_group: "arm"  # Will use g1.arm_idx
-            lb: [-0.5, 0.24, 0, -0.1,
-                 -0.5, -0.24, 0, -0.1]
-            ub: [1.3, 0.24, 0, 0.1,
-                 1.3, -0.24, 0, 0.1]
+#          - joint_group: "arm"  # Will use g1.arm_idx
+#            lb: [-0.5, 0.24, 0, -0.1,
+#                 -0.5, -0.24, 0, -0.1]
+#            ub: [1.3, 0.24, 0, 0.1,
+#                 1.3, -0.24, 0, 0.1]
+          - joint_indices: [13, 14, 15, 17, 18, 19]  # Will use g1.arm_idx
+            lb: [-0.5, 0.24, 0,
+                 -0.5, -0.24, 0,]
+            ub: [1.3, 0.24, 0,
+                 1.3, -0.24, 0,]
 
           # Waist joint limit using group name
           - joint_group: "waist"  #
             lb: [-0.05]
             ub: [0.05]
+
+      - name: "left_elbow_joint_limit"
+        type: "single_joint_limit"
+        active_nodes: "all"
+        enabled: true
+        joint_index: 16
+        lb: [-0.1]
+        ub: [0.3]
+
+      - name: "right_elbow_joint_limit"
+        type: "single_joint_limit"
+        active_nodes: "all"
+        enabled: true
+        joint_index: 20
+        lb: [-0.1]
+        ub: [0.3]
 
       # ------------------------ #
       # ----- Domain Time ------ #
@@ -81,7 +103,7 @@ domains:
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: 0.045
+        min_time: 0.054
         max_time: 0.055
 
       # ------------------------ #
@@ -133,16 +155,26 @@ domains:
         frame: "left_hand_palm_joint"
         axes: [0]
         lower_bound: [0.0]
-        upper_bound: [0.2]
+        upper_bound: [0.1]
 
-      - name: "right_hand_position_first_node"
-        type: "frame_position"
+#      - name: "right_hand_position_first_node"
+#        type: "frame_position"
+#        active_nodes: "first"
+#        enabled: true
+#        frame: "right_hand_palm_joint"
+#        axes: [0]
+#        lower_bound: [-0.5]
+#        upper_bound: [-0.3]
+
+      - name: "arm_length"
+        type: "step_length"
         active_nodes: "first"
         enabled: true
-        frame: "right_hand_palm_joint"
         axes: [0]
-        lower_bound: [-0.5]
-        upper_bound: [-0.4]
+        frame2: "left_hand_palm_joint"
+        frame1: "right_hand_palm_joint"
+        lb: [0.35]
+        ub: [0.45]
 
       # ---------------------------- #
       # ----- Swing Toe Height ----- #
@@ -396,12 +428,12 @@ domains:
         lower: -7.14 #-2.15
         upper: 7.14 #2.15
 
-      - name: "velocity_limit_last"
-        type: "velocity_limit"
-        active_nodes: "last"
-        enabled: true
-        lower: -4
-        upper: 4
+#      - name: "velocity_limit_last"
+#        type: "velocity_limit"
+#        active_nodes: "last"
+#        enabled: true
+#        lower: -4
+#        upper: 4
 
       - name: "dynamics_constraint"
         type: "dynamics"
@@ -416,6 +448,23 @@ domains:
         active_nodes: "all"
         enabled: true
 
+#      - name: "joint_limit"
+#        type: "joint_limit"
+#        active_nodes: "all"
+#        enabled: true
+#        # Custom joint limits using joint group names or indices
+#        custom_limits:
+#          # Arm joint limits using group name
+#          - joint_group: "arm"  # Will use g1.arm_idx
+#            lb: [-0.5, 0.24, 0, -0.1,
+#                 -0.5, -0.24, 0, -0.1]
+#            ub: [1.3, 0.24, 0, 0.1,
+#                 1.3, -0.24, 0, 0.1]
+#
+#          # Waist joint limit using group name
+#          - joint_group: "waist"  #
+#            lb: [ -0.1 ]
+#            ub: [ 0.1 ]
       - name: "joint_limit"
         type: "joint_limit"
         active_nodes: "all"
@@ -423,16 +472,38 @@ domains:
         # Custom joint limits using joint group names or indices
         custom_limits:
           # Arm joint limits using group name
-          - joint_group: "arm"  # Will use g1.arm_idx
-            lb: [-0.5, 0.24, 0, -0.1,
-                 -0.5, -0.24, 0, -0.1]
-            ub: [1.3, 0.24, 0, 0.1,
-                 1.3, -0.24, 0, 0.1]
+#          - joint_group: "arm"  # Will use g1.arm_idx
+#            lb: [-0.5, 0.24, 0, -0.1,
+#                 -0.5, -0.24, 0, -0.1]
+#            ub: [1.3, 0.24, 0, 0.1,
+#                 1.3, -0.24, 0, 0.1]
+          - joint_indices: [13, 14, 15, 17, 18, 19]  # Will use g1.arm_idx
+            lb: [-0.5, 0.24, 0,
+                 -0.5, -0.24, 0,]
+            ub: [1.3, 0.24, 0,
+                 1.3, -0.24, 0,]
 
           # Waist joint limit using group name
           - joint_group: "waist"  #
-            lb: [ -0.1 ]
-            ub: [ 0.1 ]
+            lb: [-0.05]
+            ub: [0.05]
+
+      - name: "left_elbow_joint_limit"
+        type: "single_joint_limit"
+        active_nodes: "all"
+        enabled: true
+        joint_index: 16
+        lb: [-0.1]
+        ub: [0.3]
+
+      - name: "right_elbow_joint_limit"
+        type: "single_joint_limit"
+        active_nodes: "all"
+        enabled: true
+        joint_index: 20
+        lb: [-0.1]
+        ub: [0.3]
+
 
       # ----------------------------- #
       # -------- Domain Time -------- #
@@ -441,7 +512,7 @@ domains:
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: 0.29
+        min_time: 0.299
         max_time: 0.3
 
       # ----------------------------- #
@@ -526,7 +597,7 @@ domains:
         frame1: "right_toe"
         frame2: "left_toe"
         axes: [ 1 ]  # Only constrain x-axis (forward direction)
-        lb: [ 0.26 ]  # Minimum step length (meters) - REQUIRED
+        lb: [ 0.25 ]  # Minimum step length (meters) - REQUIRED
         ub: [ 0.26 ]
 
 
@@ -534,9 +605,9 @@ domains:
         type: "frame_position"
         active_nodes: "all"
         frame: "right_foot_middle"
-        axes: [0,1]
-        lb: [0,0.0]
-        ub: [1.0,0.0]
+        axes: [0, 1]
+        lb: [0, 0.0]
+        ub: [1.0, 0.0]
 
       # ------------------------------------------ #
       # ----- Swing/Stance Frame Orientation ----- #

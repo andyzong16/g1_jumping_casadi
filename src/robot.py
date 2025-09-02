@@ -106,16 +106,17 @@ class Robot:
                 print(f"Error creating meshcat visualizer: {e}")
                 print("Skipping visualization.")
                 return
-        
-        try:
-            if abs(1.0 - np.linalg.norm(q[3:7])) > 1e-4:
-                logger.warning(f"Un-normalized quaternion in display configuration... normalizing!")
-                # Normalize the quaternion
-                q[3:7] = q[3:7]/np.linalg.norm(q[3:7])
-            self.viz.display(q)
-        except Exception as e:
-            print(f"Error displaying configuration: {e}")
-            print("Skipping visualization.")
+
+        self.viz.display(q)
+        # try:
+        #     if abs(1.0 - np.linalg.norm(q[3:7])) > 1e-2:
+        #         logger.warning(f"Un-normalized quaternion in display configuration... normalizing!")
+        #         # Normalize the quaternion
+        #         # q[3:7] = q[3:7]/np.linalg.norm(q[3:7])
+        #     self.viz.display(q)
+        # except Exception as e:
+        #     print(f"Error displaying configuration: {e}")
+        #     print("Skipping visualization.")
 
     def set_side_view(self, distance=3.0, height=1.0):
         """Set the camera to a side view angle.

@@ -1,5 +1,5 @@
-#optimization:
-#  initial_guess_file: "results/single_support_config_solution.yaml"
+optimization:
+  initial_guess_file: "results/single_support_config_solution.yaml"
 domains:
   - name: "single_support"
     num_nodes: 10 #7 #5
@@ -115,8 +115,8 @@ domains:
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: 0.34
-        max_time: 0.35
+        min_time: 0.354
+        max_time: 0.355
 
       - name: "friction_cone"
         type: "friction_cone"
@@ -339,8 +339,8 @@ domains:
         frame1: "right_toe"
         frame2: "left_toe"
         axes: [0,2]  # Only constrain x-axis (forward direction)
-        lb: [0.0,-0.01]  # Minimum step length (meters) - REQUIRED
-        ub: [0.0,0.01]  # Maximum step length (meters) - REQUIRED
+        lb: [0.355,-0.01]  # Minimum step length (meters) - REQUIRED
+        ub: [0.355,0.01]  # Maximum step length (meters) - REQUIRED
 
       - name: "swing_y"
         type: "step_length"

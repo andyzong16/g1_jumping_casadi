@@ -19,6 +19,8 @@ from src.constraints.state.frame_rate import FrameRateConstraint
 from src.constraints.auxiliary.swing_traj import SwingTrajectoryConstraint
 # Import all cost types
 from src.cost import COST_FACTORY_MAP
+from src.constraints.state.single_joint_limit import SingleJointLimitConstraints
+
 
 # --- Generic Constraint Factory ---
 
@@ -215,8 +217,19 @@ def _create_joint_limit_constraint(robot, config: Dict, domain, **kwargs):
                 constraint.set_joint_limits_by_index(joint_indices, lb, ub)
             
             else:
-                print(f"Warning: Neither 'joint_group' nor 'joint_indices' specified in limit config")
+                raise ValueError(f"Warning: Neither 'joint_group' nor 'joint_indices' specified in limit config")
     
+    return constraint
+
+def _create_single_joint_limit_constraint(robot, config: Dict, domain, **kwargs):
+    lb = config.get('lb')
+    ub = config.get('ub')
+    joint_idx = config.get('joint_index')
+
+    constraint = SingleJointLimitConstraints(
+        name=config['name'], robot=robot, index_key=domain.index_key, joint_idx=joint_idx, lb=lb, ub=ub
+    )
+
     return constraint
 
 def _create_virtual_constraint(robot, config: Dict, domain, **kwargs):
@@ -460,6 +473,7 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "collision": _create_collision_constraint,
     "swing_trajectory": _create_swing_trajectory_constraint,
     "symmetric_config": _create_symmetric_config_constraint,
+    "single_joint_limit": _create_single_joint_limit_constraint,
     # Constraints that can use the generic factory
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),
     "frame_orientation": functools.partial(_create_generic_constraint, constraint_class=FrameOrientationConstraint),

@@ -118,9 +118,22 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
         else:
             # Handle flat ground configuration - modify step length
             current_config = traj_config  # Use original config for flat ground
-            length_change = gl_config['length_change']
-            # TODO: Consider handling varying times
-            # Get the total time of all domains
+            # Handle unified constraint changes
+            constraint_names = gl_config.get('constraint_names', [])
+            change_directions = gl_config.get('change_directions', [])
+            change_amounts = gl_config.get('change_amounts', [])
+            domains = gl_config.get('domain', [])
+            
+            # Validate constraint configuration
+            if len(constraint_names) != len(change_directions):
+                raise ValueError(f"constraint_names length ({len(constraint_names)}) must match change_directions length ({len(change_directions)})")
+            if len(constraint_names) != len(change_amounts):
+                raise ValueError(f"constraint_names length ({len(constraint_names)}) must match change_amounts length ({len(change_amounts)})")
+            if len(constraint_names) != len(domains):
+                raise ValueError(f"constraint_names length ({len(constraint_names)}) must match domain length ({len(domains)})")
+            
+            # TODO: Consider handling varying times for velocity calculation
+            # Get the total time of all domains for velocity calculation
             T = 0.0
             for domain_idx in range(len(hybrid_system.domains)):
                 # Get the constraint index
@@ -130,33 +143,46 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
                         break
                     else:
                         k += 1
-
                 T += traj_config['domains'][domain_idx]['constraints'][k]['max_time']
-            vel_change = int(gl_config['length_change'] / T * 100)
-            step_len = 0
             
-            for domain_name, domain in hybrid_system.domains.items():
-                if domain.get_constraint_by_name(gl_config['length_constraint_name']) is not None:
-                    # Adjust the constraints in the hybrid system
-                    if gl_config['length_direction'] == "decrease":
-                        length_change *= -1
+            step_len = 0
+            vel_change = 0
+            
+            # Apply changes to each constraint in its specified domain
+            for constraint_name, direction, amount, target_domain in zip(constraint_names, change_directions, change_amounts, domains):
+                # Find the specific domain for this constraint
+                if target_domain not in hybrid_system.domains:
+                    raise ValueError(f"Domain '{target_domain}' not found in hybrid system. Available domains: {list(hybrid_system.domains.keys())}")
+                
+                domain = hybrid_system.domains[target_domain]
+                constraint = domain.get_constraint_by_name(constraint_name)
+                if constraint is None:
+                    raise ValueError(f"Constraint '{constraint_name}' not found in domain '{target_domain}'")
+                
+                # Calculate the change for this iteration
+                change = amount
+                
+                # Apply constraint change based on direction
+                if direction == "decrease":
+                    constraint.lower_bound[0] -= change
+                    constraint.upper_bound[0] -= change
+                    print(f"---- Applied {constraint_name} in {target_domain}: -{change:.4f} (decrease) ----")
+                elif direction == "increase":
+                    constraint.lower_bound[0] += change
+                    constraint.upper_bound[0] += change
+                    print(f"---- Applied {constraint_name} in {target_domain}: +{change:.4f} (increase) ----")
+                else:
+                    raise ValueError(f"Unsupported constraint direction: {direction}. Use 'increase' or 'decrease'")
+                
+                # If this is a step length constraint, track it for velocity calculation
+                if constraint_name == "step_length":
+                    step_len = constraint.upper_bound[0]
+                    vel_change = int(amount / T * 100) * (i + 1)
+                    if direction == "decrease":
                         vel_change *= -1
-                    elif gl_config['length_direction'] != "increase":
-                        raise NotImplementedError("Only increase or decrease length direction supported for now!")
-
-                    domain.get_constraint_by_name(gl_config['length_constraint_name']).lower_bound[0] += length_change
-                    domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0] += length_change
-                    step_len = domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0]
-
-                if (gl_config.get('arm_constraint_name')):
-                    if domain.get_constraint_by_name(gl_config['arm_constraint_name']) is not None:
-                    # TODO: Verify the sign for the forward gait
-                        print("---- WARNING USING ARM LENGTH CHANGE! ----")
-                        domain.get_constraint_by_name(gl_config['arm_constraint_name']).lower_bound[0] -= length_change
-                        domain.get_constraint_by_name(gl_config['arm_constraint_name']).upper_bound[0] -= length_change
 
             # Compute foot velocity for flat ground
-            vel_cm = init_vel + vel_change * (i+1)
+            vel_cm = init_vel + vel_change
 
 
         # Warm start with the most recent solve
@@ -165,7 +191,10 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
         else:
             warm_start = gl_config['warm_start_file']
 
-        sol, cost = opti.solve_with_warm_start_file(hybrid_system, current_config, warm_start)
+        try:
+            sol, cost = opti.solve_with_warm_start_file(hybrid_system, current_config, warm_start)
+        except:
+            sol, cost = opti.solve(hybrid_system) #opti.solve_with_warm_start_file(hybrid_system, current_config, warm_start)
 
         # For stair configs, keep using step height for naming (don't recompute vel_cm)
         # For flat ground, compute actual velocity from solution for naming
@@ -202,6 +231,7 @@ def viz_gait(sol, robot, type, stair_config=None):
 
     # Combine all domain trajectories for unified visualization
     combined_trajectory = []
+    dt_vec = []
     total_time = 0.0
 
     print("\n=== Combining Domain Trajectories ===")
@@ -214,6 +244,8 @@ def viz_gait(sol, robot, type, stair_config=None):
         else:
             time_value = float(S)
         dt = time_value / N
+        for i in range(N):
+            dt_vec.append(dt)
         total_time += time_value
         print(f"Domain {domain_name}: {N} nodes, dt={dt:.3f}s, domain_time={time_value:.3f}s")
 
@@ -224,16 +256,15 @@ def viz_gait(sol, robot, type, stair_config=None):
     # Convert to numpy array
     combined_trajectory = np.column_stack(combined_trajectory)
     total_nodes = combined_trajectory.shape[1]
-    average_dt = total_time / total_nodes
 
-    print(f"\nCombined trajectory: {total_nodes} total nodes, avg_dt={average_dt:.3f}s, total_time={total_time:.3f}s")
+    print(f"\nCombined trajectory: {total_nodes} total nodes, total_time={total_time:.3f}s")
 
     # Initialize visualizer with first configuration
     robot.display_configuration(combined_trajectory[:robot.nq, 0])
 
     # Display the combined trajectory
     print("\nDisplaying combined trajectory for all domains...")
-    robot.display_trajectory(combined_trajectory, average_dt)
+    robot.display_trajectory(combined_trajectory, dt_vec)
 
 
 def main():
