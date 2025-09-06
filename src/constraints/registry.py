@@ -20,6 +20,7 @@ from src.constraints.auxiliary.swing_traj import SwingTrajectoryConstraint
 # Import all cost types
 from src.cost import COST_FACTORY_MAP
 from src.constraints.state.single_joint_limit import SingleJointLimitConstraints
+from src.constraints.state.single_joint_vel_limit import SingleJointVelLimitConstraints
 
 
 # --- Generic Constraint Factory ---
@@ -227,6 +228,17 @@ def _create_single_joint_limit_constraint(robot, config: Dict, domain, **kwargs)
     joint_idx = config.get('joint_index')
 
     constraint = SingleJointLimitConstraints(
+        name=config['name'], robot=robot, index_key=domain.index_key, joint_idx=joint_idx, lb=lb, ub=ub
+    )
+
+    return constraint
+
+def _create_single_joint_vel_limit_constraint(robot, config: Dict, domain, **kwargs):
+    lb = config.get('lb')
+    ub = config.get('ub')
+    joint_idx = config.get('joint_index')
+
+    constraint = SingleJointVelLimitConstraints(
         name=config['name'], robot=robot, index_key=domain.index_key, joint_idx=joint_idx, lb=lb, ub=ub
     )
 
@@ -474,6 +486,7 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "swing_trajectory": _create_swing_trajectory_constraint,
     "symmetric_config": _create_symmetric_config_constraint,
     "single_joint_limit": _create_single_joint_limit_constraint,
+    "single_joint_vel_limit": _create_single_joint_vel_limit_constraint,
     # Constraints that can use the generic factory
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),
     "frame_orientation": functools.partial(_create_generic_constraint, constraint_class=FrameOrientationConstraint),

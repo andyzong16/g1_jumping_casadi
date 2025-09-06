@@ -565,8 +565,8 @@ def main():
         dpi=300, bbox_inches='tight'
     )
     print(
-        f'Mixed constraint comparison plot saved to '
-        f'{args.output_dir}/g1_mixed_constraint_bezier_comparison.png'
+        f'Mixed constraint velocity comparison plot saved to '
+        f'{args.output_dir}/g1_mixed_constraint_bezier_velocity_comparison.png'
     )
 
     print("\n=== Analysis Complete ===")

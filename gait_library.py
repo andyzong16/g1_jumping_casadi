@@ -143,7 +143,7 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
                         break
                     else:
                         k += 1
-                T += traj_config['domains'][domain_idx]['constraints'][k]['max_time']
+                T += traj_config['domains'][domain_idx]['constraints'][k]['max_time'][0]
             
             step_len = 0
             vel_change = 0
