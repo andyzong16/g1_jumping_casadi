@@ -1,5 +1,5 @@
 gait_lib:
-  num_gaits: 17
+  num_gaits: 20
   constraint_names: ["step_length",
                      "arm_length",]
 #                      "domain_time",
@@ -8,15 +8,15 @@ gait_lib:
                       "decrease",]
 #                      "increase",
 #                      "decrease"]
-  change_amounts: [0.0356,
-                   0.01,]
+  change_amounts: [0.0355,
+                   0.005,]
 #                    0.005,
 #                    0.005,]
   domain: ["flight_phase",
            "single_support",]
 #            "single_support",
 #            "flight_phase"]
-  start_config: "running_config_slower.yaml"
-  warm_start_file: "results/running_config_slower_solution.yaml"
+  start_config: "running_config.yaml"
+  warm_start_file: "results/running_config_solution.yaml"
   viz: false
-  init_vel: 2.0 #3.0
+  init_vel: 3.0
