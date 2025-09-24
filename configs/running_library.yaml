@@ -1,0 +1,22 @@
+gait_lib:
+  num_gaits: 20
+  constraint_names: ["step_length",
+                     "arm_length",]
+#                      "domain_time",
+#                      "domain_time"]
+  change_directions: ["decrease",
+                      "decrease",]
+#                      "increase",
+#                      "decrease"]
+  change_amounts: [0.0355,
+                   0.005,]
+#                    0.005,
+#                    0.005,]
+  domain: ["flight_phase",
+           "single_support",]
+#            "single_support",
+#            "flight_phase"]
+  start_config: "running_config.yaml"
+  warm_start_file: "results/running_config_solution.yaml"
+  viz: false
+  init_vel: 3.0

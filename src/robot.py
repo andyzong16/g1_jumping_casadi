@@ -1,6 +1,6 @@
 import time
 import threading
-
+import logging
 import numpy as np
 import pinocchio as pin
 import pinocchio.casadi as cpin
@@ -8,6 +8,7 @@ from pinocchio.visualize import MeshcatVisualizer
 import subprocess
 import os
 
+logger = logging.getLogger(__name__)
 
 class Robot:
     """Robot model class for trajectory optimization using Pinocchio CasADi."""
@@ -105,12 +106,17 @@ class Robot:
                 print(f"Error creating meshcat visualizer: {e}")
                 print("Skipping visualization.")
                 return
-        
-        try:
-            self.viz.display(q)
-        except Exception as e:
-            print(f"Error displaying configuration: {e}")
-            print("Skipping visualization.")
+
+        self.viz.display(q)
+        # try:
+        #     if abs(1.0 - np.linalg.norm(q[3:7])) > 1e-2:
+        #         logger.warning(f"Un-normalized quaternion in display configuration... normalizing!")
+        #         # Normalize the quaternion
+        #         # q[3:7] = q[3:7]/np.linalg.norm(q[3:7])
+        #     self.viz.display(q)
+        # except Exception as e:
+        #     print(f"Error displaying configuration: {e}")
+        #     print("Skipping visualization.")
 
     def set_side_view(self, distance=3.0, height=1.0):
         """Set the camera to a side view angle.
@@ -293,7 +299,7 @@ class Robot:
     
 
     def display_trajectory(self, traj, dt):
-        """Use meshcat to plot a trajectory on loop."""
+        """Use meshcat to display a trajectory on loop."""
         stop_event = threading.Event()
 
         # Thread that waits for Enter key
@@ -306,6 +312,9 @@ class Robot:
         listener_thread.daemon = True
         listener_thread.start()
 
+        # if len(dt) != len(traj):
+        #     raise ValueError("dt must have same length as trajectory!")
+
         try:
             while not stop_event.is_set():
                 for i in range(traj.shape[1]):
@@ -313,7 +322,7 @@ class Robot:
                         break
                     q = traj[:self.nq, i]
                     self.display_configuration(q)
-                    time.sleep(3*dt)
+                    time.sleep(5*dt[i])
         except Exception as e:
             print(f"Error during trajectory visualization: {e}")
         finally:

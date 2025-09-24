@@ -57,6 +57,7 @@ class TrajectoryOptimizer:
 
         # Iterate through the domains
         for name, domain in hybrid_system.domains.items():
+            print(f"Setting up optimization for {name}...")
             start, stop = domain_node_ranges[name]
             N = stop - start
             force_dof = domain.force_dof
@@ -71,18 +72,35 @@ class TrajectoryOptimizer:
             X = self.variables[name][0]
             U = self.variables[name][1]
             S = self.variables[name][2]
+            
+            # Debug output
+            print(f"Domain '{name}' variables:")
+            print(f"  X shape: {X.shape} (states x nodes)")
+            print(f"  U shape: {U.shape} (inputs x nodes)")
+            print(f"  S shape: {S.shape if hasattr(S, 'shape') else 'scalar'} (aux vars)")
+            print(f"  aux_index: {domain.aux_index}")
+            print(f"  contact_frames: {domain.contact_frames}")
+            print(f"  force_dof: {force_dof}")
+            print(f"  Expected U size: nj_act({self.robot.nj_act}) + force_dof({force_dof})*contacts({len(domain.contact_frames)}) = {self.robot.nj_act + force_dof*len(domain.contact_frames)}")
 
             # Set the initial guess for the states
+            print(f"  Setting initial guess for {name}:")
             if domain.x_guess is not None:
+                print(f"    x_guess shape: {domain.x_guess.shape}")
                 if domain.x_guess.ndim > 1:
+                    print(f"    Using 2D x_guess directly")
                     self.opti.set_initial(X, domain.x_guess)
                 elif domain.x_guess.ndim == 1:
+                    print(f"    Broadcasting 1D x_guess to all {N} nodes")
                     for i in range(N):
                         self.opti.set_initial(X[:, i], domain.x_guess)
                 else:
                     raise ValueError("Invalid x_guess shape!")
+            else:
+                print(f"    No x_guess provided for {name}")
 
             # Set initial values for auxiliary variables
+            print(f"    aux_index: {domain.aux_index}")
             if domain.aux_index > 0:
                 S_init = np.zeros(domain.aux_index)
                 
@@ -120,8 +138,13 @@ class TrajectoryOptimizer:
                 
                 self.opti.set_initial(S, S_init)
 
+            # Print constraint/cost summary for this domain
+            total_constraints = len(domain.constraints)
+            total_costs = len(domain.costs)
+            print(f"  Domain summary: {total_constraints} constraints, {total_costs} costs")
+            
             # Iterate through the nodes for this domain
-            for i in range(*domain_node_ranges[name]):
+            for i in range(0, N): #range(*domain_node_ranges[name] - start):
                 # --------------------------------- #
                 # ---------- Constraints ---------- #
                 # --------------------------------- #
@@ -131,15 +154,19 @@ class TrajectoryOptimizer:
                 # Iterate through the constraints for this node
                 for constraint in constraints:
                     if constraint.get_constraint_type() == ConstraintType.DYNAMICS:
-                        if i < domain_node_ranges[name][1]-1:
+                        if i < N - 1:  # Use local domain size, not global ranges
                             self.opti.subject_to(
                                 constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(nstates)
                             )
                     elif constraint.get_constraint_type() == ConstraintType.ACCELERATIONS:
-                        if i < domain_node_ranges[name][1]-1:
+                        if i < N - 1:  # Use local domain size, not global ranges
                             self.opti.subject_to(
                                 constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(self.robot.nj_act)
                             )
+                    # TODO: Start by specifying the global position bc i know the original position
+                    # TODO: Add the ability to specify cross-node constraints so I can constrain
+                    #   the end of the swing phase position relative to the other foot position
+                    #   in the first node
                     elif constraint.get_constraint_type() == ConstraintType.STATE:
                         if constraint.is_equality:
                             lb, ub = constraint.get_bounds()
@@ -160,17 +187,28 @@ class TrajectoryOptimizer:
                                 self.opti.bounded(lb, constraint.evaluate(U[:, i]), ub)
                             )
                     elif constraint.get_constraint_type() == ConstraintType.AUXILIARY:
-                        #check 
-                        # if i == domain_node_ranges[name][0]:
-                            # Only set the auxiliary constraints once in a domain
-                        if constraint.is_equality:
-                            lb, ub = constraint.get_bounds()
-                            self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub))
+                        if hasattr(constraint, 'requires_prev_frame') and constraint.requires_prev_frame():
+                            if constraint.is_equality:
+                                lb, ub = constraint.get_bounds()
+                                self.opti.subject_to(
+                                    self.opti.bounded(lb, constraint.evaluate(X[:, i], U[:, i], S, i, X[:, 0]), ub))
+                            else:
+                                lb, ub = constraint.get_bounds()
+                                self.opti.subject_to(
+                                    self.opti.bounded(lb, constraint.evaluate(X[:, i], U[:, i], S, i, X[:, 0]), ub)
+                                )
                         else:
-                            lb, ub = constraint.get_bounds()
-                            self.opti.subject_to(
-                                self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub)
-                            )
+                            #check
+                            # if i == domain_node_ranges[name][0]:
+                                # Only set the auxiliary constraints once in a domain
+                            if constraint.is_equality:
+                                lb, ub = constraint.get_bounds()
+                                self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub))
+                            else:
+                                lb, ub = constraint.get_bounds()
+                                self.opti.subject_to(
+                                    self.opti.bounded(lb, constraint.evaluate(X[:,i],U[:, i],S,i), ub)
+                                )
                     else:
                         raise NotImplementedError
 
@@ -184,6 +222,7 @@ class TrajectoryOptimizer:
 
         # Iterate through the edges
         for name, edge in hybrid_system.edges.items():
+            print(f"Setting up edge {name}...")
             # --------------------------------- #
             # ---------- Constraints ---------- #
             # --------------------------------- #
@@ -193,14 +232,29 @@ class TrajectoryOptimizer:
 
             Xk = self.variables[prev_domain_name][0][:, -1]
             Uk = self.variables[prev_domain_name][1][:, -1]
-            Sk = self.variables[prev_domain_name][2][:, -1]
+            Sk = self.variables[prev_domain_name][2]  # S is a vector, not a matrix
             Xkp1 = self.variables[next_domain_name][0][:, 0]
+            
+            # Debug output for edge variables
+            print(f"Edge '{name}' ({prev_domain_name} -> {next_domain_name}):")
+            print(f"  Xk shape: {Xk.shape} (from {prev_domain_name} last node)")
+            print(f"  Uk shape: {Uk.shape} (from {prev_domain_name} last node)")  
+            print(f"  Sk shape: {Sk.shape if hasattr(Sk, 'shape') else 'scalar'} (from {prev_domain_name})")
+            print(f"  Xkp1 shape: {Xkp1.shape} (to {next_domain_name} first node)")
+            print(f"  Edge constraints: {len(edge.constraints)}")
+
+            if len(edge.constraints) == 0:
+                raise ValueError("No edge constraint found!")
 
             # Iterate through the constraints for this node
             for constraint in edge.constraints:
                 if constraint.get_constraint_type() == ConstraintType.DYNAMICS:
+                    print(f"Setting up edge constraint {constraint.name}...")
                     lb, ub = constraint.get_bounds()
-                    self.opti.subject_to(self.opti.bounded(lb, constraint.evaluate(Xk, Uk, Xkp1, Sk), ub))
+                    print(f"  Constraint bounds shape: {len(lb)} (lb), {len(ub)} (ub)")
+                    constraint_value = constraint.evaluate(Xk, Uk, Xkp1, Sk)
+                    print(f"  Constraint output dimensions: {constraint_value.shape if hasattr(constraint_value, 'shape') else 'scalar'}")
+                    self.opti.subject_to(self.opti.bounded(lb, constraint_value, ub))
                 else:
                     raise ValueError("Edge nodes only support dynamics constraints!")
 
@@ -210,15 +264,62 @@ class TrajectoryOptimizer:
         """Solve the optimization problem."""
         self.setup_problem(hybrid_system)
             
-        # Set solver options for better numerical stability
-        p_opts = {"expand": True}       # TODO: What does this do?
-        s_opts = {"max_iter": 3100,"constr_viol_tol": 1e-2}
+        # Set solver options for better numerical stability and debugging
+        p_opts = {"expand": True}
+        s_opts = {
+            "max_iter": 3100,
+            "constr_viol_tol": 1e-2,
+            # Add options to help with the restoration phase issue
+            "acceptable_tol": 1e-6,
+            "acceptable_constr_viol_tol": 1e-6,
+            # "mu_strategy": "adaptive",
+            # "nlp_scaling_method": "gradient-based",
+            # Enable more verbose output for debugging
+            # "print_level": 5,
+            # "print_frequency_iter": 1,
+            # "print_timing_statistics": "yes"
+        }
         self.opti.solver('ipopt', p_opts, s_opts)
-        
-        # Solve the problem
-        sol = self.opti.solve()
 
-        return self.parse_solution(hybrid_system, sol), sol.value(self.opti.f)
+        try:
+            # Solve the problem
+            sol = self.opti.solve()
+            return self.parse_solution(hybrid_system, sol), sol.value(self.opti.f)
+        except Exception as e:
+            print(f"\nOptimization failed with error: {e}")
+            
+            # Analyze constraint violations to help debug
+            print("\n" + "="*60)
+            print("CONSTRAINT VIOLATION ANALYSIS")
+            print("="*60)
+            self._analyze_constraint_violations(hybrid_system)
+            
+            # Try to return the most recent intermediate solution using opti.debug
+            print("\nAttempting to extract intermediate solution using opti.debug...")
+            try:
+                # Create a mock solution object with current values
+                class MockSolution:
+                    def __init__(self, opti_instance):
+                        self.opti = opti_instance
+                    
+                    def value(self, var):
+                        return self.opti.debug.value(var)
+                
+                mock_sol = MockSolution(self.opti)
+                intermediate_parsed = self.parse_solution(hybrid_system, mock_sol)
+                
+                # Try to get objective value, use inf if not available
+                try:
+                    cost = self.opti.debug.value(self.opti.f)
+                except:
+                    cost = float('inf')
+                
+                print(f"Successfully extracted intermediate solution with cost: {cost}")
+                return intermediate_parsed, cost
+                
+            except Exception as debug_e:
+                print(f"Could not extract intermediate solution: {debug_e}")
+                raise e  # Re-raise the original exception
 
     def solve_with_warm_start_file(self, hybrid_system, config, solution_file):
         """Solve the optimization problem with warm start file."""
@@ -693,6 +794,242 @@ class TrajectoryOptimizer:
         print(f"Total constraints: {total_constraints}")
         print(f"Equality constraints: {equality_constraints}")
         print(f"Inequality constraints: {inequality_constraints}")
+    
+    def _analyze_constraint_violations(self, hybrid_system):
+        """Analyze constraint violations to help debug optimization failures."""
+        violations = []
+        
+        # Get current variable values from debug
+        for domain_idx, domain_name in enumerate(hybrid_system.domains):
+            domain = hybrid_system.domains[domain_name]
+
+            if domain_name not in self.variables:
+                raise RuntimeError(f"Domain {domain_name} not in optimizer variables!")
+                
+            X, U, S = self.variables[domain_name]
+            X_val = self.opti.debug.value(X)
+            U_val = self.opti.debug.value(U)
+            S_val = self.opti.debug.value(S)
+
+            if isinstance(S_val, float):
+                S_val = [S_val]
+            
+            # Analyze domain constraints
+            for node_idx in range(X_val.shape[1]):
+                constraints = domain.get_constraints_for_node(node_idx)
+                for constraint in constraints:
+                    # Evaluate constraint at current values
+                    if constraint.get_constraint_type() == ConstraintType.DYNAMICS and node_idx < X_val.shape[1] - 1:
+                        # Create CasADi symbolic variables for function evaluation
+                        x_sym = ca.MX.sym('x', X_val.shape[0])
+                        u_sym = ca.MX.sym('u', U_val.shape[0]) 
+                        xnext_sym = ca.MX.sym('xnext', X_val.shape[0])
+                        s_sym = ca.MX.sym('s', len(S_val))
+                        
+                        # Create constraint function
+                        constraint_expr = constraint.evaluate(x_sym, u_sym, xnext_sym, s_sym)
+                        constraint_func = ca.Function('constraint', [x_sym, u_sym, xnext_sym, s_sym], [constraint_expr])
+                        
+                        # Evaluate with numpy values
+                        constraint_val = constraint_func(X_val[:, node_idx], U_val[:, node_idx], 
+                                                       X_val[:, node_idx + 1], S_val).full().flatten()
+                        expected_val = np.zeros(constraint_val.shape)
+                        violation = np.linalg.norm(constraint_val - expected_val)
+                        
+                    elif constraint.get_constraint_type() == ConstraintType.STATE:
+                        # Create CasADi symbolic variables for function evaluation
+                        x_sym = ca.MX.sym('x', X_val.shape[0])
+                        s_sym = ca.MX.sym('s', len(S_val))
+                        
+                        # Create constraint function
+                        constraint_expr = constraint.evaluate(x_sym, s_sym)
+                        constraint_func = ca.Function('constraint', [x_sym, s_sym], [constraint_expr])
+                        
+                        # Evaluate with numpy values
+                        constraint_val = constraint_func(X_val[:, node_idx], S_val).full().flatten()
+                        lb, ub = constraint.get_bounds()
+                        
+                        # Calculate violation for inequality constraints
+                        violation = 0.0
+                        constraint_val_flat = np.atleast_1d(constraint_val)
+                        lb_flat = np.atleast_1d(lb) if hasattr(lb, '__len__') else [lb] * len(constraint_val_flat)
+                        ub_flat = np.atleast_1d(ub) if hasattr(ub, '__len__') else [ub] * len(constraint_val_flat)
+                        
+                        for val, l, u in zip(constraint_val_flat, lb_flat, ub_flat):
+                            if val < l:
+                                violation += (l - val)**2
+                            elif val > u:
+                                violation += (val - u)**2
+                        violation = np.sqrt(violation)
+                        
+                    elif constraint.get_constraint_type() == ConstraintType.INPUT:
+                        # Create CasADi symbolic variables for function evaluation
+                        u_sym = ca.MX.sym('u', U_val.shape[0])
+                        
+                        # Create constraint function
+                        constraint_expr = constraint.evaluate(u_sym)
+                        constraint_func = ca.Function('constraint', [u_sym], [constraint_expr])
+                        
+                        # Evaluate with numpy values
+                        constraint_val = constraint_func(U_val[:, node_idx]).full().flatten()
+                        
+                        if constraint.is_equality:
+                            expected_val = constraint.get_bounds()[0]
+                            violation = np.linalg.norm(constraint_val - expected_val)
+                        else:
+                            lb, ub = constraint.get_bounds()
+                            violation = 0.0
+                            constraint_val_flat = np.atleast_1d(constraint_val)
+                            lb_flat = np.atleast_1d(lb) if hasattr(lb, '__len__') else [lb] * len(constraint_val_flat)
+                            ub_flat = np.atleast_1d(ub) if hasattr(ub, '__len__') else [ub] * len(constraint_val_flat)
+                            
+                            for val, l, u in zip(constraint_val_flat, lb_flat, ub_flat):
+                                if val < l:
+                                    violation += (l - val)**2
+                                elif val > u:
+                                    violation += (val - u)**2
+                            violation = np.sqrt(violation)
+                            
+                    elif constraint.get_constraint_type() == ConstraintType.AUXILIARY:
+                        # Create CasADi symbolic variables for function evaluation
+                        x_sym = ca.MX.sym('x', X_val.shape[0])
+                        u_sym = ca.MX.sym('u', U_val.shape[0])
+                        s_sym = ca.MX.sym('s', len(S_val))
+                        
+                        # Create constraint function - note: auxiliary constraints take node_idx as last parameter
+                        constraint_expr = constraint.evaluate(x_sym, u_sym, s_sym, node_idx)
+                        constraint_func = ca.Function('constraint', [x_sym, u_sym, s_sym], [constraint_expr])
+                        
+                        # Evaluate with numpy values
+                        constraint_val = constraint_func(X_val[:, node_idx], U_val[:, node_idx], S_val).full().flatten()
+                        lb, ub = constraint.get_bounds()
+                        
+                        violation = 0.0
+                        constraint_val_flat = np.atleast_1d(constraint_val)
+                        lb_flat = np.atleast_1d(lb) if hasattr(lb, '__len__') else [lb] * len(constraint_val_flat)
+                        ub_flat = np.atleast_1d(ub) if hasattr(ub, '__len__') else [ub] * len(constraint_val_flat)
+                        
+                        for val, l, u in zip(constraint_val_flat, lb_flat, ub_flat):
+                            if val < l:
+                                violation += (l - val)**2
+                            elif val > u:
+                                violation += (val - u)**2
+                        violation = np.sqrt(violation)
+                    else:
+                        continue
+
+                    print(f"violation([{node_idx}] {constraint.name}): {violation}")
+                        
+                    if violation > 1e-6:  # Only report significant violations
+                        violations.append({
+                            'domain': domain_name,
+                            'node': node_idx,
+                            'constraint': constraint.name,
+                            'type': constraint.get_constraint_type().value,
+                            'violation': violation,
+                            'is_equality': constraint.is_equality
+                        })
+            
+        # Analyze edge constraints
+        for edge_idx, edge_name in enumerate(hybrid_system.edges):
+            edge = hybrid_system.edges[edge_name]
+
+            to_domain = edge.to_domain
+            to_domain_name = to_domain.name
+
+            from_domain = edge.from_domain
+            from_domain_name = from_domain.name
+
+            if to_domain_name not in self.variables:
+                raise ValueError(f"to domain as part of edge {edge_name} not in optimizer variables!")
+
+            # From domain variables
+            X, U, S = self.variables[from_domain_name]
+            X_val = self.opti.debug.value(X)
+            U_val = self.opti.debug.value(U)
+            S_val = self.opti.debug.value(S)
+
+            if isinstance(S_val, float):
+                S_val = [S_val]
+
+            # To domain variables
+            X_to, U_to, S_to = self.variables[to_domain_name]
+            X_to_val = self.opti.debug.value(X_to)
+            S_to_val = self.opti.debug.value(S_to)
+
+            for constraint in edge.constraints:
+                # Create CasADi symbolic variables for function evaluation
+                x_sym = ca.MX.sym('x', X_val.shape[0])
+                u_sym = ca.MX.sym('u', U_val.shape[0])
+                xnext_sym = ca.MX.sym('xnext', X_to_val.shape[0])
+                s_sym = ca.MX.sym('s', len(S_val))
+
+                # Create constraint function
+                constraint_expr = constraint.evaluate(x_sym, u_sym, xnext_sym, s_sym)
+                constraint_func = ca.Function('constraint', [x_sym, u_sym, xnext_sym, s_sym], [constraint_expr])
+
+                # Edge constraints connect last state of from_domain to first state of to_domain
+                constraint_val = constraint_func(
+                    X_val[:, -1],  # Last state of from domain
+                    U_val[:, -1],  # Last input of from domain
+                    X_to_val[:, 0],  # First state of to domain
+                    S_val  # Parameters of from domain
+                ).full().flatten()
+
+                lb, ub = constraint.get_bounds()
+                violation = 0.0
+                constraint_val_flat = np.atleast_1d(constraint_val)
+                lb_flat = np.atleast_1d(lb) if hasattr(lb, '__len__') else [lb] * len(constraint_val_flat)
+                ub_flat = np.atleast_1d(ub) if hasattr(ub, '__len__') else [ub] * len(constraint_val_flat)
+
+                print(f"Edge name: {edge_name}")
+                for val, l, u in zip(constraint_val_flat, lb_flat, ub_flat):
+                    if val < l:
+                        violation += (l - val)**2
+                        print(f"lb violation: {(l - val)**2}")
+                    elif val > u:
+                        violation += (val - u)**2
+                        print(f"ub violation: {(val - u)**2}")
+                violation = np.sqrt(violation)
+
+                if violation > 1e-6:
+                    violations.append({
+                        'domain': f"{from_domain_name} -> {to_domain_name}",
+                        'node': 'edge',
+                        'constraint': constraint.name,
+                        'type': 'edge_dynamics',
+                        'violation': violation,
+                        'is_equality': constraint.is_equality
+                    })
+        
+        # Sort violations by magnitude (largest first)
+        violations.sort(key=lambda x: x['violation'], reverse=True)
+        
+        # Report the top violations
+        if not violations:
+            print("No significant constraint violations found (all violations < 1e-6)")
+        else:
+            print(f"Found {len(violations)} constraint violations > 1e-6")
+            print("\nTop 10 constraint violations:")
+            print("-" * 95)
+            print(f"{'Violation':<12} {'Domain':<35} {'Node':<8} {'Constraint':<25} {'Type':<15}")
+            print("-" * 95)
+            
+            for i, viol in enumerate(violations[:10]):
+                domain_str = viol['domain']
+                # Truncate domain string if too long, but keep the full info readable
+                if len(domain_str) > 35:
+                    # For edge constraints, try to fit better
+                    if ' -> ' in domain_str:
+                        parts = domain_str.split(' -> ')
+                        if len(parts[0]) + len(parts[1]) + 4 > 35:  # 4 for ' -> '
+                            domain_str = f"{parts[0][:15]} -> {parts[1][:15]}"
+                        
+                print(f"{viol['violation']:<12.2e} {domain_str:<35} {str(viol['node']):<8} "
+                      f"{viol['constraint']:<25} {viol['type']:<15}")
+                
+            if len(violations) > 10:
+                print(f"\n... and {len(violations) - 10} more violations")
     
     def _get_constraint_active_nodes(self, domain, constraint) -> List[int]:
         """Get the list of nodes where a constraint is active."""

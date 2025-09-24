@@ -1,5 +1,6 @@
 import os
 import numpy as np
+import logging
 import argparse
 from src.g1_robot import G1Robot
 from src.optimizer import TrajectoryOptimizer
@@ -7,6 +8,13 @@ from src.trajectory_manager import TrajectoryManager
 import pinocchio as pin
 from src.hybrid_systems.config_parser import ConfigParser
 
+logger = logging.getLogger(__name__)
+
+def verify_solution(sol):
+    for domain in sol:
+        if abs(np.linalg.norm(sol[domain]['x'][3:7]) - 1.0) > 1e-4:
+            logger.warning("Solution created with un-normalized quaternion!")
+            break
 
 def main():
     """Example using config file to create hybrid system."""
@@ -45,6 +53,7 @@ def main():
 
     # Get relabel matrix from G1Robot
     R = g1.get_relabel_matrix()
+    I = np.eye(R.shape[0], R.shape[1])
     
     frame_id = g1.get_frame_id("left_hand_palm_joint")
     pin.forwardKinematics(g1.model, g1.data, q0)
@@ -66,13 +75,11 @@ def main():
     config_parser = ConfigParser(g1)
     config = config_parser.load_config(config_path)
     
-    # Add relabel matrix to the edge configuration
-    if 'edges' in config and len(config['edges']) > 0:
-        config['edges'][0]['relabel_matrix'] = R.tolist()
-    
     # Create hybrid system with modified config
     hybrid_system_list = config_parser.create_hybrid_system_from_config(
-        config, relabel_matrix={"impact": R}
+        # TODO: Make this work for different edges.
+        #   This should probably be read in from the yaml.
+        config, relabel_matrix={"impact": R, "take_off": I},
     )
 
     # Create optimizer and solve
@@ -97,24 +104,26 @@ def main():
     optimization_settings = config.get('optimization', {})
     initial_guess_file = optimization_settings.get('initial_guess_file', None)
     method = None
-    if initial_guess_file and config.get('domain').get("fine_nodes", None) is not None:
+    has_fine_nodes = any(domain.get("fine_nodes", None) is not None for domain in config['domains'])
+    if initial_guess_file and has_fine_nodes:
         method = "loaded_warm_start_fine"
     elif initial_guess_file:
         method = 'loaded_warm_start'
-    elif config.get('domain').get("fine_nodes", None) is not None:
+    elif has_fine_nodes:
         method = 'warm_start'
     else:
         method = 'standard'
     print(f"Method: {method}")
 
     # Solve based on optimization method
+    yaml_solution_path = f"results/{config_name}_solution.yaml"
     traj_manager = TrajectoryManager(g1)
     if method == "loaded_warm_start_fine":
         sol, cost = opti.solve_with_warm_start_file_fine(
             hybrid_system_list, config, initial_guess_file)
         traj_manager.export_trajectory(
             sol, hybrid_system_list[1], g1,
-            f"results/{config_name}_solution.yaml"
+            yaml_solution_path
         )
     elif method == 'loaded_warm_start':
         print("\n=== Using Warm-Start from File ===")
@@ -122,7 +131,7 @@ def main():
             hybrid_system_list[0], config, initial_guess_file)
         traj_manager.export_trajectory(
             sol, hybrid_system_list[0], g1,
-            f"results/{config_name}_solution.yaml"
+            yaml_solution_path
         )
     
     elif method == 'warm_start':
@@ -130,17 +139,19 @@ def main():
         sol, cost = opti.solve_with_warm_start(hybrid_system_list)
         traj_manager.export_trajectory(
             sol, hybrid_system_list[1], g1,
-            f"results/{config_name}_solution.yaml"
+            yaml_solution_path
         )
     else:  # standard
         print("\n=== Using Standard Optimization ===")
         sol, cost = opti.solve(hybrid_system_list[0])
         traj_manager.export_trajectory(
             sol, hybrid_system_list[0], g1,
-            f"results/{config_name}_solution.yaml"
+            yaml_solution_path
         )
     print("\nOptimization completed!")
     print(f"Cost: {cost}")
+
+    verify_solution(sol)
 
     # traj_manager.visualize_trajectory(sol, save_path=f"results/{config_name}_solution.png")
 
@@ -158,7 +169,12 @@ def main():
     
     print(f"Raw solution exported to {solution_path}")
 
-    # 3D visualization for each domain
+    # Combine all domain trajectories for unified visualization
+    combined_trajectory = []
+    combined_dt = []
+    total_time = 0.0
+    
+    print("\n=== Combining Domain Trajectories ===")
     for domain_name, domain_data in sol.items():
         N = domain_data['x'].shape[1]
         # Extract time from auxiliary variables (first element is time T)
@@ -167,48 +183,62 @@ def main():
             time_value = float(S[0])
         else:
             time_value = float(S)
-        dt = time_value / N
-        print(f"Domain {domain_name}: {N} nodes, dt={dt:.3f}s")
+        dt_domain = time_value / N
+        total_time += time_value
+        print(f"Domain {domain_name}: {N} nodes, dt={dt_domain:.3f}s, domain_time={time_value:.3f}s")
 
-        # Check if this is a stair configuration and add stair box visualization
-        if "stair" in config_path.lower():
-            print(
-                "Detected stair configuration - adding stair box "
-                "visualization"
-            )
-            # Initialize visualizer first
-            g1.display_configuration(domain_data['x'][:g1.nq, 0])
+        # Add this domain's trajectory to the combined list
+        for i in range(N):
+            combined_trajectory.append(domain_data['x'][:, i])
+            combined_dt.append(dt_domain)
+    
+    # Convert to numpy array
+    combined_trajectory = np.column_stack(combined_trajectory)
+    total_nodes = combined_trajectory.shape[1]
+    average_dt = total_time / total_nodes
+    
+    print(f"\nCombined trajectory: {total_nodes} total nodes, avg_dt={average_dt:.3f}s, total_time={total_time:.3f}s")
+
+    # Check if this is a stair configuration and add stair box visualization
+    if "stair" in config_path.lower():
+        print(
+            "Detected stair configuration - adding stair box "
+            "visualization"
+        )
+        # Initialize visualizer with first configuration
+        g1.display_configuration(combined_trajectory[:g1.nq, 0])
+        
+        # Get stair configuration
+        stair_config = config.get('stair_config', None)
+        stair_height = 0.15  # Default fallback
+        
+        if stair_config is not None:
+            stair_height = stair_config.get('step_height', stair_height)
+            print(f"Using stair config: step_height={stair_height}")
             
-            # Get stair configuration
-            stair_config = config.get('stair_config', None)
-            stair_height = 0.15  # Default fallback
+            # For downstair configurations, use negative height
+            if "downstair" in config_path.lower():
+                stair_height = -abs(stair_height)
+                print(f"Downstair detected, using negative height: {stair_height}")
             
-            if stair_config is not None:
-                stair_height = stair_config.get('step_height', stair_height)
-                print(f"Using stair config: step_height={stair_height}")
-                
-                # For downstair configurations, use negative height
-                if "downstair" in config_path.lower():
-                    stair_height = -abs(stair_height)
-                    print(f"Downstair detected, using negative height: {stair_height}")
-                
-                # Pass the full stair configuration for flexible positioning
-                g1.add_three_stair_boxes(stair_height=stair_height, stair_config=stair_config)
-            else:
-                print(f"Using default stair height: {stair_height}")
-                g1.add_three_stair_boxes(stair_height=stair_height)
+            # Pass the full stair configuration for flexible positioning
+            g1.add_three_stair_boxes(stair_height=stair_height, stair_config=stair_config)
+        else:
+            print(f"Using default stair height: {stair_height}")
+            g1.add_three_stair_boxes(stair_height=stair_height)
+    else:
+        # Initialize visualizer with first configuration
+        g1.display_configuration(combined_trajectory[:g1.nq, 0])
 
-        # Display the trajectory
-        g1.display_trajectory(domain_data['x'], dt)
+    # Plot the trajectories
+    save_path = repo_root + "/results/"
+    traj_manager.plot_from_yaml(repo_root + "/" + yaml_solution_path, hybrid_system_list[0].domain_sequence, save_path)
 
-        # Optionally save the animation to a video file
-        # Uncomment the following lines to save the animation:
-        g1.save_trajectory_animation(
-            domain_data['x'], dt, "stair_climbing.mp4"
-        )  # Auto FPS
-        # g1.save_trajectory_animation(
-        #     domain_data['x'], dt, "stair_climbing.mp4", fps=30
-        # )  # Custom FPS
+    # Display the combined trajectory
+    print("\nDisplaying combined trajectory for all domains...")
+    g1.display_trajectory(combined_trajectory, combined_dt)
+
+    # TODO: Save a video of the trajectory display
 
 
 if __name__ == "__main__":

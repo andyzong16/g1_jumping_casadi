@@ -86,9 +86,9 @@ def main():
     print(f"Successfully loaded trajectory from {args.solution_path}")
 
 
-    # ------------------------------------------ #
+    # ---------------------------------------- #
     # ---------- Display Trajectory ---------- #
-    # ------------------------------------------ #
+    # ---------------------------------------- #
     for domain_name, domain_data in trajectory_data.items():
         N = domain_data['x'].shape[1]
         
@@ -100,7 +100,8 @@ def main():
         else:
             time_value = float(S)
         dt = time_value / N
-        
+
+        dt_vec = np.ones(N) *dt
         print(f"Domain {domain_name}: {N} nodes, dt={dt:.6f}s, total_time={time_value:.6f}s")
         
         # Initialize visualizer
@@ -113,7 +114,7 @@ def main():
 
         # Display the trajectory
         print("Displaying trajectory...")
-        g1.display_trajectory(domain_data['x'], dt)
+        g1.display_trajectory(domain_data['x'], dt_vec)
 
         # Optionally save the animation to a video file
         if args.save_video:

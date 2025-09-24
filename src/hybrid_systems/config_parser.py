@@ -5,6 +5,7 @@ from pathlib import Path
 import inspect
 import functools
 
+from src.constraints.dynamics.take_off import TakeOff
 from src.hybrid_systems.hybrid_systems import Domain, Edge, HybridSystem
 from src.robot import Robot
 
@@ -98,28 +99,10 @@ class ConfigParser:
     
     def create_domain_from_config(self, config: Dict,
                                  domain_type: str = "coarse",
-                                 desired_pos: Dict[str, np.ndarray] = None,
-                                 desired_ori: Dict[str, np.ndarray] = None) -> Domain:
+                                 domain_index: int = 0) -> Domain:
         """Create a domain from configuration."""
-        domain_config = config['domain']
+        domain_config = config['domains'][domain_index]
         
-        config_desired_pos = domain_config.get('desired_pos', {})
-        if desired_pos is None:
-            desired_pos = config_desired_pos
-        else:
-            desired_pos = {**config_desired_pos, **desired_pos}
-        
-        config_desired_ori = domain_config.get('desired_ori', {})
-        if desired_ori is None:
-            desired_ori = config_desired_ori
-        else:
-            desired_ori = {**config_desired_ori, **desired_ori}
-        
-        if len(desired_pos) != len(domain_config['contact_frames']):
-            raise ValueError("Length of desired_pos must match length of contact_frames")
-        
-        if len(desired_ori) != len(domain_config['contact_frames']):
-            raise ValueError("Length of desired_ori must match length of contact_frames")
         
         reference = domain_config.get('reference', {})
         x0_list = reference.get('initial_guess', [])
@@ -181,7 +164,7 @@ class ConfigParser:
         for constraint_config in domain_config.get('constraints', []):
             if constraint_config.get('enabled', True):
                 constraint = self._create_constraint_from_config(
-                    constraint_config, domain, x0, desired_pos, desired_ori, reference
+                    constraint_config, domain, x0, reference
                 )
                 if constraint:
                     active_nodes_spec = constraint_config.get('active_nodes', 'all')
@@ -216,6 +199,7 @@ class ConfigParser:
         
         if edge_config.get('type') == 'impact':
             relaxation = edge_config.get('relaxation') if 'relaxation' in edge_config else 0.0
+            use_velocity = edge_config.get('use_velocity')
             impact_constraint = DiscreteMap(
                 name="impact",
                 robot=from_domain.robot,
@@ -223,29 +207,41 @@ class ConfigParser:
                 relaxation=relaxation,
                 relabel_matrix=edge_config.get('relabel_matrix'),
                 index_key=from_domain.index_key,
-                contact_frames=to_domain.contact_frames
+                contact_frames=to_domain.contact_frames,
+                use_velocity=use_velocity,
             )
             edge.add_constraint(impact_constraint)
-        
+        elif edge_config.get('type') == 'take_off':
+            relaxation = edge_config.get('relaxation') if 'relaxation' in edge_config else 0.0
+            take_off_constraint = TakeOff(
+                name="take_off",
+                robot=from_domain.robot,
+                relaxation=relaxation,
+                relabel_matrix=edge_config.get('relabel_matrix'),
+                index_key=from_domain.index_key,
+            )
+            edge.add_constraint(take_off_constraint)
+        else:
+            raise ValueError("Edge type does not match any options!")
         return edge
     
     def create_hybrid_system_from_config(self, config: Dict, 
-                                        relabel_matrix: Dict[str, np.ndarray] = None,
-                                        desired_pos: Dict[str, np.ndarray] = None,
-                                        desired_ori: Dict[str, np.ndarray] = None) -> list[HybridSystem]:
+                                        relabel_matrix: Dict[str, np.ndarray] = None) -> list[HybridSystem]:
         """Create a complete hybrid system from configuration."""
         domain_type = "coarse"
 
         hybrid_system_coarse = HybridSystem()
 
         domains = {}
-        domain = self.create_domain_from_config(config, domain_type, desired_pos, desired_ori)
-        domains[domain.name] = domain
-        hybrid_system_coarse.add_domain(domain)
+        # Create domains from the list
+        for i, domain_config in enumerate(config['domains']):
+            domain = self.create_domain_from_config(config, domain_type, i)
+            domains[domain.name] = domain
+            hybrid_system_coarse.add_domain(domain)
         
         for edge_config in config.get('edges', []):
             if edge_config.get('enabled', True):
-                edge_config['relabel_matrix'] = relabel_matrix[edge_config['name']]
+                edge_config['relabel_matrix'] = relabel_matrix[edge_config['type']]
                 edge = self.create_edge_from_config(edge_config, domains)
                 hybrid_system_coarse.add_edge(edge)
         
@@ -255,15 +251,21 @@ class ConfigParser:
         if domain_sequence:
             hybrid_system_coarse.set_domain_sequence(domain_sequence)
 
-        if config.get('domain').get("fine_nodes", None) is not None:
+        # Check if any domain has fine_nodes defined
+        has_fine_nodes = any(domain_config.get("fine_nodes", None) is not None 
+                           for domain_config in config['domains'])
+        
+        if has_fine_nodes:
             domain_type = "fine"
 
             hybrid_system_fine = HybridSystem()
 
             domains = {}
-            domain = self.create_domain_from_config(config, domain_type, desired_pos, desired_ori)
-            domains[domain.name] = domain
-            hybrid_system_fine.add_domain(domain)
+            # Create fine domains from the list
+            for i, domain_config in enumerate(config['domains']):
+                domain = self.create_domain_from_config(config, domain_type, i)
+                domains[domain.name] = domain
+                hybrid_system_fine.add_domain(domain)
 
             for edge_config in config.get('edges', []):
                 if edge_config.get('enabled', True):
@@ -284,8 +286,6 @@ class ConfigParser:
     
     def _create_constraint_from_config(self, constraint_config: Dict, 
                                       domain: Domain, x0: np.ndarray, 
-                                      desired_pos: Dict[str, np.ndarray] = None,
-                                      desired_ori: Dict[str, np.ndarray] = None,
                                       reference: Dict = None):
         """Create a constraint from configuration."""
         constraint_type = constraint_config['type']
@@ -302,8 +302,6 @@ class ConfigParser:
             config=resolved_config, 
             domain=domain, 
             x0=x0, 
-            desired_pos=desired_pos, 
-            desired_ori=desired_ori,
             reference=reference
         )
     
@@ -468,10 +466,8 @@ class ConfigParser:
 
 
 def create_hybrid_system_from_config_file(config_path: Union[str, Path], 
-                                         robot: Robot, x0: np.ndarray, 
-                                         desired_pos: Dict[str, np.ndarray] = None,
-                                         desired_ori: Dict[str, np.ndarray] = None) -> HybridSystem:
+                                         robot: Robot, x0: np.ndarray) -> HybridSystem:
     """Convenience function to create hybrid system from config file."""
     parser = ConfigParser(robot)
     config = parser.load_config(config_path)
-    return parser.create_hybrid_system_from_config(config, x0, desired_pos, desired_ori) 
+    return parser.create_hybrid_system_from_config(config) 

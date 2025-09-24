@@ -10,7 +10,7 @@ from src.utils.math import quat_from_euler_xyz, euler_xyz_from_quat
 class DiscreteMap(Constraint):
     def __init__(self, name: str, robot: Robot, frame: str, relaxation: float,
                  relabel_matrix: np.ndarray, index_key: Dict, 
-                 contact_frames: List[str] = None):
+                 contact_frames: List[str] = None, use_velocity: bool = True):
         if relaxation < 0:
             raise ValueError("Relaxation must be positive!")
         lb = -relaxation*np.ones(robot.nv + robot.nj_act + 3)
@@ -28,6 +28,9 @@ class DiscreteMap(Constraint):
         self.robot = robot
         self.frame = frame
         self.index_key = index_key
+
+        self.use_velocity = use_velocity
+
         # Use provided contact_frames or default to the single frame
         if contact_frames is not None:
             self.contact_frames = contact_frames
@@ -93,6 +96,14 @@ class DiscreteMap(Constraint):
         vel_err = (dq_post- vn)
 
         vel_err[2] *= 0.0
+        # vel_err[0] *= 0.0
+        # vel_err[3:] *= 0.0
+        vel_err[6:] *= 0.0
+
+        # vel_err[6:18] *= 0.0
+
+        if not self.use_velocity:
+            vel_err *= 0.0
 
         self.constraint = ca.Function("disc_map", [q, v, qn, vn], [pos_err, vel_err], ["q", "v", "qn", "vn"],
                                         ["q_err", "dq_err"])

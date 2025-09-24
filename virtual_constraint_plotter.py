@@ -13,88 +13,131 @@ from src.hybrid_systems.config_parser import ConfigParser
 from src.utils.math import matrix_to_rpy_numeric
 import pinocchio as pin
 
-def load_yaml_solution(yaml_path, config):
-    """Load solution data from YAML file."""
+def load_yaml_solution(yaml_path, domain_sequence):
+    """Load solution data from YAML file (multi-domain support)."""
     with open(yaml_path, 'r') as file:
-        data = yaml.safe_load(file)
+        all_data = yaml.safe_load(file)
     
-    data = data[config['domain']['name']]
-    # Extract key data
-    T = data['T'][0]  # Duration
-    bezier_coeffs = np.array(data['bezier_coeffs'])
+    # Collect data from all domains in sequence
+    all_solutions = {}
+    total_time = 0
     
-    # Get spline order from metadata if available, otherwise use default
-    spline_order = data.get('spline_order', 5)  # Default Bezier degree
-    
-    # Extract trajectory data
-    q_data = data['q']
-    v_data = data['v']
-    
-    # Convert to numpy arrays
-    num_nodes = len(q_data)
-    
-    # For G1 robot: 7 floating base + 21 actuated joints = 28 total
-    floating_base_size = 7  # 3 pos + 4 quat for floating base
-    vel_floating_base_size = 6  # 6 for floating base
-    num_joints = 21  # G1 has 21 actuated joints
-    
-    q_traj = np.zeros((num_joints, num_nodes))
-    v_traj = np.zeros((num_joints, num_nodes))
-    
-    # Extract only actuated joint data (skip floating base)
-    for i in range(num_nodes):
-        # Skip floating base, take only actuated joints
-        start_idx = floating_base_size
-        end_idx = floating_base_size + num_joints
-        q_traj[:, i] = q_data[i][start_idx:end_idx]
+    for domain_name in domain_sequence:
+        if domain_name not in all_data:
+            raise ValueError(f"Domain '{domain_name}' not found in solution file. Available domains: {list(all_data.keys())}")
+            
+        data = all_data[domain_name]
+        
+        # Extract key data
+        T = data['T'][0]  # Duration
+        bezier_coeffs = np.array(data['bezier_coeffs']) if 'bezier_coeffs' in data else None
+        
+        # Get spline order from metadata if available, otherwise use default
+        spline_order = data.get('spline_order', 5)  # Default Bezier degree
+        
+        # Extract trajectory data
+        q_data = data['q']
+        v_data = data['v']
+        
+        # Convert to numpy arrays
+        num_nodes = len(q_data)
+        
+        # For G1 robot: 7 floating base + 21 actuated joints = 28 total
+        floating_base_size = 7  # 3 pos + 4 quat for floating base
+        vel_floating_base_size = 6  # 6 for floating base
+        num_joints = 21  # G1 has 21 actuated joints
+        
+        q_traj = np.zeros((num_joints, num_nodes))
+        v_traj = np.zeros((num_joints, num_nodes))
+        
+        # Extract only actuated joint data (skip floating base)
+        for i in range(num_nodes):
+            # Skip floating base, take only actuated joints
+            start_idx = floating_base_size
+            end_idx = floating_base_size + num_joints
+            q_traj[:, i] = q_data[i][start_idx:end_idx]
 
-        vel_start_idx = vel_floating_base_size
-        vel_end_idx = vel_floating_base_size + num_joints
-        v_traj[:, i] = v_data[i][vel_start_idx:vel_end_idx]
+            vel_start_idx = vel_floating_base_size
+            vel_end_idx = vel_floating_base_size + num_joints
+            v_traj[:, i] = v_data[i][vel_start_idx:vel_end_idx]
+        
+        # Create solution dictionary for this domain
+        domain_solution = {
+            'T': T,
+            'bezier_coeffs': bezier_coeffs,
+            'spline_order': spline_order,
+            'q_traj': q_traj,
+            'v_traj': v_traj,
+            'num_nodes': num_nodes,
+            'num_joints': num_joints,
+            'q_data': q_data,  # Keep full data for constraint evaluation
+            'v_data': v_data,
+            'start_time': total_time,
+            'end_time': total_time + T
+        }
+        
+        all_solutions[domain_name] = domain_solution
+        total_time += T
     
-    # Create solution dictionary similar to NPZ format
-    solution = {
-        'T': T,
-        'bezier_coeffs': bezier_coeffs,
-        'spline_order': spline_order,
-        'q_traj': q_traj,
-        'v_traj': v_traj,
-        'num_nodes': num_nodes,
-        'num_joints': num_joints
-    }
-    
-    return solution
+    return all_solutions, total_time
 
 
 def load_config_file(config_path):
-    """Load configuration file to get mixed virtual constraint settings."""
+    """Load configuration file to get mixed virtual constraint settings and domain sequence."""
     with open(config_path, 'r') as file:
         config = yaml.safe_load(file)
 
-    # Find mixed virtual constraint configuration
-    mixed_constraint_config = None
-    for constraint in config['domain']['constraints']:
-        if constraint.get('type') == 'mixed_virtual_constraint':
-            mixed_constraint_config = constraint
-            break
+    # Get domain sequence from hybrid_system
+    if 'hybrid_system' not in config or 'domain_sequence' not in config['hybrid_system']:
+        raise ValueError("Config must contain 'hybrid_system.domain_sequence'")
+    
+    domain_sequence = config['hybrid_system']['domain_sequence']
 
-    if not mixed_constraint_config:
-        raise ValueError("No mixed virtual constraint found in config file")
+    # Find mixed virtual constraint configurations for each domain
+    mixed_constraint_configs = {}
+    
+    for domain_name in domain_sequence:
+        mixed_constraint_config = None
 
-    return mixed_constraint_config
+        domain_config = {}
+        for temp_dc in config['domains']:
+            if domain_name == temp_dc['name']:
+                domain_config = temp_dc
+                continue
+
+        for constraint in domain_config.get('constraints', []):
+            if constraint.get('type') == 'mixed_virtual_constraint':
+                mixed_constraint_config = constraint
+                break
+        
+        if mixed_constraint_config:
+            mixed_constraint_configs[domain_name] = mixed_constraint_config
+        else:
+            print(f"Warning: No mixed virtual constraint found for domain '{domain_name}'")
+
+    if not mixed_constraint_configs:
+        raise ValueError("No mixed virtual constraints found in any domain")
+
+    return mixed_constraint_configs, domain_sequence
 
 
 def create_mixed_virtual_constraint_from_config(robot, config_path):
     """Create mixed virtual constraint using configuration from config file."""
     # Load config
-    mixed_constraint_config = load_config_file(config_path)
+    mixed_constraint_configs, domain_sequence = load_config_file(config_path)
+    
+    # For now, use the first domain that has a mixed virtual constraint
+    # TODO: Could be extended to handle different constraints per domain
+    first_domain = next(iter(mixed_constraint_configs.keys()))
+    mixed_constraint_config = mixed_constraint_configs[first_domain]
     
     # Extract parameters
     constraint_specs = mixed_constraint_config.get('constraint_specs', [])
     bezier_degree = mixed_constraint_config.get('bezier_degree', 5)
     enforce_velocity = mixed_constraint_config.get('enforce_velocity', True)
-    stance_foot_frame = mixed_constraint_config.get('stance_foot_frame', 'right_foot_middle')
-    
+    frame = mixed_constraint_config.get('frame')
+    ref_frame_type = mixed_constraint_config.get('reference_frame_type')
+
     # Process constraint specs to convert joint names to indices (same logic as registry)
     processed_specs = []
     for spec in constraint_specs:
@@ -118,7 +161,7 @@ def create_mixed_virtual_constraint_from_config(robot, config_path):
                 processed_spec["indices"] = joint_indices
                 del processed_spec["joint_names"]  # Remove joint_names from processed spec
             elif "indices" in spec:
-                # Keep existing indices format for backward compatibility
+                # Keep existing indices format
                 pass
             else:
                 print("Warning: Joint constraint must specify either 'joint_names' or 'indices'")
@@ -148,10 +191,11 @@ def create_mixed_virtual_constraint_from_config(robot, config_path):
         robot=robot,
         index_key=index_key,
         constraint_specs=processed_specs,
-        stance_foot_frame=stance_foot_frame,
         bezier_degree=bezier_degree,
-        enforce_velocity=enforce_velocity
-    ), processed_specs
+        enforce_velocity=enforce_velocity,
+        reference_frame_type = ref_frame_type,
+        frame = frame,
+    ), processed_specs, domain_sequence
 
 
 def fit_bezier_to_trajectory(trajectory, times, degree=5):
@@ -316,48 +360,58 @@ def main():
         print(f"Config file {args.config_path} not found!")
         return
     
-    print("=== Loading YAML Solution ===")
-    solution = load_yaml_solution(args.solution_path, config)
-    
     print("=== Loading Config ===")
-    mixed_constraint, constraint_specs = create_mixed_virtual_constraint_from_config(
+    mixed_constraint, constraint_specs, domain_sequence = create_mixed_virtual_constraint_from_config(
         g1, args.config_path
     )
     
-    # Extract data
-    T = solution['T']
-    bezier_coeffs = solution['bezier_coeffs']
-    spline_order = solution['spline_order']
-    num_nodes = solution['num_nodes']
-    num_joints = solution['num_joints']
+    print("=== Loading YAML Solution ===")
+    all_solutions, total_time = load_yaml_solution(args.solution_path, domain_sequence)
     
-    print(f"Trajectory duration: {T:.3f}s")
-    print(f"Number of nodes: {num_nodes}")
-    print(f"Number of joints: {num_joints}")
-    print(f"Bezier degree: {spline_order}")
+    print(f"Total trajectory duration: {total_time:.3f}s")
+    print(f"Domain sequence: {domain_sequence}")
     print(f"Mixed constraint specs: {constraint_specs}")
     
-    # Create time array
-    node_idx = np.arange(num_nodes)
-    times = node_idx / (num_nodes - 1) * T
+    # Concatenate all trajectory data across domains
+    all_q_full_data = []
+    all_v_full_data = []
+    all_times = []
+    current_time = 0
+
+    # Get traj data from the domains
+    for domain_name in domain_sequence:
+        domain_solution = all_solutions[domain_name]
+        T = domain_solution['T']
+        num_nodes = domain_solution['num_nodes']
+        
+        # Create time array for this domain
+        domain_times = np.linspace(current_time, current_time + T, num_nodes)
+        all_times.extend(domain_times)
+        
+        # Add trajectory data
+        for key in sorted(domain_solution['q_data'].keys()):
+            all_q_full_data.append(domain_solution['q_data'][key])
+            all_v_full_data.append(domain_solution['v_data'][key])
+        
+        current_time += T
     
-    # Evaluate mixed constraints for each node
+    total_nodes = len(all_q_full_data)
+    all_times = np.array(all_times)
+    
+    print(f"Total nodes across all domains: {total_nodes}")
+    
+    # Evaluate mixed constraints for each node across all domains
     print("\n=== Evaluating Mixed Constraints ===")
     mixed_constraint_traj = []
     mixed_constraint_vel_traj = []
     mixed_constraint_names = []
-    
-    # Load full trajectory data for constraint evaluation
-    with open(args.solution_path, 'r') as file:
-        full_data = yaml.safe_load(file)
-    full_data = full_data[config["domain"]["name"]]
-    
-    q_full_data = full_data['q']
-    v_full_data = full_data['v']
-    
-    for i in range(num_nodes):
-        q_full = np.array(q_full_data[i])
-        v_full = np.array(v_full_data[i])
+
+    # ------------------------- #
+    # ------- Kinematics ------ #
+    # ------------------------- #
+    for i in range(total_nodes):
+        q_full = np.array(all_q_full_data[i])
+        v_full = np.array(all_v_full_data[i])
         
         config_vals, vel_vals, constraint_names = evaluate_mixed_constraints(
             g1, q_full, v_full, constraint_specs
@@ -379,12 +433,10 @@ def main():
     print(f"Number of mixed constraints vel: {n_mixed_constraints_vel}")
     print(f"Constraint names: {mixed_constraint_names}")
     
-    
-    # Reshape coefficients for plotting
-    control_points = bezier_coeffs.reshape((n_mixed_constraints, spline_order + 1))
-    
     # Create plots
     print("\n=== Creating Plots ===")
+    
+    # Colors will be automatically assigned by matplotlib for each domain
     
     # Configuration comparison plot for mixed constraints
     n_cols = min(4, n_mixed_constraints)
@@ -395,27 +447,52 @@ def main():
         axes = [axes] if n_cols == 1 else axes
     else:
         axes = axes.flatten()
-    
+
+    # ------------------------- #
+    # ----- Bezier Curves ----- #
+    # ------------------------- #
     for j in range(n_mixed_constraints):
         ax = axes[j]
         ax.plot(
-            times, mixed_constraint_traj[j, :], 'ko-',
+            all_times, mixed_constraint_traj[j, :], 'ko-',
             markersize=4, label='Original Trajectory', alpha=0.7
         )
         
-        # Evaluate Bezier curve at fine grid
-        t_fine = np.linspace(0, T, 200)
-        t_norm_fine = t_fine / T
-        bezier_values = []
-        
-        for t in t_norm_fine:
-            val = 0.0
-            for i, cp in enumerate(control_points[j, :]):
-                binom = math.comb(spline_order, i)
-                val += cp * binom * (t**i) * ((1-t)**(spline_order-i))
-            bezier_values.append(val)
-        
-        ax.plot(t_fine, bezier_values, 'b-', label='Bezier Fit')
+        # Add vertical lines to show domain transitions
+        current_time = 0
+        for domain_name in domain_sequence[:-1]:  # Skip last domain to avoid line at end
+            current_time += all_solutions[domain_name]['T']
+            ax.axvline(x=current_time, color='r', linestyle='--', alpha=0.5)
+
+        current_time = 0
+        for domain_name in domain_sequence:
+            domain_solution = all_solutions[domain_name]
+            domain_bezier_coeffs = domain_solution['bezier_coeffs']
+            spline_order = domain_solution['spline_order']
+
+            # Reshape coefficients for plotting (if available)
+            if len(domain_bezier_coeffs) == 0:
+                raise ValueError("No Bezier coefficients found!")
+
+            control_points = domain_bezier_coeffs.reshape((n_mixed_constraints, spline_order + 1))
+
+            # Evaluate Bezier curve at fine grid (if coefficients available)
+            domain_time = all_solutions[domain_name]['T']
+            if len(domain_bezier_coeffs) > 0:
+                t_fine = np.linspace(current_time, current_time + domain_time, 200)
+                t_norm_fine = (t_fine - current_time) / domain_time
+                bezier_values = []
+
+                for t in t_norm_fine:
+                    val = 0.0
+                    for i, cp in enumerate(control_points[j, :]):
+                        binom = math.comb(spline_order, i)
+                        val += cp * binom * (t**i) * ((1-t)**(spline_order-i))
+                    bezier_values.append(val)
+
+                ax.plot(t_fine, bezier_values, '-', label=domain_name)
+            current_time += all_solutions[domain_name]['T']
+
         ax.set_title(f'{mixed_constraint_names[j]}')
         ax.set_xlabel('Time (s)')
         ax.set_ylabel('Value')
@@ -449,9 +526,15 @@ def main():
     for j in range(n_mixed_constraints_vel):
         ax = axes[j]
         ax.plot(
-            times, mixed_constraint_vel_traj[j, :], 'ko-',
+            all_times, mixed_constraint_vel_traj[j, :], 'ko-',
             markersize=4, label='Original Trajectory', alpha=0.7
         )
+        
+        # Add vertical lines to show domain transitions
+        current_time = 0
+        for domain_name in domain_sequence[:-1]:  # Skip last domain to avoid line at end
+            current_time += all_solutions[domain_name]['T']
+            ax.axvline(x=current_time, color='r', linestyle='--', alpha=0.5)
         #
         # # Evaluate Bezier curve at fine grid
         # t_fine = np.linspace(0, T, 200)
@@ -482,8 +565,8 @@ def main():
         dpi=300, bbox_inches='tight'
     )
     print(
-        f'Mixed constraint comparison plot saved to '
-        f'{args.output_dir}/g1_mixed_constraint_bezier_comparison.png'
+        f'Mixed constraint velocity comparison plot saved to '
+        f'{args.output_dir}/g1_mixed_constraint_bezier_velocity_comparison.png'
     )
 
     print("\n=== Analysis Complete ===")

@@ -10,15 +10,53 @@ import numpy as np
 from src.constraints.state.frame_orientation import matrix_to_rpy_symbolic
 
 class HolonomicConstraint(StateConstraint):
-    """Holonomic constraint."""
+    """
+    Holonomic constraint for maintaining a frame at a desired position and orientation.
+    
+    Enforces that the specified frame maintains:
+    - Desired position (x, y, z)
+    - Desired orientation on specified axes (roll, pitch, yaw)
+    - Zero linear velocity
+    - Zero angular velocity on specified axes
+    
+    The orientation constraint can be applied to specific axes only (e.g., just yaw)
+    by specifying the 'axes' parameter.
+    """
 
-    def __init__(self, name: str, robot: Robot, frame: str, relaxation: float, index_key: Dict, desired_pos: np.ndarray, desired_ori: np.ndarray):
-        """Initialize the holonomic constraint."""
+    def __init__(self, name: str, robot: Robot, frame: str, relaxation: float, index_key: Dict, desired_pos: np.ndarray, desired_ori: np.ndarray, axes: list = None):
+        """
+        Initialize the holonomic constraint.
+        
+        Args:
+            name: Name of the constraint
+            robot: Robot model
+            frame: Frame to constrain
+            relaxation: Relaxation parameter for inequality constraint
+            index_key: Variable index mapping
+            desired_pos: Desired position [x, y, z]
+            desired_ori: Desired orientation values for the specified axes
+            axes: List of orientation axes to constrain [0=roll, 1=pitch, 2=yaw]. 
+                  Defaults to [0, 1, 2] (all axes). Length of desired_ori must match length of axes.
+        """
         if relaxation < 0:
             raise ValueError("Relaxation must be positive!")
 
-        lb = -relaxation*np.ones(12)
-        ub = relaxation*np.ones(12)
+        # Handle axes selection for orientation constraints
+        self.axes = axes if axes is not None else [0, 1, 2]  # Default to all three axes (roll, pitch, yaw)
+        
+        # Validate axes
+        if not all(axis in [0, 1, 2] for axis in self.axes):
+            raise ValueError("Orientation axes must be 0 (roll), 1 (pitch), or 2 (yaw)")
+        
+        # Validate desired_ori length matches number of constrained axes
+        if len(desired_ori) != len(self.axes):
+            raise ValueError(f"Length of desired_ori ({len(desired_ori)}) must match number of constrained axes ({len(self.axes)})")
+        
+        # Calculate constraint size: 3 pos + 3 vel + len(axes) ori + len(axes) ori_vel
+        constraint_size = 6 + 2 * len(self.axes)
+        
+        lb = -relaxation*np.ones(constraint_size)
+        ub = relaxation*np.ones(constraint_size)
 
         super().__init__(name=name,
                          is_equality=False, #True,
@@ -59,16 +97,17 @@ class HolonomicConstraint(StateConstraint):
 
 
         frame_euler = matrix_to_rpy_symbolic(frame_ori)
-        if len(self.desired_ori) == 2:
-            foot_ori_err = frame_euler - [self.desired_ori[0], 0.0, self.desired_ori[1]]
-        else:
-            foot_ori_err = frame_euler - self.desired_ori
+        
+        # Select only the constrained axes for orientation error
+        frame_euler_constrained = ca.vertcat(*[frame_euler[axis] for axis in self.axes])
+        desired_ori_constrained = ca.vertcat(*[self.desired_ori[i] for i in range(len(self.desired_ori))])
+        
+        foot_ori_err = frame_euler_constrained - desired_ori_constrained
         foot_vel_err = frame_vel.linear 
-        foot_ori_vel_err = frame_vel.angular 
-
-        if len(self.desired_ori) == 2:
-            foot_ori_err[1] *= 0.0
-            foot_ori_vel_err[1] *= 0.0
+        
+        # Select only the constrained axes for angular velocity error
+        frame_angular_vel = frame_vel.angular
+        foot_ori_vel_err = ca.vertcat(*[frame_angular_vel[axis] for axis in self.axes])
         err = ca.vertcat(foot_pos_err, foot_vel_err, foot_ori_err, foot_ori_vel_err)
 
         # Setup the constraint
