@@ -1,8 +1,17 @@
 gait_lib:
-  length_constraint_name: "step_length"
-  length_change: 0.0355
   num_gaits: 10
-  length_direction: "decrease" # "increase", "decrease", "both"
+  constraint_names: ["step_length",
+                     "arm_length",
+                     "left_hand_position_first_node"]
+  change_directions: ["decrease",
+                      "decrease",
+                      "decrease"]
+  change_amounts: [0.0355,
+                   0.02,
+                   0.0]
+  domain: ["single_support",
+           "single_support",
+           "single_support"]
   start_config: "single_support_config.yaml"
   warm_start_file: "results/single_support_config_solution.yaml" # optional
   viz: false

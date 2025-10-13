@@ -33,8 +33,8 @@ domains:
         type: "velocity_limit"
         active_nodes: "all"
         enabled: true
-        lower: -4.15
-        upper: 4.15
+        lower: -5.15
+        upper: 5.15
 
       - name: "com_position"
         type: "com_position"
@@ -68,8 +68,8 @@ domains:
         enabled: true
         frame: "pelvis_link"
         axes: [0, 1, 2, 3, 4, 5]
-        lb: [-1.5 , -0.75, -0.75, -0.6, -0.6, -0.3]
-        ub: [1.5, 0.75, 0.75, 0.6, 0.6, 0.3]
+        lb: [-1.5 , -0.75, -0.75, -0.2, -0.6, -0.3]
+        ub: [1.5, 0.75, 0.75, 0.2, 0.6, 0.3]
 #        axes: [0, 1, 2]
 #        lb: [-1.5 , -0.75, -0.75]
 #        ub: [1.5, 0.75, 0.75]
@@ -106,8 +106,8 @@ domains:
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: 0.354
-        max_time: 0.355
+        min_time: [0.354]
+        max_time: [0.355]
 
       - name: "friction_cone"
         type: "friction_cone"
@@ -174,8 +174,8 @@ domains:
         enabled: true
         frame: "pelvis_link"
         axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
-        lb: [-0.08,-0.2,-0.05]  # Lower bound for yaw (radians)
-        ub: [0.08,0.2,0.05]  # Upper bound for yaw (radians) - creates equality constraint
+        lb: [-0.08,-0.1,-0.05]  # Lower bound for yaw (radians)
+        ub: [0.08,0.1,0.05]  # Upper bound for yaw (radians) - creates equality constraint
 
       - name: "right_foot_middle_contact_force"
         type: "contact_force_limit"
@@ -194,26 +194,41 @@ domains:
         enabled: true
         frame: "left_hand_palm_joint"
         axes: [0]
-        lower_bound: [0.0]
-        upper_bound: [0.2]
+        lower_bound: [-0.02]
+        upper_bound: [0.02]
 
       - name: "left_hand_rate_start"
-        type: "frame_rate"
+        type: "single_joint_vel_limit"
         active_nodes: [0, 1, 2]
         enabled: true
-        frame: "left_hand_palm_joint"
-        axes: [ 0 ]
-        lb: [ -2 ]
-        ub: [ 0 ]
+        joint_index: 13
+        lb: [ -7 ]
+        ub: [ -0.5 ]
 
-      - name: "right_hand_rate_start"
-        type: "frame_rate"
+      - name: "right_shoulder_pitch_vel_start"
+        type: "single_joint_vel_limit"
         active_nodes: [0, 1, 2]
         enabled: true
-        frame: "right_hand_palm_joint"
-        axes: [ 0 ]
-        lb: [ 0 ]
-        ub: [ 2 ]
+        joint_index: 17
+        lb: [ 0.5 ]
+        ub: [ 7 ]
+#      - name: "left_hand_rate_start"
+#        type: "frame_rate"
+#        active_nodes: [0, 1, 2]
+#        enabled: true
+#        frame: "left_hand_palm_joint"
+#        axes: [ 0 ]
+#        lb: [ -2 ]
+#        ub: [ 0 ]
+#
+#      - name: "right_hand_rate_start"
+#        type: "frame_rate"
+#        active_nodes: [0, 1, 2]
+#        enabled: true
+#        frame: "right_hand_palm_joint"
+#        axes: [ 0 ]
+#        lb: [ 0 ]
+#        ub: [ 2 ]
 
       - name: "arm_length"
         type: "step_length"
@@ -301,8 +316,8 @@ domains:
           - joint_group: "arm"  # Will use g1.arm_idx
             lb: [-0.3, 0.24, 0, 0.7,
                  -0.3, -0.24, 0, 0.7]
-            ub: [0.5, 0.24, 0, 1.3,
-                 0.5, -0.24, 0, 1.3]
+            ub: [0.5, 0.24, 0, 0.7,
+                 0.5, -0.24, 0, 0.7]
 
           # Waist joint limit using group name
           - joint_group: "waist"  #
