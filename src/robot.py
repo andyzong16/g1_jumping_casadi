@@ -313,7 +313,8 @@ class Robot:
         listener_thread.start()
 
         # if len(dt) != len(traj):
-        #     raise ValueError("dt must have same length as trajectory!")
+        print(f"dt: {len(dt)}, traj: {traj.shape}")
+            # raise ValueError("dt must have same length as trajectory!")
 
         try:
             while not stop_event.is_set():
