@@ -96,9 +96,8 @@ class DiscreteMap(Constraint):
         vel_err = (dq_post- vn)
 
         vel_err[2] *= 0.0
-        # vel_err[0] *= 0.0
-        # vel_err[3:] *= 0.0
-        vel_err[6:] *= 0.0
+
+        # vel_err[6:] *= 0.0    # Uncomment for running
 
         # vel_err[6:18] *= 0.0
 

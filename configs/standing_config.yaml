@@ -1,7 +1,7 @@
 # Standing Configuration
 domains:
   - name: "double_support"
-    num_nodes: 5
+    num_nodes: 3 #5
     force_dof: 6
     contact_frames: ["right_foot_middle","left_foot_middle"]
     reference:
@@ -65,10 +65,10 @@ domains:
         custom_limits:
           # Arm joint limits using group name
           - joint_group: "arm"  # Will use g1.arm_idx
-            lb: [ 0.07, 0.24, 0, 1.09,
-                  0.07, -0.24, 0, 1.09 ]
-            ub: [ 0.07, 0.24, 0, 1.09,
-                  0.07, -0.24, 0, 1.09 ]
+            lb: [-0.3, 0.24, 0, 0.7,
+                 -0.3, -0.24, 0, 0.7]
+            ub: [0.5, 0.24, 0, 0.7,
+                 0.5, -0.24, 0, 0.7]
 
           # Waist joint limit using group name
           - joint_group: "waist"  #
@@ -186,7 +186,7 @@ domains:
                           "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
                           "right_elbow_joint"]
 
-        bezier_degree: 2 #5
+        bezier_degree: 5
         enforce_velocity: false
         active_nodes: "all"
         enabled: true
@@ -217,7 +217,7 @@ domains:
         type: "force_cost"
         weight: 0.001
         active_nodes: "all"
-        enabled: true
+        enabled: false
 
 #edges:
 #  - name: "take_off"
