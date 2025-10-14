@@ -17,11 +17,13 @@ show_usage() {
     echo "Options:"
     echo "  -s, --source DIR     Source directory (default: $SOURCE_DIR)"
     echo "  -d, --dest DIR       Destination directory (default: $DEST_DIR)"
+    echo "  -p, --pattern PREFIX Destination file pattern prefix (default: $DEST_FILE_PATTERN)"
     echo "  -h, --help           Show this help message"
     echo ""
     echo "Example:"
     echo "  $0 -d /path/to/destination"
     echo "  $0 --source results/gait_lib --dest my_solutions"
+    echo "  $0 -p 'solution_' -d my_solutions"
 }
 
 # Parse command line arguments
@@ -33,6 +35,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         -d|--dest)
             DEST_DIR="$2"
+            shift 2
+            ;;
+        -p|--pattern)
+            DEST_FILE_PATTERN="$2"
             shift 2
             ;;
         -h|--help)

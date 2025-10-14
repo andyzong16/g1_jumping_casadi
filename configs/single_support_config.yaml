@@ -33,16 +33,8 @@ domains:
         type: "velocity_limit"
         active_nodes: "all"
         enabled: true
-        lower: -4.15
-        upper: 4.15
-
-      - name: "accelerations"
-        type: "joint_acceleration"
-        active_nodes: "last"
-        enabled: false
-        joint_idx: "all"
-        lb: -50.0
-        ub: 50.0
+        lower: -5.15
+        upper: 5.15
 
       - name: "com_position"
         type: "com_position"
@@ -62,7 +54,6 @@ domains:
         active_nodes: "all"
         enabled: true
 
-
       - name: "base_limit"
         type: "base_limit"
         active_nodes: "all"
@@ -77,8 +68,8 @@ domains:
         enabled: true
         frame: "pelvis_link"
         axes: [0, 1, 2, 3, 4, 5]
-        lb: [-1.5 , -0.75, -0.75, -0.6, -0.6, -0.3]
-        ub: [1.5, 0.75, 0.75, 0.6, 0.6, 0.3]
+        lb: [-1.5 , -0.75, -0.75, -0.2, -0.6, -0.3]
+        ub: [1.5, 0.75, 0.75, 0.2, 0.6, 0.3]
 #        axes: [0, 1, 2]
 #        lb: [-1.5 , -0.75, -0.75]
 #        ub: [1.5, 0.75, 0.75]
@@ -115,8 +106,8 @@ domains:
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: 0.354
-        max_time: 0.355
+        min_time: [0.354]
+        max_time: [0.355]
 
       - name: "friction_cone"
         type: "friction_cone"
@@ -183,8 +174,8 @@ domains:
         enabled: true
         frame: "pelvis_link"
         axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
-        lb: [-0.08,-0.2,-0.05]  # Lower bound for yaw (radians)
-        ub: [0.08,0.2,0.05]  # Upper bound for yaw (radians) - creates equality constraint
+        lb: [-0.08,-0.1,-0.05]  # Lower bound for yaw (radians)
+        ub: [0.08,0.1,0.05]  # Upper bound for yaw (radians) - creates equality constraint
 
       - name: "right_foot_middle_contact_force"
         type: "contact_force_limit"
@@ -194,24 +185,64 @@ domains:
         lower: [-100, -100, 0.0, -80, -100, -40]
         upper: [100, 100, 1000, 80, 100, 40]
 
+      ##
+      # Hand Constraints
+      ##
       - name: "left_hand_position_first_node"
         type: "frame_position"
         active_nodes: "first"
         enabled: true
         frame: "left_hand_palm_joint"
         axes: [0]
-        lower_bound: [0.0]
-        upper_bound: [0.2]
+        lower_bound: [-0.02]
+        upper_bound: [0.02]
 
-      - name: "right_hand_position_first_node"
-        type: "frame_position"
+      - name: "left_hand_rate_start"
+        type: "single_joint_vel_limit"
+        active_nodes: [0, 1, 2]
+        enabled: true
+        joint_index: 13
+        lb: [ -7 ]
+        ub: [ -0.5 ]
+
+      - name: "right_shoulder_pitch_vel_start"
+        type: "single_joint_vel_limit"
+        active_nodes: [0, 1, 2]
+        enabled: true
+        joint_index: 17
+        lb: [ 0.5 ]
+        ub: [ 7 ]
+#      - name: "left_hand_rate_start"
+#        type: "frame_rate"
+#        active_nodes: [0, 1, 2]
+#        enabled: true
+#        frame: "left_hand_palm_joint"
+#        axes: [ 0 ]
+#        lb: [ -2 ]
+#        ub: [ 0 ]
+#
+#      - name: "right_hand_rate_start"
+#        type: "frame_rate"
+#        active_nodes: [0, 1, 2]
+#        enabled: true
+#        frame: "right_hand_palm_joint"
+#        axes: [ 0 ]
+#        lb: [ 0 ]
+#        ub: [ 2 ]
+
+      - name: "arm_length"
+        type: "step_length"
         active_nodes: "first"
         enabled: true
-        frame: "right_hand_palm_joint"
         axes: [0]
-        lower_bound: [-0.2]
-        upper_bound: [-0.1]
+        frame2: "left_hand_palm_joint"
+        frame1: "right_hand_palm_joint"
+        lb: [0.25]
+        ub: [0.3]
 
+      ##
+      # Swing constraints
+      ##
       - name: "swing_toe_clearance"
         type: "frame_position"
         active_nodes: "all"
@@ -275,18 +306,6 @@ domains:
         lb: [0.175]
         ub: [0.7]
 
-
-#      - name: "knee_joint_limit"
-#        type: "joint_limit"
-#        active_nodes: [5]
-#        enabled: false
-#        # Custom joint limits using joint group names or indices
-#        custom_limits:
-#          # Waist joint limit using group name
-#          - joint_group: "swing_knee"  #
-#            lb: [0.8]
-#            ub: [1.2]
-
       - name: "joint_limit"
         type: "joint_limit"
         active_nodes: "all"
@@ -297,8 +316,8 @@ domains:
           - joint_group: "arm"  # Will use g1.arm_idx
             lb: [-0.3, 0.24, 0, 0.7,
                  -0.3, -0.24, 0, 0.7]
-            ub: [0.5, 0.24, 0, 1.3,
-                 0.5, -0.24, 0, 1.3]
+            ub: [0.5, 0.24, 0, 0.7,
+                 0.5, -0.24, 0, 0.7]
 
           # Waist joint limit using group name
           - joint_group: "waist"  #
@@ -361,27 +380,6 @@ domains:
           lb: 0.085  # back half-length (m)
           La: 0.03  # left half-width (m)
           Lb: 0.03  # right half-width (m)
-
-  #    - name: "left_hand_hip_collision"
-  #      type: "collision"
-  #      active_nodes: "all"
-  #      enabled: true
-  #      frames: ["left_hand_palm_link", "left_hip_yaw_link"]
-  #      radius: 0.05
-  #
-  #    - name: "right_hand_hip_collision"
-  #      type: "collision"
-  #      active_nodes: "all"
-  #      enabled: true
-  #      frames: [ "right_hand_palm_link", "right_hip_yaw_link" ]
-  #      radius: 0.05
-  #
-  #    - name: "hand_collision"
-  #      type: "collision"
-  #      active_nodes: "all"
-  #      enabled: true
-  #      frames: ["left_hand_palm_link", "right_hand_palm_link"]
-  #      radius: 0.05
 
     # Costs to include
     costs:
