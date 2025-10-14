@@ -58,6 +58,21 @@ Similarly, the costs are also assumed to be node-wise with no cross-node depende
 ## Examples
 There are examples in the `examples/` folder.
 
+### Generate a motion
+
+Walking:
+```
+python g1_config_example.py --config=configs/single_support_config.yaml
+```
+
+Running:
+```
+python g1_config_example.py --config=configs/running_config.yaml
+```
+
+Please verify first that there are no warm starts being used in the config before trying to run the code.
+If there are warm starts but you haven't run the code yet, it will fail as there is nothing to warmstart with.
+
 ## License
 
 MIT License 
