@@ -1,5 +1,5 @@
-optimization:
-  initial_guess_file: "results/single_support_config_solution.yaml"
+#optimization:
+#  initial_guess_file: "results/single_support_config_solution.yaml"
 domains:
   - name: "single_support"
     num_nodes: 10 #7 #5
