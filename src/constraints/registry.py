@@ -331,6 +331,7 @@ def _create_mixed_virtual_constraint(robot, config: Dict, domain, **kwargs):
         reference_frame_type=ref_frame_type,
         frame=frame,
         frame_domain=frame_domain,
+        current_domain_name=domain.name,
         parameters=parameters
     )
 

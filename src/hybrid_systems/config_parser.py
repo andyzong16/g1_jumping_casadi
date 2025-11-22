@@ -113,6 +113,7 @@ class ConfigParser:
             num_nodes=domain_config['num_nodes'] if domain_type == 'coarse' else domain_config['fine_nodes'],
             robot=self.robot,
             contact_frames=domain_config['contact_frames'],
+            contact_bodies=domain_config.get('contact_bodies', []),
             x_guess=x0,
             force_dof=domain_config.get('force_dof', 3)
         )

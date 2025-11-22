@@ -378,7 +378,7 @@ domains:
         enabled: true
         reference_frame_type: "body"
         frame: "right_ankle_roll_link"
-        frame_domain: "current"
+        frame_domain: "single_support"
 
     # Costs to include
     costs:
@@ -783,7 +783,7 @@ domains:
         enabled: true
         reference_frame_type: "body"
         frame: "right_ankle_roll_link"
-        frame_domain: "previous"
+        frame_domain: "single_support"
 
     costs:
       - name: "torque_minimization"

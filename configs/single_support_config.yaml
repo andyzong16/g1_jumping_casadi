@@ -1,11 +1,15 @@
 #optimization:
 #  initial_guess_file: "results/single_support_config_solution.yaml"
+name: "1_walk"
+type: "half_periodic"
+conditioner: [0.95, 1.05]
 domains:
   - name: "single_support"
     num_nodes: 10 #7 #5
     # fine_nodes: 12
     force_dof: 6
     contact_frames: ["right_foot_middle"]
+    contact_bodies: ["right_ankle_roll_link", "left_ankle_roll_link"]  # Only used in the export, not in the traj_opt
       # right_heel: [-0.05000233, -0.11850645, 0.0]
 
     reference:
@@ -157,7 +161,7 @@ domains:
         enabled: true
         reference_frame_type: "body"
         frame: "right_ankle_roll_link"
-        frame_domain: "current"
+        frame_domain: "single_support"
 
       - name: "swing_frame_orientation"
         type: "frame_orientation"

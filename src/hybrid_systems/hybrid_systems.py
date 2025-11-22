@@ -19,6 +19,7 @@ class Domain:
     costs: List[Cost] = field(default_factory=list)
     parameters: Dict = field(default_factory=dict)
     contact_frames: List[str] = field(default_factory=list)
+    contact_bodies: List[str] = field(default_factory=list)
     active_node_constraints: Dict[int, List[Constraint]] = field(
         default_factory=dict
     )

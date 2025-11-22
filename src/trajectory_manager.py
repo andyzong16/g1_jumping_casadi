@@ -53,7 +53,16 @@ class TrajectoryManager:
             raise ValueError("Hybrid system must have a domain_sequence attribute")
         
         domain_export_data["domain_sequence"] = hybrid_system.domain_sequence
-        
+
+        # Add trajectory name and type if available in config
+        if self.config is not None:
+            if 'name' in self.config:
+                domain_export_data["name"] = self.config['name']
+            if 'type' in self.config:
+                domain_export_data["type"] = self.config['type']
+            if 'conditioner' in self.config:
+                domain_export_data["conditioner"] = self.config['conditioner']
+
         for domain_name, domain_data in sol.items():
             # Get state trajectories
             x_traj = domain_data['x']
@@ -65,12 +74,19 @@ class TrajectoryManager:
             vars["q"] = x_traj[index_key["q"][0]:index_key["q"][1], :].T    # Position trajectories
             vars["v"] = x_traj[index_key["v"][0]:index_key["v"][1], :].T    # Velocity trajectories
             vars["u"] = u_traj[index_key["u"][0]:index_key["u"][1], :].T    # Torque trajectory
+
+            # Store bezier_coeffs separately for special handling
+            bezier_coeffs_raw = None
+
             for key, value in index_key.items():
                 if key != "q" and key != "v" and key != "u":
                     print(f"{key}: {value}")
                     S_val = [S] if isinstance(S, float) else S[value[0]:value[1]]
                     # S_val = S_val[0] if isinstance(S_val, np.ndarray) and len(S_val) == 1 else S_val
-                    vars[key] = u_traj[value[0]:value[1], :].T if key in hybrid_system.domains[domain_name].contact_frames else S_val
+                    if key == "bezier_coeffs":
+                        bezier_coeffs_raw = S_val
+                    else:
+                        vars[key] = u_traj[value[0]:value[1], :].T if key in hybrid_system.domains[domain_name].contact_frames else S_val
 
             # Convert for YAML: represent 2D arrays as dicts with row indices
             def format_for_yaml(val):
@@ -105,8 +121,16 @@ class TrajectoryManager:
                                 else:
                                     formatted_spec[key] = value
                             formatted_specs.append(formatted_spec)
-                        
+
                         metadata["constraint_specs"] = formatted_specs
+
+                        # Export frame info from virtual constraint with clearer naming
+                        if hasattr(constraint, 'frame'):
+                            metadata["ref_frame"] = constraint.frame
+                        if hasattr(constraint, 'frame_domain'):
+                            metadata["ref_frame_domain"] = constraint.frame_domain
+                        if hasattr(constraint, 'ref_frame_type'):
+                            metadata["reference_frame_type"] = constraint.ref_frame_type
                     break
             
             # If no virtual constraint found, use default
@@ -116,7 +140,74 @@ class TrajectoryManager:
             # Add joint order for this domain
             joint_names = list(robot.model.names)[2:]
             metadata["joint_order"] = joint_names
-            
+
+            # Add contact frames and contact bodies for this domain
+            metadata["contact_frames"] = hybrid_system.domains[domain_name].contact_frames
+            if hybrid_system.domains[domain_name].contact_bodies:
+                metadata["contact_bodies"] = hybrid_system.domains[domain_name].contact_bodies
+
+            # Process bezier coefficients if they exist
+            if bezier_coeffs_raw is not None:
+                bezier_degree = metadata.get("spline_order", 5)
+                coeffs_per_constraint = bezier_degree + 1
+
+                # Get the constraint to understand the structure
+                constraint = None
+                for constraint_name in constraint_names:
+                    constraint = hybrid_system.domains[domain_name].get_constraint_by_name(constraint_name)
+                    if constraint:
+                        break
+
+                # Organize bezier coefficients by joints and frames
+                bezier_coeffs_dict = {"joints": {}, "frames": {}}
+
+                if constraint and hasattr(constraint, 'constraint_specs'):
+                    # Mixed virtual constraint with specs
+                    coeff_idx = 0
+                    for spec in constraint.constraint_specs:
+                        spec_type = spec.get("type", "")
+
+                        if spec_type == "joint":
+                            # Joint constraints
+                            indices = spec.get("indices", [])
+                            joint_names_for_spec = self._map_indices_to_joint_names([int(x) for x in indices])
+                            for joint_name in joint_names_for_spec:
+                                start_idx = coeff_idx * coeffs_per_constraint
+                                end_idx = start_idx + coeffs_per_constraint
+                                bezier_coeffs_dict["joints"][joint_name] = format_for_yaml(
+                                    np.array(bezier_coeffs_raw[start_idx:end_idx])
+                                )
+                                coeff_idx += 1
+
+                        elif spec_type in ["ee_pos", "ee_ori", "com_pos"]:
+                            # End effector constraints
+                            if spec_type == "com_pos":
+                                frame = "com"
+                            else:
+                                frame = spec.get("frame", "unknown")
+                            axes = spec.get("axes", [0, 1, 2])
+                            axis_names = {0: "x", 1: "y", 2: "z"}
+
+                            if frame not in bezier_coeffs_dict["frames"]:
+                                bezier_coeffs_dict["frames"][frame] = {}
+
+                            for axis in axes:
+                                # Remove "ee_" and "com_" prefixes from the type name
+                                type_suffix = spec_type.replace("ee_", "").replace("com_", "")
+                                axis_name = f"{type_suffix}_{axis_names.get(axis, str(axis))}"
+                                start_idx = coeff_idx * coeffs_per_constraint
+                                end_idx = start_idx + coeffs_per_constraint
+                                bezier_coeffs_dict["frames"][frame][axis_name] = format_for_yaml(
+                                    np.array(bezier_coeffs_raw[start_idx:end_idx])
+                                )
+                                coeff_idx += 1
+                else:
+                    # Fallback: if no constraint_specs, just export as flat list
+                    bezier_coeffs_dict = format_for_yaml(np.array(bezier_coeffs_raw))
+
+                # Add to vars_serializable
+                vars_serializable["bezier_coeffs"] = bezier_coeffs_dict
+
             # Combine trajectory data with metadata under the domain name
             domain_export_data[domain_name] = {**vars_serializable, **metadata}
         
@@ -217,7 +308,7 @@ class TrajectoryManager:
 
                 # Set S (time/auxiliary variable)
                 S = []  # Default value'
-                #need to check whether there's virtrual constraint, if yes, also load those 
+                #need to check whether there's virtrual constraint, if yes, also load those
                 #i.e. s[0] is T and then s[1:num_coeff] is bezier_coeffs
                 if 'time' in domain_data:
                     S = domain_data['time']
@@ -229,7 +320,49 @@ class TrajectoryManager:
                     else:
                         S.append(T_val)
                 if 'bezier_coeffs' in domain_data:
-                    S.extend(domain_data['bezier_coeffs'])
+                    bezier_data = domain_data['bezier_coeffs']
+                    # New structure: organize by joints and frames
+                    # Reconstruct the flat list in the correct order based on constraint_specs
+                    all_coeffs = []
+
+                    if 'constraint_specs' in domain_data:
+                        # Reconstruct based on constraint_specs order
+                        for spec in domain_data['constraint_specs']:
+                            spec_type = spec.get("type", "")
+
+                            if spec_type == "joint":
+                                # Get joint names from spec
+                                joint_names_for_spec = spec.get("joint_names", [])
+                                for joint_name in joint_names_for_spec:
+                                    if joint_name in bezier_data.get("joints", {}):
+                                        all_coeffs.extend(bezier_data["joints"][joint_name])
+
+                            elif spec_type in ["ee_pos", "ee_ori", "com_pos"]:
+                                # Get end effector coefficients
+                                if spec_type == "com_pos":
+                                    frame = "com"
+                                else:
+                                    frame = spec.get("frame", "unknown")
+                                axes = spec.get("axes", [0, 1, 2])
+                                axis_names = {0: "x", 1: "y", 2: "z"}
+
+                                if frame in bezier_data.get("frames", {}):
+                                    for axis in axes:
+                                        # Remove "ee_" and "com_" prefixes from the type name
+                                        type_suffix = spec_type.replace("ee_", "").replace("com_", "")
+                                        axis_name = f"{type_suffix}_{axis_names.get(axis, str(axis))}"
+                                        if axis_name in bezier_data["frames"][frame]:
+                                            all_coeffs.extend(bezier_data["frames"][frame][axis_name])
+                    else:
+                        # No constraint_specs, just collect all coefficients
+                        # First joints, then frames
+                        for joint_coeffs in bezier_data.get("joints", {}).values():
+                            all_coeffs.extend(joint_coeffs)
+                        for ee_frame in bezier_data.get("frames", {}).values():
+                            for ee_coeffs in ee_frame.values():
+                                all_coeffs.extend(ee_coeffs)
+
+                    S.extend(all_coeffs)
                 S = np.array(S)
                 sol[domain_name] = {
                     'x': x,
@@ -318,8 +451,11 @@ class TrajectoryManager:
             
             # Check for ground reaction force data
             grf_data_for_domain = {}
+            metadata_keys = ['T', 'q', 'v', 'u', 'constraint_specs', 'joint_order', 'spline_order',
+                           'bezier_coeffs', 'contact_frames', 'contact_bodies', 'ref_frame',
+                           'ref_frame_domain', 'reference_frame_type']
             for key in data.keys():
-                if key not in ['T', 'q', 'v', 'u', 'constraint_specs', 'joint_order', 'spline_order', 'bezier_coeffs']:
+                if key not in metadata_keys:
                     # This is likely a contact frame with force data
                     grf_raw_data = data[key]
                     sorted_grf = sorted(((int(k), grf) for k, grf in grf_raw_data.items()), key=lambda x: x[0])

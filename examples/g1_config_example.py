@@ -117,7 +117,7 @@ def main():
 
     # Solve based on optimization method
     yaml_solution_path = f"results/{config_name}_solution.yaml"
-    traj_manager = TrajectoryManager(g1)
+    traj_manager = TrajectoryManager(g1, config)
     if method == "loaded_warm_start_fine":
         sol, cost = opti.solve_with_warm_start_file_fine(
             hybrid_system_list, config, initial_guess_file)
