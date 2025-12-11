@@ -12,7 +12,8 @@ gait_lib:
   domain: ["single_support",
            "single_support",
            "single_support"]
-  start_config: "single_support_config.yaml"
-  warm_start_file: "results/single_support_config_solution.yaml" # optional
+  start_config: "walking/forward_walking_config.yaml"
+  warm_start_file: "results/forward_walking_config_solution.yaml" # optional
+  conditioner_shift: -0.1  # Amount to shift conditioner values by each iteration
   viz: false
   init_vel: 1.0

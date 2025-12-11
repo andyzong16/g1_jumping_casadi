@@ -10,3 +10,4 @@ dependencies:
   - pip:
     - pytest>=6.2.5
     - meshcat=0.3.2
+    - huggingface_hub
