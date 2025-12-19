@@ -336,8 +336,8 @@ domain:
       lower_bound: ["stair_config.foot_clearance"]
       upper_bound: [1.0]
 
-    - name: "step_length"
-      type: "step_length"
+    - name: "frame_distance"
+      type: "frame_distance"
       active_nodes: "last"
       enabled: true
       frame1: "right_toe"
@@ -348,7 +348,7 @@ domain:
 
 
     - name: "swing_y"
-      type: "step_length"
+      type: "frame_distance"
       active_nodes: "all"
       enabled: true
       frame1: "right_toe"

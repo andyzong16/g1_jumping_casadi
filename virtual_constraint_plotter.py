@@ -318,8 +318,8 @@ def fit_bezier_to_trajectory(trajectory, times, degree=5):
 def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
     """Evaluate mixed constraint values from full robot state."""
     # Update robot state
-    pin.forwardKinematics(robot.model, robot.data, q_full,v_full)
     pin.framesForwardKinematics(robot.model, robot.data, q_full)
+    pin.forwardKinematics(robot.model, robot.data, q_full, v_full)
 
     config_vals = []
     vel_vals = []
@@ -381,7 +381,7 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
             
             # Convert rotation matrix to Euler angles (non-symbolic version)
 
-            euler = matrix_to_rpy_numeric(ori)
+            euler = pin.rpy.matrixToRpy(ori)
             config_vals.extend(euler[axes])
             constraint_names.extend([
                 f"{frame}_ori_{['roll', 'pitch', 'yaw'][i]}" for i in axes
@@ -624,50 +624,98 @@ def main():
     )
 
     # Velocity comparison plot for mixed constraints
-    n_cols = min(4, n_mixed_constraints_vel)
-    n_rows = (n_mixed_constraints_vel + n_cols - 1) // n_cols
-    fig, axes = plt.subplots(n_rows, n_cols, figsize=(15, 3 * n_rows))
+    n_cols_vel = min(4, n_mixed_constraints_vel)
+    n_rows_vel = (n_mixed_constraints_vel + n_cols_vel - 1) // n_cols_vel
+    fig_vel, axes_vel = plt.subplots(n_rows_vel, n_cols_vel, figsize=(15, 3*n_rows_vel))
 
-    if n_rows == 1:
-        axes = [axes] if n_cols == 1 else axes
+    if n_rows_vel == 1:
+        axes_vel = [axes_vel] if n_cols_vel == 1 else axes_vel
     else:
-        axes = axes.flatten()
+        axes_vel = axes_vel.flatten()
 
+    # ------------------------- #
+    # ----- Bezier Derivative - #
+    # ------------------------- #
     for j in range(n_mixed_constraints_vel):
-        ax = axes[j]
+        ax = axes_vel[j]
         ax.plot(
             all_times, mixed_constraint_vel_traj[j, :], 'ko-',
-            markersize=4, label='Original Trajectory', alpha=0.7
+            markersize=4, label='Original Velocity', alpha=0.7
         )
-        
+
         # Add vertical lines to show domain transitions
         current_time = 0
         for domain_name in domain_sequence[:-1]:  # Skip last domain to avoid line at end
             current_time += all_solutions[domain_name]['T']
             ax.axvline(x=current_time, color='r', linestyle='--', alpha=0.5)
-        #
-        # # Evaluate Bezier curve at fine grid
-        # t_fine = np.linspace(0, T, 200)
-        # t_norm_fine = t_fine / T
-        # bezier_values = []
-        #
-        # for t in t_norm_fine:
-        #     val = 0.0
-        #     for i, cp in enumerate(control_points[j, :]):
-        #         binom = math.comb(spline_order, i)
-        #         val += cp * binom * (t ** i) * ((1 - t) ** (spline_order - i))
-        #     bezier_values.append(val)
-        #
-        # ax.plot(t_fine, bezier_values, 'b-', label='Bezier Fit')
-        ax.set_title(f'{mixed_constraint_names[j]}')
+
+        current_time = 0
+        for domain_name in domain_sequence:
+            domain_solution = all_solutions[domain_name]
+            bezier_coeffs_dict = domain_solution['bezier_coeffs']
+            spline_order = domain_solution['spline_order']
+
+            # Extract bezier coefficients for all constraints in order
+            all_constraint_coeffs = []
+            for spec in constraint_specs:
+                # Get the original spec with joint_names if available
+                original_spec = spec.copy()
+                # If we only have indices, we need to convert back to joint names
+                # For now, use the spec from the solution file which has joint_names
+                solution_specs = all_solutions[domain_name].get('constraint_specs', [])
+                matching_spec = None
+                for sol_spec in solution_specs:
+                    if sol_spec['type'] == spec['type']:
+                        if spec['type'] == 'joint':
+                            matching_spec = sol_spec
+                            break
+                        elif spec['type'] in ['ee_pos', 'ee_ori'] and sol_spec.get('frame') == spec.get('frame'):
+                            matching_spec = sol_spec
+                            break
+                        elif spec['type'] == 'com_pos':
+                            matching_spec = sol_spec
+                            break
+
+                spec_to_use = matching_spec if matching_spec else spec
+                coeffs = extract_bezier_coeffs_for_constraint(bezier_coeffs_dict, spec_to_use)
+                all_constraint_coeffs.extend(coeffs)
+
+            if len(all_constraint_coeffs) != n_mixed_constraints:
+                print(f"Warning: Expected {n_mixed_constraints} constraints but found {len(all_constraint_coeffs)} coefficient arrays for velocities")
+
+            # Evaluate Bezier curve derivative at fine grid for this constraint
+            domain_time = domain_solution['T']
+            if j < len(all_constraint_coeffs):
+                control_points = all_constraint_coeffs[j]
+                t_fine = np.linspace(current_time, current_time + domain_time, 200)
+                t_norm_fine = (t_fine - current_time) / domain_time
+                bezier_derivative_values = []
+
+                # Compute derivative of Bezier curve
+                # B'(t) = n * sum_{i=0}^{n-1} (P_{i+1} - P_i) * B_{i,n-1}(t)
+                # Need to scale by 1/T to convert from dt_normalized to dt_real
+                for t in t_norm_fine:
+                    val = 0.0
+                    for i in range(spline_order):  # 0 to n-1
+                        delta_p = control_points[i+1] - control_points[i]
+                        binom = math.comb(spline_order - 1, i)
+                        val += delta_p * binom * (t**i) * ((1-t)**(spline_order-1-i))
+                    # Scale by n/T for derivative w.r.t. real time
+                    val *= spline_order / domain_time
+                    bezier_derivative_values.append(val)
+
+                ax.plot(t_fine, bezier_derivative_values, '-', label=domain_name)
+            current_time += domain_solution['T']
+
+        ax.set_title(f'{mixed_constraint_names[j]} Velocity')
         ax.set_xlabel('Time (s)')
-        ax.set_ylabel('Value')
+        ax.set_ylabel('Velocity')
         ax.legend()
         ax.grid(True, alpha=0.3)
 
     # Hide unused subplots
-    for j in range(n_mixed_constraints, len(axes)):
-        axes[j].set_visible(False)
+    for j in range(n_mixed_constraints_vel, len(axes_vel)):
+        axes_vel[j].set_visible(False)
 
     plt.tight_layout()
     plt.savefig(

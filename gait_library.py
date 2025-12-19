@@ -203,8 +203,8 @@ def generate_gait_lib(gl_config, traj_config, config_name, config_path, hybrid_s
                 else:
                     raise ValueError(f"Unsupported constraint direction: {direction}. Use 'increase' or 'decrease'")
                 
-                # If this is a step length constraint, track it for velocity calculation
-                if constraint_name == "step_length":
+                # If this is a frame distance constraint, track it for velocity calculation
+                if constraint_name == "frame_distance":
                     step_len = constraint.upper_bound[0]
                     vel_change = int(amount / T * 100) * (i + 1)
                     if direction == "decrease":

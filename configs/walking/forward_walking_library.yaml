@@ -1,6 +1,6 @@
 gait_lib:
   num_gaits: 10
-  constraint_names: ["step_length",
+  constraint_names: ["frame_distance",
                      "arm_length",
                      "left_hand_position_first_node"]
   change_directions: ["decrease",

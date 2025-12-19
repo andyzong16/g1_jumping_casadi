@@ -166,7 +166,7 @@ domains:
 #        upper_bound: [-0.3]
 
       - name: "arm_length"
-        type: "step_length"
+        type: "frame_distance"
         active_nodes: "first"
         enabled: true
         axes: [0]
@@ -233,7 +233,7 @@ domains:
       # ----- Step Length ----- #
       # ----------------------- #
       - name: "swing_y"
-        type: "step_length"
+        type: "frame_distance"
         active_nodes: "all"
         enabled: true
         frame1: "right_toe"
@@ -483,7 +483,7 @@ domains:
 #        upper_bound: [ 1.0 ]
 
 #      - name: "toe_above_heel"
-#        type: "step_length"
+#        type: "frame_distance"
 #        active_nodes: [5]
 #        frame1: "left_heel"
 #        frame2: "left_toe"
@@ -517,7 +517,7 @@ domains:
       # -------- Step Length -------- #
       # ----------------------------- #
       # For now just specify in the global coordinates
-      - name: "step_length"
+      - name: "frame_distance"
         type: "frame_position"
         active_nodes: "last"
         enabled: true
@@ -527,7 +527,7 @@ domains:
         upper_bound: [0.1775]
 
       - name: "swing_y"
-        type: "step_length"
+        type: "frame_distance"
         active_nodes: "all"
         enabled: true
         frame1: "right_toe"

@@ -239,12 +239,13 @@ class ConfigParser:
             domain = self.create_domain_from_config(config, domain_type, i)
             domains[domain.name] = domain
             hybrid_system_coarse.add_domain(domain)
-        
-        for edge_config in config.get('edges', []):
-            if edge_config.get('enabled', True):
-                edge_config['relabel_matrix'] = relabel_matrix[edge_config['type']]
-                edge = self.create_edge_from_config(edge_config, domains)
-                hybrid_system_coarse.add_edge(edge)
+
+        if config.get('edges') is not None:
+            for edge_config in config.get('edges'):
+                if edge_config.get('enabled', True):
+                    edge_config['relabel_matrix'] = relabel_matrix[edge_config['type']]
+                    edge = self.create_edge_from_config(edge_config, domains)
+                    hybrid_system_coarse.add_edge(edge)
         
         domain_sequence = config.get('hybrid_system', {}).get(
             'domain_sequence', []

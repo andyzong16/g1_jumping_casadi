@@ -347,8 +347,8 @@ domain:
       lower_bound: [0.06]
       upper_bound: [0.1]
 
-    - name: "step_length"
-      type: "step_length"
+    - name: "frame_distance"
+      type: "frame_distance"
       active_nodes: "last"
       enabled: true
       frame1: "right_toe"
@@ -358,7 +358,7 @@ domain:
       ub: [-0.30,0.26,0.01]  # Maximum step length (meters) - REQUIRED
 
     - name: "swing_y"
-      type: "step_length"
+      type: "frame_distance"
       active_nodes: "all"
       enabled: true
       frame1: "right_toe"
