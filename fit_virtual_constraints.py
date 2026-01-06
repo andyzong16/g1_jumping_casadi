@@ -5,8 +5,16 @@ This script takes a solution YAML (with trajectory data) and a config YAML (with
 constraint specifications), fits Bezier polynomials to the specified joints/frames, and
 outputs the bezier coefficients as if they were computed in the optimization.
 
+Supports both single file mode and gait library mode (batch processing).
+
 Usage:
-    python fit_virtual_constraints.py <solution_yaml> <config_yaml> [--output <output_yaml>] [--plot]
+    # Single file mode
+    python fit_virtual_constraints.py --solution <solution.yaml> --config <config.yaml>
+
+    # Gait library mode (process all solutions in a directory)
+    python fit_virtual_constraints.py --gait-lib-dir <directory> --config <config.yaml>
+
+    # Use --in-place to overwrite original files instead of creating _fitted.yaml
 """
 
 import os
@@ -14,7 +22,7 @@ import argparse
 import yaml
 import numpy as np
 import pinocchio as pin
-from scipy.optimize import least_squares
+import glob
 from pathlib import Path
 from src.utils.math import matrix_to_rpy_numeric
 
@@ -413,7 +421,7 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
     print(f"\nSaving fitted solution to {output_path}")
     save_yaml(solution, output_path)
 
-    print("\n✅ Fitting complete!")
+    print("\nFitting complete!")
 
     # Plot if requested
     if plot:
@@ -443,36 +451,105 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
             print(f"You can plot manually with: python virtual_constraint_plotter.py --solution-path {output_path} --config-path {config_path}")
 
 
+def fit_gait_library(gait_lib_dir, config_path, in_place=False, plot=False):
+    """Fit virtual constraints to all solutions in a gait library directory.
+
+    Args:
+        gait_lib_dir: Path to directory containing solution YAML files
+        config_path: Path to config YAML file (used for all solutions)
+        in_place: If True, overwrite original files; if False, create _fitted.yaml files
+        plot: Whether to plot the fitted curves
+    """
+    # Find all solution files (exclude _fitted and _nlp_export files)
+    pattern = os.path.join(gait_lib_dir, '*_solution_*.yaml')
+    solution_files = sorted(glob.glob(pattern))
+    solution_files = [f for f in solution_files if '_fitted' not in f]
+
+    if not solution_files:
+        print(f"No solution files found in {gait_lib_dir}")
+        print(f"Looked for pattern: {pattern}")
+        return
+
+    print(f"Found {len(solution_files)} solution files to process")
+    print(f"Using config: {config_path}")
+    print(f"Mode: {'in-place (overwriting originals)' if in_place else 'creating _fitted.yaml files'}")
+
+    for i, solution_file in enumerate(solution_files):
+        print(f"\n{'='*60}")
+        print(f"[{i+1}/{len(solution_files)}] Processing: {os.path.basename(solution_file)}")
+        print('='*60)
+
+        # Determine output path
+        if in_place:
+            output_path = solution_file
+        else:
+            solution_path_obj = Path(solution_file)
+            output_path = solution_path_obj.parent / f"{solution_path_obj.stem}_fitted.yaml"
+
+        # Process this solution (will raise on error, causing exit)
+        fit_virtual_constraints(
+            solution_file,
+            config_path,
+            output_path=str(output_path),
+            plot=plot
+        )
+
+    print(f"\n{'='*60}")
+    print(f"Gait library fitting complete! Processed {len(solution_files)} files.")
+    print('='*60)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Fit Bezier curves to trajectory data and add virtual constraint coefficients",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Fit virtual constraints to a solution
-  python fit_virtual_constraints.py results/walking/forward_walking_config_solution.yaml configs/walking/forward_walking_config.yaml
+  # Fit virtual constraints to a single solution
+  python fit_virtual_constraints.py --solution results/solution.yaml --config configs/config.yaml
 
-  # Specify custom output path
-  python fit_virtual_constraints.py results/solution.yaml configs/config.yaml --output results/solution_fitted.yaml
+  # Fit and overwrite the original file
+  python fit_virtual_constraints.py --solution results/solution.yaml --config configs/config.yaml --in-place
+
+  # Fit all solutions in a gait library directory
+  python fit_virtual_constraints.py --gait-lib-dir results/gait_lib/walking/ --config configs/walking/forward_walking_config.yaml
+
+  # Fit gait library and overwrite original files
+  python fit_virtual_constraints.py --gait-lib-dir results/gait_lib/walking/ --config configs/walking/forward_walking_config.yaml --in-place
 
   # Fit and plot results
-  python fit_virtual_constraints.py results/solution.yaml configs/config.yaml --plot
+  python fit_virtual_constraints.py --solution results/solution.yaml --config configs/config.yaml --plot
         """
     )
 
+    # Single file mode
     parser.add_argument(
         '--solution',
-        help='Path to solution YAML file'
+        help='Path to solution YAML file (single file mode)'
     )
 
+    # Gait library mode
+    parser.add_argument(
+        '--gait-lib-dir',
+        help='Path to gait library directory containing solution files (processes all *_solution_*.yaml files)'
+    )
+
+    # Shared arguments
     parser.add_argument(
         '--config',
+        required=True,
         help='Path to config YAML file'
     )
 
     parser.add_argument(
         '--output', '-o',
-        help='Output path for fitted solution (default: <solution>_fitted.yaml)'
+        help='Output path for fitted solution (single file mode only, default: <solution>_fitted.yaml)'
+    )
+
+    parser.add_argument(
+        '--in-place',
+        action='store_true',
+        help='Overwrite original solution file(s) instead of creating _fitted.yaml files'
     )
 
     parser.add_argument(
@@ -483,13 +560,35 @@ Examples:
 
     args = parser.parse_args()
 
-    # Run fitting
-    fit_virtual_constraints(
-        args.solution,
-        args.config,
-        output_path=args.output,
-        plot=args.plot
-    )
+    # Validate arguments
+    if args.gait_lib_dir and args.solution:
+        parser.error("Cannot specify both --solution and --gait-lib-dir")
+    if not args.gait_lib_dir and not args.solution:
+        parser.error("Must specify either --solution or --gait-lib-dir")
+    if args.gait_lib_dir and args.output:
+        parser.error("--output cannot be used with --gait-lib-dir (use --in-place to overwrite)")
+
+    if args.gait_lib_dir:
+        # Gait library mode
+        fit_gait_library(
+            args.gait_lib_dir,
+            args.config,
+            in_place=args.in_place,
+            plot=args.plot
+        )
+    else:
+        # Single file mode
+        if args.in_place:
+            output_path = args.solution
+        else:
+            output_path = args.output
+
+        fit_virtual_constraints(
+            args.solution,
+            args.config,
+            output_path=output_path,
+            plot=args.plot
+        )
 
 
 if __name__ == "__main__":
