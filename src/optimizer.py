@@ -1015,7 +1015,7 @@ class TrajectoryOptimizer:
             print(f"{'Violation':<12} {'Domain':<35} {'Node':<8} {'Constraint':<25} {'Type':<15}")
             print("-" * 95)
             
-            for i, viol in enumerate(violations[:10]):
+            for i, viol in enumerate(violations[:]):
                 domain_str = viol['domain']
                 # Truncate domain string if too long, but keep the full info readable
                 if len(domain_str) > 35:
@@ -1028,8 +1028,8 @@ class TrajectoryOptimizer:
                 print(f"{viol['violation']:<12.2e} {domain_str:<35} {str(viol['node']):<8} "
                       f"{viol['constraint']:<25} {viol['type']:<15}")
                 
-            if len(violations) > 10:
-                print(f"\n... and {len(violations) - 10} more violations")
+            # if len(violations) > 10:
+            #     print(f"\n... and {len(violations) - 10} more violations")
     
     def _get_constraint_active_nodes(self, domain, constraint) -> List[int]:
         """Get the list of nodes where a constraint is active."""

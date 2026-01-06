@@ -119,8 +119,8 @@ domains:
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: [0.054]
-        max_time: [0.055]
+        min_time: [0.1] #[0.054]
+        max_time: [0.1] #[0.055]
 
       # ------------------------ #
       # ----- Stance Foot ------ #
@@ -347,38 +347,38 @@ domains:
       # --------------------------------- #
       # ------ Virtual Constraints ------ #
       # --------------------------------- #
-      - name: "mixed_virtual_constraint"
-        type: "mixed_virtual_constraint"
-        stance_foot_frame: "right_ankle_roll_link"
-        constraint_specs:
-          - type: "com_pos"
-            axes: [0, 1,2]
-          - type: "ee_ori"
-            frame: "pelvis_link"
-            axes: [0, 1,2]
-          - type: "ee_pos"
-            frame: "left_ankle_roll_link"
-            axes: [0, 1,2]
-          - type: "ee_ori"
-            frame: "left_ankle_roll_link"
-            axes: [0, 1,2]
-          - type: "ee_pos"
-            frame: "right_ankle_roll_link"
-            axes: [ 0, 1, 2 ]
-          - type: "ee_ori"
-            frame: "right_ankle_roll_link"
-            axes: [ 0, 1, 2 ]
-          - type: "joint"
-            joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
-                          "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
-                          "right_elbow_joint"]
-        bezier_degree: 5
-        enforce_velocity: false
-        active_nodes: "all"
-        enabled: true
-        reference_frame_type: "body"
-        frame: "right_ankle_roll_link"
-        frame_domain: "single_support"
+#      - name: "mixed_virtual_constraint"
+#        type: "mixed_virtual_constraint"
+#        stance_foot_frame: "right_ankle_roll_link"
+#        constraint_specs:
+#          - type: "com_pos"
+#            axes: [0, 1,2]
+#          - type: "ee_ori"
+#            frame: "pelvis_link"
+#            axes: [0, 1,2]
+#          - type: "ee_pos"
+#            frame: "left_ankle_roll_link"
+#            axes: [0, 1,2]
+#          - type: "ee_ori"
+#            frame: "left_ankle_roll_link"
+#            axes: [0, 1,2]
+#          - type: "ee_pos"
+#            frame: "right_ankle_roll_link"
+#            axes: [ 0, 1, 2 ]
+#          - type: "ee_ori"
+#            frame: "right_ankle_roll_link"
+#            axes: [ 0, 1, 2 ]
+#          - type: "joint"
+#            joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
+#                          "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
+#                          "right_elbow_joint"]
+#        bezier_degree: 5
+#        enforce_velocity: false
+#        active_nodes: "all"
+#        enabled: true
+#        reference_frame_type: "body"
+#        frame: "right_ankle_roll_link"
+#        frame_domain: "single_support"
 
     # Costs to include
     costs:
@@ -567,8 +567,8 @@ domains:
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: [0.299]
-        max_time: [0.3]
+        min_time: [0.2] #[0.299]
+        max_time: [0.2] #[0.3]
 
       # ----------------------------- #
       # ----- Swing Foot Height ----- #
@@ -642,8 +642,8 @@ domains:
         enabled: true
         frame: "left_foot_middle"
         axes: [0]
-        lower_bound: [1.065]
-        upper_bound: [1.065]
+        lower_bound: [1.0] #[0.6] #[1.0]
+        upper_bound: [1.0] #[0.6] #[1.0]
 
       - name: "swing_y"
         type: "frame_distance"
@@ -752,38 +752,38 @@ domains:
       # --------------------------------- #
       # ------ Virtual Constraints ------ #
       # --------------------------------- #
-      - name: "mixed_virtual_constraint"
-        type: "mixed_virtual_constraint"
-        stance_foot_frame: "right_ankle_roll_link"
-        constraint_specs:
-          - type: "com_pos"
-            axes: [0, 1, 2]
-          - type: "ee_ori"
-            frame: "pelvis_link"
-            axes: [0, 1, 2]
-          - type: "ee_pos"
-            frame: "left_ankle_roll_link"
-            axes: [0, 1, 2]
-          - type: "ee_ori"
-            frame: "left_ankle_roll_link"
-            axes: [0, 1, 2]
-          - type: "ee_pos"
-            frame: "right_ankle_roll_link"
-            axes: [ 0, 1, 2 ]
-          - type: "ee_ori"
-            frame: "right_ankle_roll_link"
-            axes: [ 0, 1, 2 ]
-          - type: "joint"
-            joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
-                          "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
-                          "right_elbow_joint"]
-        bezier_degree: 5
-        enforce_velocity: false
-        active_nodes: "all"
-        enabled: true
-        reference_frame_type: "body"
-        frame: "right_ankle_roll_link"
-        frame_domain: "single_support"
+#      - name: "mixed_virtual_constraint"
+#        type: "mixed_virtual_constraint"
+#        stance_foot_frame: "right_ankle_roll_link"
+#        constraint_specs:
+#          - type: "com_pos"
+#            axes: [0, 1, 2]
+#          - type: "ee_ori"
+#            frame: "pelvis_link"
+#            axes: [0, 1, 2]
+#          - type: "ee_pos"
+#            frame: "left_ankle_roll_link"
+#            axes: [0, 1, 2]
+#          - type: "ee_ori"
+#            frame: "left_ankle_roll_link"
+#            axes: [0, 1, 2]
+#          - type: "ee_pos"
+#            frame: "right_ankle_roll_link"
+#            axes: [ 0, 1, 2 ]
+#          - type: "ee_ori"
+#            frame: "right_ankle_roll_link"
+#            axes: [ 0, 1, 2 ]
+#          - type: "joint"
+#            joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
+#                          "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
+#                          "right_elbow_joint"]
+#        bezier_degree: 5
+#        enforce_velocity: false
+#        active_nodes: "all"
+#        enabled: true
+#        reference_frame_type: "body"
+#        frame: "right_ankle_roll_link"
+#        frame_domain: "single_support"
 
     costs:
       - name: "torque_minimization"
