@@ -1,5 +1,5 @@
 gait_lib:
-  length_constraint_name: "step_length"
+  length_constraint_name: "frame_distance"
   arm_constraint_name: "right_hand_position_first_node"
   length_change: 0.02 #0.05
   num_gaits: 14

@@ -1,6 +1,6 @@
 gait_lib:
   num_gaits: 20
-  constraint_names: ["step_length",
+  constraint_names: ["frame_distance",
                      "arm_length",]
 #                      "domain_time",
 #                      "domain_time"]

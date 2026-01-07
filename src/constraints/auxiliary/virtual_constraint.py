@@ -287,32 +287,37 @@ class MixedVirtualConstraint(VirtualConstraintBase):
                  enforce_velocity: bool = True,
                  reference_frame_type: str = "global",
                  frame: str = "origin",
-                 frame_domain: str = "current",
+                 frame_domain: str = None,
+                 current_domain_name: str = None,
                  parameters: Optional[Dict] = None):
         """
         Initialize mixed virtual constraint.
-        
+
         Args:
             name: Constraint name
             robot: Robot object
             index_key: Variable index dictionary
-            constraint_specs: List of constraint specifications. Each spec is a 
+            constraint_specs: List of constraint specifications. Each spec is a
                              dict:
                 - For joints: {"type": "joint", "indices": [0, 1, 2]}
-                - For end effector position: {"type": "ee_pos", 
+                - For end effector position: {"type": "ee_pos",
                   "frame": "ee_link", "axes": [0, 1, 2]}
-                - For end effector orientation: {"type": "ee_ori", 
+                - For end effector orientation: {"type": "ee_ori",
                   "frame": "ee_link", "axes": [0, 1, 2]}
             stance_foot_frame: Frame name to use as stance foot reference
             bezier_degree: Degree of Bezier polynomials
             enforce_velocity: Whether to enforce velocity constraints
+            reference_frame_type: "global" or "body"
+            frame: Frame name to use as reference
+            frame_domain: Domain name that the frame belongs to (e.g., "single_support", "flight_phase")
+            current_domain_name: Name of the domain this constraint belongs to
             parameters: Additional parameters
         """
         self.constraint_specs = constraint_specs
 
         self._n_constraints = self._calculate_total_constraints()
         self._n_coefficients = self._n_constraints * (bezier_degree + 1)
-        
+
         super().__init__(
             name=name,
             robot=robot,
@@ -322,9 +327,16 @@ class MixedVirtualConstraint(VirtualConstraintBase):
             parameters=parameters
         )
 
+        if frame_domain is None:
+            raise ValueError(f"frame_domain must be specified for constraint '{name}'")
+
+        if current_domain_name is None:
+            raise ValueError(f"current_domain_name must be specified for constraint '{name}'")
+
         self.ref_frame_type = reference_frame_type
         self.frame = frame
         self.frame_domain = frame_domain
+        self.current_domain_name = current_domain_name
         self.prev_domain_frame_pos = np.zeros(3)
         self.prev_domain_frame_pos_set = False
 
@@ -350,7 +362,7 @@ class MixedVirtualConstraint(VirtualConstraintBase):
 
     def requires_prev_frame(self):
         """Returns a bool indicating if the previous frame is required."""
-        if self.frame_domain == "previous" and self.ref_frame_type == "body":
+        if self.frame_domain != self.current_domain_name and self.ref_frame_type == "body":
             return True
 
         return False
@@ -380,8 +392,8 @@ class MixedVirtualConstraint(VirtualConstraintBase):
         cpin.forwardKinematics(self.robot.cmodel, self.robot.cdata, q, v)
         cpin.framesForwardKinematics(self.robot.cmodel, self.robot.cdata, q)
 
-        if self.ref_frame_type == "body" and self.frame_domain == "current":
-            # Grab the body frame
+        if self.ref_frame_type == "body" and self.frame_domain == self.current_domain_name:
+            # Grab the body frame from current domain
             ref_frame_pos = self.robot.cdata.oMf[
                 self.robot.get_frame_id(self.frame)].translation
         elif self.requires_prev_frame():

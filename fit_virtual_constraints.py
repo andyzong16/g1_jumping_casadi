@@ -1,0 +1,595 @@
+#!/usr/bin/env python3
+"""Fit Bezier curves to trajectory data and add virtual constraint coefficients to solution.
+
+This script takes a solution YAML (with trajectory data) and a config YAML (with virtual
+constraint specifications), fits Bezier polynomials to the specified joints/frames, and
+outputs the bezier coefficients as if they were computed in the optimization.
+
+Supports both single file mode and gait library mode (batch processing).
+
+Usage:
+    # Single file mode
+    python fit_virtual_constraints.py --solution <solution.yaml> --config <config.yaml>
+
+    # Gait library mode (process all solutions in a directory)
+    python fit_virtual_constraints.py --gait-lib-dir <directory> --config <config.yaml>
+
+    # Use --in-place to overwrite original files instead of creating _fitted.yaml
+"""
+
+import os
+import argparse
+import yaml
+import numpy as np
+import pinocchio as pin
+import glob
+from pathlib import Path
+from src.utils.math import matrix_to_rpy_numeric
+
+from src.g1_robot import G1Robot
+
+
+def load_yaml(filepath):
+    """Load a YAML file."""
+    with open(filepath, 'r') as f:
+        return yaml.safe_load(f)
+
+
+def save_yaml(data, filepath):
+    """Save data to a YAML file with proper formatting."""
+    class BlockList(list):
+        pass
+
+    # Convert constraint_specs to BlockList for proper formatting
+    for domain_name, domain_data in data.items():
+        if isinstance(domain_data, dict) and 'constraint_specs' in domain_data:
+            domain_data['constraint_specs'] = BlockList(domain_data['constraint_specs'])
+
+    class InlineDumper(yaml.SafeDumper):
+        def represent_regular_list(self, data):
+            if isinstance(data, BlockList):
+                return self.represent_sequence('tag:yaml.org,2002:seq', data, flow_style=False)
+            return self.represent_sequence('tag:yaml.org,2002:seq', data, flow_style=True)
+
+    InlineDumper.add_representer(list, InlineDumper.represent_regular_list)
+    InlineDumper.add_representer(BlockList, InlineDumper.represent_regular_list)
+
+    with open(filepath, 'w') as f:
+        yaml.dump(data, f, Dumper=InlineDumper, default_flow_style=None, sort_keys=False)
+
+
+def bernstein_poly(i, n, t):
+    """Compute Bernstein polynomial B_i^n(t) for array of t values."""
+    from scipy.special import comb
+    return comb(n, i) * (t ** i) * ((1 - t) ** (n - i))
+
+
+def evaluate_bezier(coeffs, t):
+    """Evaluate Bezier polynomial at normalized time t."""
+    n = len(coeffs) - 1
+    result = np.zeros_like(t)
+    for i in range(n + 1):
+        result += coeffs[i] * bernstein_poly(i, n, t)
+    return result
+
+
+def fit_bezier_curve(trajectory_data, degree=5):
+    """Fit a Bezier curve to trajectory data using least squares.
+
+    Args:
+        trajectory_data: Array of values at each time point (shape: [num_nodes])
+        degree: Degree of the Bezier polynomial
+
+    Returns:
+        Array of Bezier coefficients (shape: [degree+1])
+    """
+    num_nodes = len(trajectory_data)
+    # Normalized time values
+    t_normalized = np.linspace(0, 1, num_nodes)
+
+    # Build the design matrix (Bernstein basis evaluated at each time)
+    A = np.zeros((num_nodes, degree + 1))
+    for i in range(degree + 1):
+        A[:, i] = bernstein_poly(i, degree, t_normalized)
+
+    # Solve least squares problem: A @ coeffs = trajectory_data
+    coeffs, residuals, rank, s = np.linalg.lstsq(A, trajectory_data, rcond=None)
+
+    return coeffs
+
+
+def extract_joint_trajectory(solution_domain, joint_idx, robot):
+    """Extract trajectory for a specific joint from solution data.
+
+    Args:
+        solution_domain: Solution data for a specific domain
+        joint_idx: Index of the joint (actuated joint index, 0-indexed)
+        robot: Robot object
+
+    Returns:
+        Array of joint positions at each node
+    """
+    q_data = solution_domain['q']
+    num_nodes = len(q_data)
+
+    # Convert to absolute joint index (add floating base offset)
+    abs_joint_idx = robot.FLOATING_POS + joint_idx
+
+    trajectory = []
+    for node in range(num_nodes):
+        trajectory.append(q_data[node][abs_joint_idx])
+
+    return np.array(trajectory)
+
+
+def extract_frame_trajectory(solution_domain, robot, frame_name, trajectory_type, axis):
+    """Extract trajectory for a specific frame from solution data.
+
+    Args:
+        solution_domain: Solution data for a specific domain
+        robot: Robot object
+        frame_name: Name of the frame
+        trajectory_type: Type of trajectory ("pos" or "ori")
+        axis: Axis index (0=x, 1=y, 2=z)
+
+    Returns:
+        Array of frame position/orientation values at each node
+    """
+    q_data = solution_domain['q']
+    num_nodes = len(q_data)
+    frame_id = robot.get_frame_id(frame_name)
+
+    trajectory = []
+    for node in range(num_nodes):
+        q = np.array(q_data[node])
+        pin.forwardKinematics(robot.model, robot.data, q)
+        pin.framesForwardKinematics(robot.model, robot.data, q)
+
+        if trajectory_type == "pos":
+            value = robot.data.oMf[frame_id].translation[axis]
+        elif trajectory_type == "ori":
+            rotation_matrix = robot.data.oMf[frame_id].rotation
+            rpy = pin.rpy.matrixToRpy(rotation_matrix)
+            # rpy = matrix_to_rpy_numeric(rotation_matrix)
+            value = rpy[axis]
+        else:
+            raise ValueError(f"Unknown trajectory type: {trajectory_type}")
+
+        trajectory.append(value)
+
+    return np.array(trajectory)
+
+
+def extract_com_trajectory(solution_domain, robot, axis):
+    """Extract CoM trajectory from solution data.
+
+    Args:
+        solution_domain: Solution data for a specific domain
+        robot: Robot object
+        axis: Axis index (0=x, 1=y, 2=z)
+
+    Returns:
+        Array of CoM position values at each node
+    """
+    q_data = solution_domain['q']
+    num_nodes = len(q_data)
+
+    trajectory = []
+    for node in range(num_nodes):
+        q = np.array(q_data[node])
+        pin.forwardKinematics(robot.model, robot.data, q)
+        com = pin.centerOfMass(robot.model, robot.data, q)
+        trajectory.append(com[axis])
+
+    return np.array(trajectory)
+
+
+def get_joint_name_from_index(robot, joint_idx):
+    """Get joint name from actuated joint index.
+
+    Args:
+        robot: Robot object
+        joint_idx: Actuated joint index (0-indexed)
+
+    Returns:
+        Joint name string
+    """
+    # Add offset for floating base (skip world and root joints)
+    abs_joint_id = joint_idx + 2
+    if abs_joint_id < len(robot.model.names):
+        return robot.model.names[abs_joint_id]
+    return f"joint_{joint_idx}"
+
+
+def parse_virtual_constraints(config):
+    """Parse virtual constraint specifications from config.
+
+    Returns:
+        Dictionary mapping domain names to list of virtual constraint specs
+    """
+    domain_constraints = {}
+
+    for domain_config in config.get('domains', []):
+        domain_name = domain_config.get('name')
+        constraints = domain_config.get('constraints', [])
+
+        for constraint in constraints:
+            if constraint.get('type') in ['mixed_virtual_constraint', 'virtual_constraint']:
+                if constraint.get('enabled', True):
+                    if domain_name not in domain_constraints:
+                        domain_constraints[domain_name] = []
+                    domain_constraints[domain_name].append(constraint)
+
+    return domain_constraints
+
+
+def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=False):
+    """Main function to fit virtual constraints to solution data.
+
+    Args:
+        solution_path: Path to solution YAML file
+        config_path: Path to config YAML file
+        output_path: Path for output YAML file (default: adds _fitted suffix)
+        plot: Whether to plot the fitted curves
+    """
+    # Load solution and config
+    print(f"Loading solution from {solution_path}")
+    solution = load_yaml(solution_path)
+
+    print(f"Loading config from {config_path}")
+    config = load_yaml(config_path)
+
+    # Initialize robot
+    repo_root = os.environ.get("AMBER_TRAJ_OPT")
+    urdf_path = repo_root + "/rsc/g1/g1_21j.urdf"
+    mesh_dir = repo_root + "/rsc/g1"
+    robot = G1Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
+
+    # Parse virtual constraints from config
+    domain_constraints = parse_virtual_constraints(config)
+
+    if not domain_constraints:
+        print("No virtual constraints found in config file")
+        return
+
+    print(f"\nFound virtual constraints in domains: {list(domain_constraints.keys())}")
+
+    # Process each domain
+    for domain_name, constraints in domain_constraints.items():
+        if domain_name not in solution:
+            print(f"Warning: Domain '{domain_name}' not found in solution")
+            continue
+
+        print(f"\nProcessing domain: {domain_name}")
+        solution_domain = solution[domain_name]
+
+        for constraint in constraints:
+            constraint_name = constraint.get('name', 'unnamed')
+            print(f"  Fitting constraint: {constraint_name}")
+
+            # Get constraint specifications
+            constraint_specs = constraint.get('constraint_specs', [])
+            if not constraint_specs:
+                print(f"    No constraint_specs found, skipping")
+                continue
+
+            bezier_degree = constraint.get('bezier_degree', 5)
+
+            # Get reference frame info for position transformations
+            reference_frame_type = constraint.get('reference_frame_type', 'global')
+            ref_frame_name = constraint.get('frame', 'origin')
+            ref_frame_domain = constraint.get('frame_domain', domain_name)
+
+            # Calculate reference frame position if using body frame
+            ref_frame_pos = np.zeros(3)
+            # TODO: Consider making this use the position at every node rather than just the first, like how it is in the optimization
+            if reference_frame_type == 'body' and ref_frame_domain == domain_name:
+                # Use the reference frame position at the first node
+                q0 = np.array(solution_domain['q'][0])
+                pin.forwardKinematics(robot.model, robot.data, q0)
+                pin.framesForwardKinematics(robot.model, robot.data, q0)
+                ref_frame_id = robot.get_frame_id(ref_frame_name)
+                ref_frame_pos = robot.data.oMf[ref_frame_id].translation.copy()
+                print(f"    Using reference frame '{ref_frame_name}' at position: {ref_frame_pos}")
+            elif reference_frame_type == 'body' and ref_frame_domain != domain_name:
+                raise NotImplementedError(f"Reference frame '{ref_frame_name}' from another domain not implemented")
+                # Reference frame is from a different domain - use origin for now
+                # This would require loading the reference domain's solution
+                print(f"    Warning: Reference frame from different domain '{ref_frame_domain}' not fully supported, using global frame")
+                reference_frame_type = 'global'
+
+            # Initialize bezier coefficients storage
+            bezier_coeffs_dict = {"joints": {}, "frames": {}}
+
+            # Process each constraint spec
+            for spec in constraint_specs:
+                spec_type = spec.get('type')
+
+                if spec_type == 'joint':
+                    # Fit Bezier curves to joint trajectories
+                    # Handle both 'indices' and 'joint_names' formats
+                    joint_data = []
+                    if 'indices' in spec:
+                        for idx in spec['indices']:
+                            joint_idx = int(idx)
+                            joint_name = get_joint_name_from_index(robot, joint_idx)
+                            joint_data.append((joint_idx, joint_name))
+                    elif 'joint_names' in spec:
+                        for jname in spec['joint_names']:
+                            try:
+                                joint_id = robot.model.getJointId(jname)
+                                # Convert to actuated joint index (skip world and root joints)
+                                joint_idx = joint_id - 2
+                                if 0 <= joint_idx < robot.nj_act:
+                                    joint_data.append((joint_idx, jname))
+                                else:
+                                    print(f"    Warning: Joint '{jname}' is not an actuated joint")
+                            except Exception as e:
+                                print(f"    Warning: Could not find joint '{jname}': {e}")
+
+                    for joint_idx, joint_name in joint_data:
+                        # Extract trajectory
+                        trajectory = extract_joint_trajectory(solution_domain, joint_idx, robot)
+
+                        # Fit Bezier curve
+                        coeffs = fit_bezier_curve(trajectory, degree=bezier_degree)
+
+                        # Store coefficients
+                        bezier_coeffs_dict["joints"][joint_name] = coeffs.tolist()
+                        print(f"    Fitted joint: {joint_name}")
+
+                elif spec_type in ['ee_pos', 'ee_ori']:
+                    # Fit Bezier curves to end effector trajectories
+                    frame = spec.get('frame')
+                    axes = spec.get('axes', [0, 1, 2])
+
+                    if frame not in bezier_coeffs_dict["frames"]:
+                        bezier_coeffs_dict["frames"][frame] = {}
+
+                    trajectory_type = "pos" if spec_type == "ee_pos" else "ori"
+                    type_suffix = trajectory_type
+                    axis_names = {0: "x", 1: "y", 2: "z"}
+
+                    for axis in axes:
+                        # Extract trajectory
+                        trajectory = extract_frame_trajectory(
+                            solution_domain, robot, frame, trajectory_type, axis
+                        )
+
+                        # Transform position trajectories into reference frame
+                        if spec_type == "ee_pos" and reference_frame_type == 'body':
+                            trajectory = trajectory - ref_frame_pos[axis]
+
+                        # Fit Bezier curve
+                        coeffs = fit_bezier_curve(trajectory, degree=bezier_degree)
+
+                        # Store coefficients
+                        axis_name = f"{type_suffix}_{axis_names[axis]}"
+                        bezier_coeffs_dict["frames"][frame][axis_name] = coeffs.tolist()
+                        print(f"    Fitted {frame} {axis_name}")
+
+                elif spec_type == 'com_pos':
+                    # Fit Bezier curves to CoM trajectory
+                    axes = spec.get('axes', [0, 1, 2])
+                    frame = "com"
+
+                    if frame not in bezier_coeffs_dict["frames"]:
+                        bezier_coeffs_dict["frames"][frame] = {}
+
+                    axis_names = {0: "x", 1: "y", 2: "z"}
+
+                    for axis in axes:
+                        # Extract trajectory
+                        trajectory = extract_com_trajectory(solution_domain, robot, axis)
+
+                        # Transform CoM trajectories into reference frame
+                        if reference_frame_type == 'body':
+                            trajectory = trajectory - ref_frame_pos[axis]
+
+                        # Fit Bezier curve
+                        coeffs = fit_bezier_curve(trajectory, degree=bezier_degree)
+
+                        # Store coefficients
+                        axis_name = f"pos_{axis_names[axis]}"
+                        bezier_coeffs_dict["frames"][frame][axis_name] = coeffs.tolist()
+                        print(f"    Fitted CoM {axis_name}")
+
+            # Add bezier coefficients to solution
+            solution[domain_name]['bezier_coeffs'] = bezier_coeffs_dict
+
+            # Add metadata if not present
+            if 'spline_order' not in solution[domain_name]:
+                solution[domain_name]['spline_order'] = bezier_degree
+
+            if 'constraint_specs' not in solution[domain_name]:
+                solution[domain_name]['constraint_specs'] = constraint_specs
+
+            # Add reference frame metadata to match optimizer output
+            if 'ref_frame' not in solution[domain_name]:
+                solution[domain_name]['ref_frame'] = ref_frame_name
+            if 'ref_frame_domain' not in solution[domain_name]:
+                solution[domain_name]['ref_frame_domain'] = ref_frame_domain
+            if 'reference_frame_type' not in solution[domain_name]:
+                solution[domain_name]['reference_frame_type'] = reference_frame_type
+
+    # Save output
+    if output_path is None:
+        # Default: add _fitted suffix before extension
+        solution_path_obj = Path(solution_path)
+        output_path = solution_path_obj.parent / f"{solution_path_obj.stem}_fitted.yaml"
+
+    print(f"\nSaving fitted solution to {output_path}")
+    save_yaml(solution, output_path)
+
+    print("\nFitting complete!")
+
+    # Plot if requested
+    if plot:
+        print("\nGenerating plots...")
+        try:
+            import subprocess
+            result = subprocess.run(
+                ['python', 'virtual_constraint_plotter.py',
+                 '--solution-path', str(output_path),
+                 '--config-path', config_path],
+                capture_output=True,
+                text=True
+            )
+            if result.returncode == 0:
+                print("✓ Plots generated successfully")
+                # Print the output which should include file paths
+                if result.stdout:
+                    print(result.stdout)
+            else:
+                print(f"Warning: Plotting failed:")
+                if result.stderr:
+                    print(result.stderr)
+                if result.stdout:
+                    print(result.stdout)
+        except Exception as e:
+            print(f"Warning: Could not generate plots: {e}")
+            print(f"You can plot manually with: python virtual_constraint_plotter.py --solution-path {output_path} --config-path {config_path}")
+
+
+def fit_gait_library(gait_lib_dir, config_path, in_place=False, plot=False):
+    """Fit virtual constraints to all solutions in a gait library directory.
+
+    Args:
+        gait_lib_dir: Path to directory containing solution YAML files
+        config_path: Path to config YAML file (used for all solutions)
+        in_place: If True, overwrite original files; if False, create _fitted.yaml files
+        plot: Whether to plot the fitted curves
+    """
+    # Find all solution files (exclude _fitted and _nlp_export files)
+    pattern = os.path.join(gait_lib_dir, '*_solution_*.yaml')
+    solution_files = sorted(glob.glob(pattern))
+    solution_files = [f for f in solution_files if '_fitted' not in f]
+
+    if not solution_files:
+        print(f"No solution files found in {gait_lib_dir}")
+        print(f"Looked for pattern: {pattern}")
+        return
+
+    print(f"Found {len(solution_files)} solution files to process")
+    print(f"Using config: {config_path}")
+    print(f"Mode: {'in-place (overwriting originals)' if in_place else 'creating _fitted.yaml files'}")
+
+    for i, solution_file in enumerate(solution_files):
+        print(f"\n{'='*60}")
+        print(f"[{i+1}/{len(solution_files)}] Processing: {os.path.basename(solution_file)}")
+        print('='*60)
+
+        # Determine output path
+        if in_place:
+            output_path = solution_file
+        else:
+            solution_path_obj = Path(solution_file)
+            output_path = solution_path_obj.parent / f"{solution_path_obj.stem}_fitted.yaml"
+
+        # Process this solution (will raise on error, causing exit)
+        fit_virtual_constraints(
+            solution_file,
+            config_path,
+            output_path=str(output_path),
+            plot=plot
+        )
+
+    print(f"\n{'='*60}")
+    print(f"Gait library fitting complete! Processed {len(solution_files)} files.")
+    print('='*60)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Fit Bezier curves to trajectory data and add virtual constraint coefficients",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  # Fit virtual constraints to a single solution
+  python fit_virtual_constraints.py --solution results/solution.yaml --config configs/config.yaml
+
+  # Fit and overwrite the original file
+  python fit_virtual_constraints.py --solution results/solution.yaml --config configs/config.yaml --in-place
+
+  # Fit all solutions in a gait library directory
+  python fit_virtual_constraints.py --gait-lib-dir results/gait_lib/walking/ --config configs/walking/forward_walking_config.yaml
+
+  # Fit gait library and overwrite original files
+  python fit_virtual_constraints.py --gait-lib-dir results/gait_lib/walking/ --config configs/walking/forward_walking_config.yaml --in-place
+
+  # Fit and plot results
+  python fit_virtual_constraints.py --solution results/solution.yaml --config configs/config.yaml --plot
+        """
+    )
+
+    # Single file mode
+    parser.add_argument(
+        '--solution',
+        help='Path to solution YAML file (single file mode)'
+    )
+
+    # Gait library mode
+    parser.add_argument(
+        '--gait-lib-dir',
+        help='Path to gait library directory containing solution files (processes all *_solution_*.yaml files)'
+    )
+
+    # Shared arguments
+    parser.add_argument(
+        '--config',
+        required=True,
+        help='Path to config YAML file'
+    )
+
+    parser.add_argument(
+        '--output', '-o',
+        help='Output path for fitted solution (single file mode only, default: <solution>_fitted.yaml)'
+    )
+
+    parser.add_argument(
+        '--in-place',
+        action='store_true',
+        help='Overwrite original solution file(s) instead of creating _fitted.yaml files'
+    )
+
+    parser.add_argument(
+        '--plot', '-p',
+        action='store_true',
+        help='Generate plots of fitted curves'
+    )
+
+    args = parser.parse_args()
+
+    # Validate arguments
+    if args.gait_lib_dir and args.solution:
+        parser.error("Cannot specify both --solution and --gait-lib-dir")
+    if not args.gait_lib_dir and not args.solution:
+        parser.error("Must specify either --solution or --gait-lib-dir")
+    if args.gait_lib_dir and args.output:
+        parser.error("--output cannot be used with --gait-lib-dir (use --in-place to overwrite)")
+
+    if args.gait_lib_dir:
+        # Gait library mode
+        fit_gait_library(
+            args.gait_lib_dir,
+            args.config,
+            in_place=args.in_place,
+            plot=args.plot
+        )
+    else:
+        # Single file mode
+        if args.in_place:
+            output_path = args.solution
+        else:
+            output_path = args.output
+
+        fit_virtual_constraints(
+            args.solution,
+            args.config,
+            output_path=output_path,
+            plot=args.plot
+        )
+
+
+if __name__ == "__main__":
+    main()

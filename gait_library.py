@@ -3,6 +3,7 @@ import numpy as np
 import argparse
 import yaml
 import copy
+import shutil
 
 from src.g1_robot import G1Robot
 from src.optimizer import TrajectoryOptimizer
@@ -16,20 +17,29 @@ def parse_gait_lib_config(filename):
     with open(filename, 'r') as file:
         return yaml.safe_load(file)['gait_lib']
 
-def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot):
+def generate_gait_lib(gl_config, traj_config, config_name, config_path, hybrid_system, robot):
     """Generate a Gait Library using the config dict."""
     traj_manager = TrajectoryManager(robot, traj_config)
 
     # Detect if this is a stair configuration
     is_stair_config = 'stair_config' in traj_config
     config_type = "stair" if is_stair_config else "flat"
-    
+
     print(f"Detected configuration type: {config_type}")
 
     # Set up base directory for gait library
     repo_root = os.environ.get("AMBER_TRAJ_OPT")
     base_gait_lib_dir = "stair_gait_lib" if is_stair_config else "gait_lib"
-    gait_lib_dir = repo_root + f"/results/{base_gait_lib_dir}/"
+
+    # Extract folder name from config path if it exists
+    config_dir = os.path.dirname(config_path)
+    config_folder = os.path.basename(config_dir) if config_dir and config_dir != "configs" else None
+
+    # Build the gait library directory path
+    if config_folder:
+        gait_lib_dir = repo_root + f"/results/{base_gait_lib_dir}/{config_folder}/"
+    else:
+        gait_lib_dir = repo_root + f"/results/{base_gait_lib_dir}/"
     os.makedirs(gait_lib_dir, exist_ok=True)
 
     init_vel = int(gl_config['init_vel'] * 100)
@@ -41,6 +51,17 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
 
     vel_cm = None
     prev_vel_cm = None
+
+    # Get conditioner shift amount (default to 0.0 if not specified)
+    conditioner_shift = gl_config.get('conditioner_shift', 0.0)
+
+    # Copy the warmstart solution to the gait library folder with proper naming
+    warmstart_file = gl_config['warm_start_file']
+    if os.path.exists(warmstart_file):
+        warmstart_dest = f"{gait_lib_dir}{keyword}_solution_{init_vel}.yaml"
+        shutil.copy2(warmstart_file, warmstart_dest)
+        print(f"Copied warmstart solution to {warmstart_dest}")
+
     for i in range(gl_config['num_gaits']):
         opti = TrajectoryOptimizer(robot=robot)
 
@@ -113,6 +134,14 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
             )
             hybrid_system = hybrid_system_list[0]  # Get the first (and only) domain
             
+            # Update conditioner if present and shift is non-zero
+            if 'conditioner' in traj_config_copy and conditioner_shift != 0.0:
+                total_conditioner_shift = conditioner_shift * i
+                traj_config_copy['conditioner'] = [
+                    c + total_conditioner_shift for c in traj_config_copy['conditioner']
+                ]
+                print(f"---- Updated conditioner: {traj_config_copy['conditioner']} (shift: {total_conditioner_shift:.4f}) ----")
+
             # Use the updated config for optimization
             current_config = traj_config_copy
         else:
@@ -174,8 +203,8 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
                 else:
                     raise ValueError(f"Unsupported constraint direction: {direction}. Use 'increase' or 'decrease'")
                 
-                # If this is a step length constraint, track it for velocity calculation
-                if constraint_name == "step_length":
+                # If this is a frame distance constraint, track it for velocity calculation
+                if constraint_name == "frame_distance":
                     step_len = constraint.upper_bound[0]
                     vel_change = int(amount / T * 100) * (i + 1)
                     if direction == "decrease":
@@ -184,10 +213,17 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
             # Compute foot velocity for flat ground
             vel_cm = init_vel + vel_change
 
+            # Update conditioner if present and shift is non-zero
+            if 'conditioner' in traj_config and conditioner_shift != 0.0:
+                traj_config['conditioner'] = [
+                    c + conditioner_shift for c in traj_config['conditioner']
+                ]
+                print(f"---- Updated conditioner: {traj_config['conditioner']} (shift: {conditioner_shift:.4f}) ----")
+
 
         # Warm start with the most recent solve
         if i != 0:
-            warm_start = f"{gait_lib_dir}result_{prev_vel_cm}/{keyword}_solution_{prev_vel_cm}.yaml"
+            warm_start = f"{gait_lib_dir}{keyword}_solution_{prev_vel_cm}.yaml"
         else:
             warm_start = gl_config['warm_start_file']
 
@@ -203,15 +239,12 @@ def generate_gait_lib(gl_config, traj_config, config_name, hybrid_system, robot)
             # step_len = domain.get_constraint_by_name(gl_config['length_constraint_name']).upper_bound[0]
             # vel_cm = int((step_len / T) * 100)
 
-        # Create result directory and export files
-        result_dir = f"{gait_lib_dir}result_{vel_cm}/"
-        os.makedirs(result_dir, exist_ok=True)
-        
-        opti.export_nlp(hybrid_system, f"{result_dir}{keyword}_nlp_export.yaml")
-        output_file = f"{result_dir}{keyword}_solution_{vel_cm}.yaml"
-        plot_path = result_dir
+        # Export files directly to gait_lib_dir (no result_x subdirectories)
+        opti.export_nlp(hybrid_system, f"{gait_lib_dir}{keyword}_nlp_export_{vel_cm}.yaml")
+        output_file = f"{gait_lib_dir}{keyword}_solution_{vel_cm}.yaml"
+        plot_path = gait_lib_dir
         traj_manager.export_trajectory(sol, hybrid_system, robot, output_file)
-        
+
         # Store current vel_cm for next iteration's warm start
         prev_vel_cm = vel_cm
 
@@ -337,7 +370,7 @@ def main():
     # ---------- Create Optimizer & Solve ---------- #
     # ---------------------------------------------- #
     print(f"===== Generating Gait Library for {config_name} =====")
-    generate_gait_lib(gl_config, config, config_name, hybrid_system=hybrid_system_list[-1], robot=g1)
+    generate_gait_lib(gl_config, config, config_name, config_path, hybrid_system=hybrid_system_list[-1], robot=g1)
 
 
 

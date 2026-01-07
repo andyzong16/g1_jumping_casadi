@@ -20,6 +20,9 @@ def matrix_to_rpy_symbolic(R: ca.SX) -> ca.SX:
 
 def matrix_to_rpy_numeric(R):
     """Convert rotation matrix to XYZ Euler angles (roll, pitch, yaw)."""
+    # roll = np.arctan2(-R[1, 2], R[2, 2])
+    # pitch = np.arcsin(R[0, 2])
+    # yaw = np.arctan2(-R[0, 1], R[0, 0])
     roll = np.arctan2(R[2, 1], R[2, 2])
     pitch = np.arcsin(-R[2, 0])
     yaw = np.arctan2(R[1, 0], R[0, 0])

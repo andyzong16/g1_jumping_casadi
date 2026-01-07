@@ -331,6 +331,7 @@ def _create_mixed_virtual_constraint(robot, config: Dict, domain, **kwargs):
         reference_frame_type=ref_frame_type,
         frame=frame,
         frame_domain=frame_domain,
+        current_domain_name=domain.name,
         parameters=parameters
     )
 
@@ -454,6 +455,11 @@ def _create_symmetric_config_constraint(robot, config: Dict, domain, **kwargs):
     # Convert to numpy array if it's a list
     if isinstance(relabel_matrix, list):
         relabel_matrix = np.array(relabel_matrix)
+
+    joints = None
+    if "joints" in config:
+        joints = config['joints']
+
     # Add parameters needed for the constraint
     parameters = {"nodes": domain.num_nodes}
     return SymmetricConfig(
@@ -461,7 +467,8 @@ def _create_symmetric_config_constraint(robot, config: Dict, domain, **kwargs):
         robot=robot,
         index_key=domain.index_key,
         relabel_matrix=relabel_matrix,
-        parameters=parameters
+        parameters=parameters,
+        joints=joints,
     )
 
 
@@ -492,7 +499,7 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "frame_orientation": functools.partial(_create_generic_constraint, constraint_class=FrameOrientationConstraint),
     "frame_position": functools.partial(_create_generic_constraint, constraint_class=FramePositionConstraint),
     "frame_rate": functools.partial(_create_generic_constraint, constraint_class=FrameRateConstraint),
-    "step_length": functools.partial(_create_generic_constraint, constraint_class=StepLengthConstraint),
+    "frame_distance": functools.partial(_create_generic_constraint, constraint_class=StepLengthConstraint),
     "com_position": functools.partial(_create_generic_constraint, constraint_class=CoMPositionConstraint),
     "sigmoid_stair": functools.partial(_create_generic_constraint, constraint_class=SigmoidStairConstraint),
 }

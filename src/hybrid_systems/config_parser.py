@@ -113,6 +113,7 @@ class ConfigParser:
             num_nodes=domain_config['num_nodes'] if domain_type == 'coarse' else domain_config['fine_nodes'],
             robot=self.robot,
             contact_frames=domain_config['contact_frames'],
+            contact_bodies=domain_config.get('contact_bodies', []),
             x_guess=x0,
             force_dof=domain_config.get('force_dof', 3)
         )
@@ -238,12 +239,13 @@ class ConfigParser:
             domain = self.create_domain_from_config(config, domain_type, i)
             domains[domain.name] = domain
             hybrid_system_coarse.add_domain(domain)
-        
-        for edge_config in config.get('edges', []):
-            if edge_config.get('enabled', True):
-                edge_config['relabel_matrix'] = relabel_matrix[edge_config['type']]
-                edge = self.create_edge_from_config(edge_config, domains)
-                hybrid_system_coarse.add_edge(edge)
+
+        if config.get('edges') is not None:
+            for edge_config in config.get('edges'):
+                if edge_config.get('enabled', True):
+                    edge_config['relabel_matrix'] = relabel_matrix[edge_config['type']]
+                    edge = self.create_edge_from_config(edge_config, domains)
+                    hybrid_system_coarse.add_edge(edge)
         
         domain_sequence = config.get('hybrid_system', {}).get(
             'domain_sequence', []

@@ -37,9 +37,20 @@ def main():
     mesh_dir = repo_root + "/rsc/g1"
 
     config_path = args.config
-    
+
     # Extract config name from config path for use in filenames
     config_name = os.path.splitext(os.path.basename(config_path))[0]
+
+    # Extract folder structure from config path for organizing results
+    config_dir = os.path.dirname(config_path)
+    config_folder = os.path.basename(config_dir) if config_dir and config_dir != "configs" else None
+
+    # Build the results directory path
+    if config_folder:
+        results_dir = f"results/{config_folder}/"
+    else:
+        results_dir = "results/"
+    os.makedirs(results_dir, exist_ok=True)
     
     # Use G1Robot instead of base Robot class
     g1 = G1Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
@@ -89,7 +100,7 @@ def main():
     print("\n=== Hybrid System Created from Config ===")
     for i in range(len(hybrid_system_list)):
         sys = hybrid_system_list[i]
-        opti.export_nlp(sys, f"results/{config_name}_{i}_nlp_export.yaml")
+        opti.export_nlp(sys, f"{results_dir}{config_name}_{i}_nlp_export.yaml")
         sys.print_domain_and_edges()
 
         # Print domain details
@@ -116,8 +127,8 @@ def main():
     print(f"Method: {method}")
 
     # Solve based on optimization method
-    yaml_solution_path = f"results/{config_name}_solution.yaml"
-    traj_manager = TrajectoryManager(g1)
+    yaml_solution_path = f"{results_dir}{config_name}_solution.yaml"
+    traj_manager = TrajectoryManager(g1, config)
     if method == "loaded_warm_start_fine":
         sol, cost = opti.solve_with_warm_start_file_fine(
             hybrid_system_list, config, initial_guess_file)
@@ -153,11 +164,11 @@ def main():
 
     verify_solution(sol)
 
-    # traj_manager.visualize_trajectory(sol, save_path=f"results/{config_name}_solution.png")
+    # traj_manager.visualize_trajectory(sol, save_path=f"{results_dir}{config_name}_solution.png")
 
     # Export raw solution for later debugging
     print("\n=== Exporting Raw Solution ===")
-    solution_path = f"results/{config_name}_raw_solution.npz"
+    solution_path = f"{results_dir}{config_name}_raw_solution.npz"
     
     # Save solution data
     np.savez(solution_path,
@@ -231,7 +242,7 @@ def main():
         g1.display_configuration(combined_trajectory[:g1.nq, 0])
 
     # Plot the trajectories
-    save_path = repo_root + "/results/"
+    save_path = repo_root + "/" + results_dir
     traj_manager.plot_from_yaml(repo_root + "/" + yaml_solution_path, hybrid_system_list[0].domain_sequence, save_path)
 
     # Display the combined trajectory

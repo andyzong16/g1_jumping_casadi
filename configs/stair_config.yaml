@@ -357,8 +357,8 @@ domain:
       lower_bound: ["stair_config.initial_foot_height"]
       upper_bound: [1.0]
 
-    - name: "step_length"
-      type: "step_length"
+    - name: "frame_distance"
+      type: "frame_distance"
       active_nodes: "last"
       enabled: true
       frame1: "right_toe"
@@ -368,7 +368,7 @@ domain:
       ub: ["stair_config.step_length_x", "stair_config.step_length_y", "stair_config.step_length_z"]  # Maximum step length (meters) - REQUIRED
 
     - name: "swing_y"
-      type: "step_length"
+      type: "frame_distance"
       active_nodes: "all"
       enabled: true
       frame1: "right_toe"
