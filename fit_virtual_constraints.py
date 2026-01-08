@@ -292,11 +292,15 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
                 ref_frame_pos = robot.data.oMf[ref_frame_id].translation.copy()
                 print(f"    Using reference frame '{ref_frame_name}' at position: {ref_frame_pos}")
             elif reference_frame_type == 'body' and ref_frame_domain != domain_name:
-                raise NotImplementedError(f"Reference frame '{ref_frame_name}' from another domain not implemented")
-                # Reference frame is from a different domain - use origin for now
-                # This would require loading the reference domain's solution
-                print(f"    Warning: Reference frame from different domain '{ref_frame_domain}' not fully supported, using global frame")
-                reference_frame_type = 'global'
+                # Use the reference frame position from the start of the specified domain
+                if ref_frame_domain not in solution:
+                    raise ValueError(f"Reference frame domain '{ref_frame_domain}' not found in solution")
+                q0 = np.array(solution[ref_frame_domain]['q'][0])
+                pin.forwardKinematics(robot.model, robot.data, q0)
+                pin.framesForwardKinematics(robot.model, robot.data, q0)
+                ref_frame_id = robot.get_frame_id(ref_frame_name)
+                ref_frame_pos = robot.data.oMf[ref_frame_id].translation.copy()
+                print(f"    Using reference frame '{ref_frame_name}' from domain '{ref_frame_domain}' at position: {ref_frame_pos}")
 
             # Initialize bezier coefficients storage
             bezier_coeffs_dict = {"joints": {}, "frames": {}}

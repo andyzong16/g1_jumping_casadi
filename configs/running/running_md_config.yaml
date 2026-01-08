@@ -25,17 +25,17 @@ domains:
 
     # Constraints to include
     constraints:
-#      - name: "torque_limit"
-#        type: "torque_limit"
-#        active_nodes: "all"
-#        enabled: true
+      - name: "torque_limit"
+        type: "torque_limit"
+        active_nodes: "all"
+        enabled: true
 
       - name: "velocity_limit"
         type: "velocity_limit"
         active_nodes: "all"
         enabled: true
-        lower: -10 #-7.14
-        upper: 10 #7.14
+        lower: -7.14
+        upper: 7.14
 
       - name: "dynamics_constraint"
         type: "dynamics"
@@ -236,36 +236,25 @@ domains:
         lb: [0.1]
         ub: [3.5]
 
-      - name: "ssp_swing_foot_end"
-        type: "frame_distance"
-        active_nodes: "last"
-        enabled: true
-        frame1: "right_toe"
-        frame2: "left_toe"
-        axes: [0]
-        lb: [0.2]
-        ub: [0.5]
+#      - name: "ssp_swing_foot_end"
+#        type: "frame_distance"
+#        active_nodes: "last"
+#        enabled: true
+#        frame1: "right_toe"
+#        frame2: "left_toe"
+#        axes: [0]
+#        lb: [0.2]
+#        ub: [0.5]
 
-      - name: "ssp_swing_foot_start"
-        type: "frame_distance"
-        active_nodes: "first"
-        enabled: true
-        frame1: "right_toe"
-        frame2: "left_toe"
-        axes: [0]
-        lb: [-1.0]
-        ub: [-0.6]
-
-      # TODO: Want this to be in the global frame
-      - name: "foot_forward_vel"
-        type: "frame_velocity"
-        active_nodes: "all"
-        enabled: true
-        frame: "left_ankle_roll_link"
-        axes: [0]
-        lb: [0.1]
-        ub: [5]
-
+#      - name: "ssp_swing_foot_start"
+#        type: "frame_distance"
+#        active_nodes: "first"
+#        enabled: true
+#        frame1: "right_toe"
+#        frame2: "left_toe"
+#        axes: [0]
+#        lb: [-1.0]
+#        ub: [-0.6]
 
       # ---------------------------- #
       # ------ Regularization ------ #
@@ -414,17 +403,17 @@ domains:
                        0.1, 0.27, 0, 1.2,
                        0.1, -0.27, 0, 1.2 ]
     constraints:
-#      - name: "torque_limit"
-#        type: "torque_limit"
-#        active_nodes: "all"
-#        enabled: true
+      - name: "torque_limit"
+        type: "torque_limit"
+        active_nodes: "all"
+        enabled: true
 
       - name: "velocity_limit"
         type: "velocity_limit"
         active_nodes: "all"
         enabled: true
-        lower: -10 #-7.14 #-2.15
-        upper: 10 #7.14 #2.15
+        lower: -7.14 #-2.15
+        upper: 7.14 #2.15
 
       - name: "dynamics_constraint"
         type: "dynamics"
@@ -456,7 +445,7 @@ domains:
         enabled: true
         contact_frame: "right_toe"
         lower: [ -1500, -1500, 0.0, -120, -200, -80 ]
-        upper: [ 1500, 1500, 3000, 120, 200, 80 ]
+        upper: [ 1500, 1500, 2000, 120, 200, 80 ]
 
       - name: "joint_limit"
         type: "joint_limit"
@@ -528,16 +517,6 @@ domains:
         axes: [0]
         lb: [0.1]
         ub: [3.5]
-
-      # TODO: Want this to be in the global frame
-      - name: "foot_forward_vel"
-        type: "frame_velocity"
-        active_nodes: "all"
-        enabled: true
-        frame: "left_ankle_roll_link"
-        axes: [0]
-        lb: [0.1]
-        ub: [5]
 
       # ---------------------------- #
       # ----- Swing Toe Height ----- #
@@ -773,8 +752,8 @@ domains:
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: [0.3] #[0.299]
-        max_time: [0.45] #[0.3]
+        min_time: [0.2] #[0.299]
+        max_time: [0.3] #[0.3]
 
       # ----------------------------- #
       # ----- Swing Foot Height ----- #
@@ -842,14 +821,14 @@ domains:
       # -------- Step Length -------- #
       # ----------------------------- #
       # For now just specify in the global coordinates
-      - name: "frame_distance"
-        type: "frame_position"
-        active_nodes: "last"
-        enabled: true
-        frame: "left_foot_middle"
-        axes: [0]
-        lower_bound: [1.0] #[0.6] #[1.0]
-        upper_bound: [1.0] #[0.6] #[1.0]
+#      - name: "frame_distance"
+#        type: "frame_position"
+#        active_nodes: "last"
+#        enabled: true
+#        frame: "left_foot_middle"
+#        axes: [0]
+#        lower_bound: [1.0] #[0.6] #[1.0]
+#        upper_bound: [1.0] #[0.6] #[1.0]
 
       - name: "swing_y"
         type: "frame_distance"
@@ -985,15 +964,15 @@ domains:
 #        frame_domain: "single_support"
 
       # TODO: test!
-      # Average velocity constraint - enforces forward velocity over entire trajectory
-#      - name: "average_forward_velocity"
-#        type: "average_velocity"
-#        active_nodes: "last"
-#        enabled: true
-#        frame: "pelvis_link"
-#        axes: [0]  # x-axis only (forward direction)
-#        lb: [3.0]  # minimum 1.0 m/s
-#        ub: [3.0]  # maximum 2.5 m/s
+#       Average velocity constraint - enforces forward velocity over entire trajectory
+      - name: "average_forward_velocity"
+        type: "average_velocity"
+        active_nodes: "last"
+        enabled: true
+        frame: "pelvis_link"
+        axes: [0]  # x-axis only (forward direction)
+        lb: [3.0]  # minimum 1.0 m/s
+        ub: [3.0]  # maximum 2.5 m/s
 
     costs:
       - name: "torque_minimization"
@@ -1036,7 +1015,7 @@ edges:
     type: "impact"
     enabled: true
     relaxation: 0.01
-    use_velocity: true
+    use_velocity: false
   - name: "take_off"
     from_domain: "toe_off"
     to_domain: "flight_phase"
