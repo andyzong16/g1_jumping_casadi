@@ -1,3 +1,8 @@
+# To get convergence:
+# - Run once with everything that says to run on the first time
+# - Then warm start and adjust to use the second run constraints
+#optimization:
+#  initial_guess_file: "results/stairs/stair_up_config_solution.yaml"
 name: "stair_up"
 type: "half_periodic"
 conditioner: [0,0]  # TODO: What do we want this to be? Stair height? Speed?
@@ -9,7 +14,6 @@ stair_config:
 
   # Safety margins and clearances
   safety_margin: 0.02  # Extra clearance above stair for sigmoid constraints
-#  foot_clearance: -0.04  # Minimum foot clearance above ground/stair
   initial_foot_height: -0.1  # Initial height of swing foot
 
   # Step length parameters
@@ -19,8 +23,7 @@ stair_config:
 
 domains:
   - name: "single_support"
-    num_nodes: 15
-    # fine_nodes: 16
+    num_nodes: 20 #15
     force_dof: 6
     contact_frames: ["right_foot_middle"]
     reference:
@@ -41,8 +44,8 @@ domains:
         type: "velocity_limit"
         active_nodes: "all"
         enabled: true
-        lower: -5
-        upper: 5
+        lower: -5.5
+        upper: 5.5
 
       - name: "holonomic"
         type: "holonomic"
@@ -67,35 +70,13 @@ domains:
         active_nodes: "all"
         enabled: true
 
-#      - name: "left_arm_frame_rate"
-#        type: "frame_rate"
-#        active_nodes: "all"
-#        enabled: true
-#        frame: "left_hand_palm_joint"
-#        axes: [0, 1,2,3,4,5]
-#        lb: [-1, -1, -1, -1, -1, -0.4]
-#        ub: [1, 1, 1, 1, 1, 0.4]
-#
-#      - name: "right_arm_frame_rate"
-#        type: "frame_rate"
-#        active_nodes: "all"
-#        enabled: true
-#        frame: "right_hand_palm_joint"
-#        axes: [0, 1,2,3,4,5]
-#        lb: [-1, -1, -1, -1, -1, -0.4]
-#        ub: [1, 1, 1, 1, 1, 0.4]
-
       - name: "pelvis_frame_rate"
         type: "frame_rate"
         active_nodes: "all"
         enabled: true
         frame: "pelvis_link"
         axes: [0, 1, 2, 3, 4, 5]
-#        lb: [-1.1 , -0.6, -0.3, -0.6, -0.6, -0.3]
-#        ub: [1.1, 0.6,0.3, 0.6, 0.6, 0.3]
-#        lb: [-1.5 , -0.75, -0.75, -0.2, -0.6, -0.3]
-#        ub: [1.5, 0.75, 0.75, 0.2, 0.6, 0.3]
-        lb: [0, -0.75, -0.75, -0.2, -0.6, -0.3]
+        lb: [0, -0.4, -0.4, -0.2, -0.6, -0.3]
         ub: [1.5, 0.75, 0.75, 0.2, 0.6, 0.3]
 
       - name: "pelvis_frame_start"
@@ -112,15 +93,11 @@ domains:
         active_nodes: "all"
         enabled: true
         frame: "left_foot_middle"
-#        axes: [0,1,2,3,4,5]
-#        lb: [-1.5, -0.5, -1.5, -1.0, -3.5, -1.5]
-#        ub: [1.5, 0.5, 1.5, 1.0, 3.5, 1.5]
         axes: [1, 2, 3, 4, 5]
         lb: [-1.5, -1.5, -1.5, -1.5, -1.5]
         ub: [1.5, 1.5, 1.5, 1.5, 1.5]
 
-      # TODO: Maybe put back
-      - name: "left_foot_frame_rate_first_node"
+       - name: "left_foot_frame_rate_first_node"
         type: "frame_rate"
         active_nodes: [0]
         enabled: true
@@ -205,6 +182,7 @@ domains:
         lb: [-0.01, -0.01]  # Lower bound for yaw (radians)
         ub: [0.01, 0.01]  # Upper bound for yaw (radians) - creates equality constraint
 
+      # NOTE: First run only
       - name: "swing_heel_orientation_first_node"
         type: "frame_orientation"
         active_nodes: [2]
@@ -216,7 +194,7 @@ domains:
 
       - name: "swing_heel_orientation_last_node"
         type: "frame_orientation"
-        active_nodes: [13]
+        active_nodes: [18] #[13]
         enabled: false
         frame: "left_heel"
         axes: [1]
@@ -225,7 +203,7 @@ domains:
 
       - name: "swing_toe_orientation_last_node"
         type: "frame_orientation"
-        active_nodes: [13,14]
+        active_nodes: [18, 19] #[13,14]
         enabled: true
         frame: "left_toe"
         axes: [1]
@@ -240,15 +218,6 @@ domains:
         axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
         lb: [-0.1,-0.3,-0.01]  # Lower bound for yaw (radians)
         ub: [0.1,0.3,0.01]  # Upper bound for yaw (radians) - creates equality constraint
-
-#      - name: "swing_toe_vel"
-#        type: "frame_rate"
-#        active_nodes: [4, 5, 6, 7, 8, 9, 10, 11]
-#        enabled: true
-#        frame: "left_heel"
-#        axes: [0]
-#        lb: [0.05]
-#        ub: [1.0]
 
       #
       # Arm Configurations
@@ -285,12 +254,6 @@ domains:
         lb: [ -7 ]
         ub: [ -0.5 ]
 
-#      # TODO: New
-#      - name: "joint_limit_all"
-#        type: "joint_limit"
-#        active_nodes: "all"
-#        enabled: true
-
       - name: "joint_limit"
         type: "joint_limit"
         active_nodes: "all"
@@ -306,7 +269,11 @@ domains:
                  0.8, -0.238, 0, 0.82]
 
           # Waist joint limit using group name
-          - joint_group: "waist"  #
+          - joint_group: "waist"  #0.3 on second run, 0.2 on first run
+            # Second Run:
+#            lb: [ -0.3 ]
+#            ub: [ 0.3 ]
+            # First Run:
             lb: [-0.2]
             ub: [0.2]
       #
@@ -317,8 +284,6 @@ domains:
         active_nodes: "all"
         enabled: true
         contact_frame: "right_foot_middle"
-#        lower: [ -500, -500, 0.0, -80, -200, -40 ]
-#        upper: [ 500, 500, 1000, 80, 200, 40 ]
         lower: [ -500, -500, 0.0, -200, -200, -200 ]
         upper: [ 500, 500, 1000, 200, 200, 200 ]
 
@@ -340,15 +305,6 @@ domains:
         lower_bound: ["stair_config.initial_foot_height"]
         upper_bound: ["stair_config.initial_foot_height"]
 
-#      - name: "swing_heel_clearance"
-#        type: "frame_position"
-#        active_nodes: "all"
-#        enabled: true
-#        frame: "left_heel"
-#        axes: [2]
-#        lower_bound: ["stair_config.initial_foot_height"]
-#        upper_bound: [1.0]
-
       - name: "step_length"
         type: "frame_distance"
         active_nodes: "last"
@@ -358,9 +314,6 @@ domains:
         axes: [0,2]  # Only constrain x-axis (forward direction)
         lb: ["stair_config.step_length_x", "stair_config.step_length_z"]  # Minimum step length (meters) - REQUIRED
         ub: ["stair_config.step_length_x", "stair_config.step_length_z"]  # Maximum step length (meters) - REQUIRED
-#        axes: [0]  # Only constrain x-axis (forward direction)
-#        lb: ["stair_config.step_length_x"]  # Minimum step length (meters) - REQUIRED
-#        ub: ["stair_config.step_length_x"]  # Maximum step length (meters) - REQUIRED
 
       - name: "swing_y"
         type: "frame_distance"
@@ -388,16 +341,16 @@ domains:
         lb: [1.0]
         ub: [5.0]
 
-#      #TODO: check if the center of the frame is an issue
-#      - name: "zmp_constraint"
-#        type: "zmp"
-#        active_nodes: "all"
-#        enabled: false
-#        foot_dimensions:
-#          la: 0.09  # front half-length (m)
-#          lb: 0.09  # back half-length (m)
-#          La: 0.085  # left half-width (m)
-#          Lb: 0.085  # right half-width (m)
+      #TODO: check if the center of the frame is an issue
+      - name: "zmp_constraint"
+        type: "zmp"
+        active_nodes: "all"
+        enabled: false
+        foot_dimensions:
+          la: 0.09  # front half-length (m)
+          lb: 0.09  # back half-length (m)
+          La: 0.085  # left half-width (m)
+          Lb: 0.085  # right half-width (m)
 
 
       # Sigmoid stair constraint using smooth step approximation
@@ -431,21 +384,6 @@ domains:
         step_height: "stair_config.step_height"
         steepness: "stair_config.steepness"
         safety_margin: "stair_config.safety_margin"
-
-#    # Collision constraints
-#      - name: "left_hand_hip_collision"
-#        type: "collision"
-#        active_nodes: "all"
-#        enabled: true
-#        frames: ["left_hand_palm_link", "left_hip_yaw_link"]
-#        radius: 0.01
-#
-#      - name: "right_hand_hip_collision"
-#        type: "collision"
-#        active_nodes: "all"
-#        enabled: true
-#        frames: [ "right_hand_palm_link", "right_hip_yaw_link" ]
-#        radius: 0.01
 
     # Costs to include
     costs:
