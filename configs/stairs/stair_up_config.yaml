@@ -97,7 +97,7 @@ domains:
         lb: [-1.5, -1.5, -1.5, -1.5, -1.5]
         ub: [1.5, 1.5, 1.5, 1.5, 1.5]
 
-       - name: "left_foot_frame_rate_first_node"
+      - name: "left_foot_frame_rate_first_node"
         type: "frame_rate"
         active_nodes: [0]
         enabled: true

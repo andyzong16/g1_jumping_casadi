@@ -1,5 +1,5 @@
-#optimization:
-#  initial_guess_file: "results/bowing/bow_forward_config_solution.yaml"
+optimization:
+  initial_guess_file: "results/bowing/bow_forward_config_solution.yaml"
 name: "bow_forward"
 type: "episodic"
 conditioner: [0, 0]
@@ -63,14 +63,14 @@ domains:
         lower_bound: [-0.02, -0.15, 0.5]
         upper_bound: [0.02, 0.15, 0.75]
 
-      - name: "base_limit"
+      - name: "base_limit_start"
         type: "base_limit"
         active_nodes: [0]
         enabled: true
         lower_bound: [ -0.02, -0.15, 0.75 ]
         upper_bound: [ 0.02, 0.15, 0.75 ]
 
-      - name: "base_limit"
+      - name: "base_limit_end"
         type: "base_limit"
         active_nodes: [ 12, 13, 14 ]
         enabled: true
@@ -95,7 +95,7 @@ domains:
         lb: [-0.5 , -0.5, -0.5, -0.2, -0.6, -1.0]
         ub: [0.5, 0.5, 0.5, 0.2, 0.6, 1.0]
 
-      - name: "pelvis_frame_rate"
+      - name: "pelvis_frame_rate_end"
         type: "frame_rate"
         active_nodes: [12, 13, 14]
         enabled: false
@@ -167,15 +167,15 @@ domains:
 #          - type: "ee_pos"
 #            frame: "right_wrist_yaw_link"
 #            axes: [ 0, 1, 2 ]
-#          - type: "ee_ori"
-#            frame: "right_wrist_yaw_link"
-#            axes: [ 0, 1, 2 ]
+##          - type: "ee_ori"
+##            frame: "right_wrist_yaw_link"
+##            axes: [ 0, 1, 2 ]
 #          - type: "ee_pos"
 #            frame: "left_wrist_yaw_link"
 #            axes: [ 0, 1, 2 ]
-#          - type: "ee_ori"
-#            frame: "left_wrist_yaw_link"
-#            axes: [ 0, 1, 2 ]
+##          - type: "ee_ori"
+##            frame: "left_wrist_yaw_link"
+##            axes: [ 0, 1, 2 ]
 ##          - type: "joint"
 ##            joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
 ##                          "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
@@ -231,10 +231,21 @@ domains:
         custom_limits:
           # Arm joint limits using group name
           - joint_group: "arm"  # Will use g1.arm_idx
-            lb: [0.1, 0.24, 0, 0.7,
-                  0.1, -0.24, 0, 0.7,]
-            ub: [0.1, 0.24, 0, 0.7,
-                  0.1, -0.24, 0, 0.7,]
+            # Run One
+#            lb: [ 0.1, 0.3, 0, 0.7,
+#                  0.1, -0.3, 0, 0.7, ]
+#            ub: [ 0.1, 0.3, 0, 0.7,
+#                  0.1, -0.3, 0, 0.7, ]
+            # Run two
+#            lb: [ 0.1, 0.4, 0, 0.7,
+#                  0.1, -0.4, 0, 0.7, ]
+#            ub: [ 0.1, 0.4, 0, 0.7,
+#                  0.1, -0.4, 0, 0.7, ]
+          # Run three
+            lb: [0.1, 0.5, 0, 0.7,
+                  0.1, -0.5, 0, 0.7,]
+            ub: [0.1, 0.5, 0, 0.7,
+                  0.1, -0.5, 0, 0.7,]
 
           # Waist joint limit using group name
           - joint_group: "waist"  #
