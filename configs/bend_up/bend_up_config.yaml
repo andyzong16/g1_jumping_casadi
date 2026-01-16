@@ -1,6 +1,6 @@
 optimization:
   initial_guess_file: "results/bend_up/bend_up_config_solution.yaml"
-  # Run first without the GRF constraints
+  # Run first without the GRF constraints. Remember to adjust the arm joint constraints too and the pelvis frame rate.
 name: "bend_up"
 type: "episodic"
 conditioner: [0, 0]
@@ -66,10 +66,10 @@ domains:
 
       - name: "base_limit_end"
         type: "base_limit"
-        active_nodes: [12, 13, 14]
+        active_nodes: [14] #[12, 13, 14]
         enabled: true
-        lower_bound: [ -0.02, -0.15, 0.75 ]
-        upper_bound: [ 0.02, 0.15, 0.75 ]
+        lower_bound: [ -0.2, -0.15, 0.75 ]
+        upper_bound: [ 0.2, 0.15, 0.75 ]
 
       - name: "base_limit_start"
         type: "base_limit"
@@ -93,13 +93,13 @@ domains:
         enabled: false
         frame: "pelvis_link"
         axes: [0, 1, 2, 3, 4, 5]
-        lb: [-0.5 , -0.5, -0.5, -0.2, -0.6, -1.0]
-        ub: [0.5, 0.5, 0.5, 0.2, 0.6, 1.0]
+        lb: [-0.5, -0.5, -0.5, -1.2, -1.6, -1.0]
+        ub: [ 0.5,  0.5,  0.5,  1.2,  1.6,  1.0]
 
       - name: "pelvis_frame_rate_end"
         type: "frame_rate"
-        active_nodes: [12, 13, 14]
-        enabled: false
+        active_nodes: [13, 14]
+        enabled: true #false    # Only enable on run 2
         frame: "pelvis_link"
         axes: [ 0, 1, 2, 3, 4, 5 ]
         lb: [ 0 , 0, 0, 0, 0, 0 ]
@@ -107,8 +107,8 @@ domains:
 
       - name: "pelvis_frame_rate_start"
         type: "frame_rate"
-        active_nodes: [ 0, 1 ]
-        enabled: false
+        active_nodes: [ 0 ]
+        enabled: true
         frame: "pelvis_link"
         axes: [ 0, 1, 2, 3, 4, 5 ]
         lb: [ 0 , 0, 0, 0, 0, 0 ]
@@ -118,10 +118,10 @@ domains:
         type: "domain_time"
         active_nodes: "first"
         enabled: true
-        min_time: [ 0.75 ]
-        max_time: [ 1.25 ]
-#        min_time: [1.5]
-#        max_time: [1.8]
+#        min_time: [ 0.75 ]
+#        max_time: [ 1.25 ]
+        min_time: [ 1.75 ]
+        max_time: [ 2.0 ]
 
       - name: "friction_cone"
         type: "friction_cone"
@@ -149,62 +149,62 @@ domains:
         desired_ori: [0.0, 0.0, 0.0]  # Roll and yaw angles
         axes: [0, 1, 2]  # Constrain roll and yaw (0=roll, 1=pitch, 2=yaw)
 
-      # Virtual constraint for joint-level trajectory tracking
-      - name: "mixed_virtual_constraint"
-        type: "mixed_virtual_constraint"
-        stance_foot_frame: "right_ankle_roll_link"
-        constraint_specs:
-#          - type: "com_pos"
+#      # Virtual constraint for joint-level trajectory tracking
+#      - name: "mixed_virtual_constraint"
+#        type: "mixed_virtual_constraint"
+#        stance_foot_frame: "right_ankle_roll_link"
+#        constraint_specs:
+##          - type: "com_pos"
+##            axes: [0, 1,2]
+#          - type: "ee_pos"
+#            frame: "pelvis_link"
+#            axes: [0, 1, 2]
+#          - type: "ee_ori"
+#            frame: "pelvis_link"
 #            axes: [0, 1,2]
-          - type: "ee_pos"
-            frame: "pelvis_link"
-            axes: [0, 1, 2]
-          - type: "ee_ori"
-            frame: "pelvis_link"
-            axes: [0, 1,2]
-          - type: "ee_pos"
-            frame: "left_ankle_roll_link"
-            axes: [0, 1,2]
-          - type: "ee_ori"
-            frame: "left_ankle_roll_link"
-            axes: [0, 1,2]
-          - type: "ee_pos"
-            frame: "right_ankle_roll_link"
-            axes: [ 0, 1, 2 ]
-          - type: "ee_ori"
-            frame: "right_ankle_roll_link"
-            axes: [ 0, 1, 2 ]
-          - type: "joint"
-            joint_names: [ "waist_yaw_joint" ]
-          - type: "ee_pos"
-            frame: "right_wrist_yaw_link"
-            axes: [ 0, 1, 2 ]
+#          - type: "ee_pos"
+#            frame: "left_ankle_roll_link"
+#            axes: [0, 1,2]
 #          - type: "ee_ori"
-#            frame: "right_wrist_yaw_link"
+#            frame: "left_ankle_roll_link"
+#            axes: [0, 1,2]
+#          - type: "ee_pos"
+#            frame: "right_ankle_roll_link"
 #            axes: [ 0, 1, 2 ]
-          - type: "ee_pos"
-            frame: "left_wrist_yaw_link"
-            axes: [ 0, 1, 2 ]
 #          - type: "ee_ori"
-#            frame: "left_wrist_yaw_link"
+#            frame: "right_ankle_roll_link"
 #            axes: [ 0, 1, 2 ]
 #          - type: "joint"
-#            joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
-#                          "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
-#                          "right_elbow_joint"]
-          - type: "joint"
-            joint_names: [ "waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
-                           "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
-                           "right_elbow_joint",
-                           "left_hip_roll_joint", "left_hip_pitch_joint", "left_hip_yaw_joint", "left_knee_joint", "left_ankle_pitch_joint", "left_ankle_roll_joint",
-                           "right_hip_roll_joint", "right_hip_pitch_joint", "right_hip_yaw_joint", "right_knee_joint", "right_ankle_pitch_joint", "right_ankle_roll_joint" ]
-        bezier_degree: 5
-        enforce_velocity: false
-        active_nodes: "all"
-        enabled: true
-        reference_frame_type: "body"
-        frame: "right_ankle_roll_link"
-        frame_domain: "double_support"
+#            joint_names: [ "waist_yaw_joint" ]
+#          - type: "ee_pos"
+#            frame: "right_wrist_yaw_link"
+#            axes: [ 0, 1, 2 ]
+##          - type: "ee_ori"
+##            frame: "right_wrist_yaw_link"
+##            axes: [ 0, 1, 2 ]
+#          - type: "ee_pos"
+#            frame: "left_wrist_yaw_link"
+#            axes: [ 0, 1, 2 ]
+##          - type: "ee_ori"
+##            frame: "left_wrist_yaw_link"
+##            axes: [ 0, 1, 2 ]
+##          - type: "joint"
+##            joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
+##                          "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
+##                          "right_elbow_joint"]
+#          - type: "joint"
+#            joint_names: [ "waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
+#                           "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
+#                           "right_elbow_joint",
+#                           "left_hip_roll_joint", "left_hip_pitch_joint", "left_hip_yaw_joint", "left_knee_joint", "left_ankle_pitch_joint", "left_ankle_roll_joint",
+#                           "right_hip_roll_joint", "right_hip_pitch_joint", "right_hip_yaw_joint", "right_knee_joint", "right_ankle_pitch_joint", "right_ankle_roll_joint" ]
+#        bezier_degree: 5
+#        enforce_velocity: false
+#        active_nodes: "all"
+#        enabled: true
+#        reference_frame_type: "body"
+#        frame: "right_ankle_roll_link"
+#        frame_domain: "double_support"
 
       - name: "right_foot_middle_contact_force"
         type: "contact_force_limit"
@@ -228,7 +228,7 @@ domains:
         enabled: true
         frame: "head_link"
         axes: [0, 1, 2]
-        lb: [-0.05, -0.05, -0.05]
+        lb: [-0.05, 0.0, -0.05]
         ub: [0.05, 0.05, 0.05]
 
       - name: "symmetric_config"
@@ -250,20 +250,20 @@ domains:
           # Arm joint limits using group name
           - joint_group: "arm"  # Will use g1.arm_idx
             # Run One
-            lb: [ 0.1, 0.3, 0, 0.7,
-                  0.1, -0.3, 0, 0.7, ]
-            ub: [ 0.1, 0.3, 0, 0.7,
-                  0.1, -0.3, 0, 0.7, ]
+#            lb: [ 0.1, 0.3, 0, 0.7,
+#                  0.1, -0.3, 0, 0.7, ]
+#            ub: [ 0.1, 0.3, 0, 0.7,
+#                  0.1, -0.3, 0, 0.7, ]
             # Run two
 #            lb: [ 0.1, 0.4, 0, 0.7,
 #                  0.1, -0.4, 0, 0.7, ]
 #            ub: [ 0.1, 0.4, 0, 0.7,
 #                  0.1, -0.4, 0, 0.7, ]
           # Run three
-#            lb: [0.1, 0.5, 0, 0.7,
-#                  0.1, -0.5, 0, 0.7,]
-#            ub: [0.1, 0.5, 0, 0.7,
-#                  0.1, -0.5, 0, 0.7,]
+            lb: [0.1, 0.5, 0, 0.7,
+                  0.1, -0.5, 0, 0.7,]
+            ub: [0.1, 0.5, 0, 0.7,
+                  0.1, -0.5, 0, 0.7,]
 
           # Waist joint limit using group name
           - joint_group: "waist"  #
