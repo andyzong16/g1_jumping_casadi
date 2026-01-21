@@ -159,15 +159,15 @@ domains:
           - type: "ee_pos"
             frame: "right_wrist_yaw_link"
             axes: [ 0, 1, 2 ]
-          - type: "ee_ori"
-            frame: "right_wrist_yaw_link"
-            axes: [ 0, 1, 2 ]
+#          - type: "ee_ori"
+#            frame: "right_wrist_yaw_link"
+#            axes: [ 0, 1, 2 ]
           - type: "ee_pos"
             frame: "left_wrist_yaw_link"
             axes: [ 0, 1, 2 ]
-          - type: "ee_ori"
-            frame: "left_wrist_yaw_link"
-            axes: [ 0, 1, 2 ]
+#          - type: "ee_ori"
+#            frame: "left_wrist_yaw_link"
+#            axes: [ 0, 1, 2 ]
 #          - type: "joint"
 #            joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
 #                          "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",

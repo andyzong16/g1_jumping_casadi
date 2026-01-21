@@ -1,9 +1,13 @@
 # Standing Configuration
+name: "standing"
+type: "periodic"
+conditioner: [-0.05, 0.05]
 domains:
   - name: "double_support"
     num_nodes: 3 #5
     force_dof: 6
-    contact_frames: ["right_foot_middle","left_foot_middle"]
+    contact_frames: ["right_foot_middle", "left_foot_middle"]
+    contact_bodies: [ "right_ankle_roll_link", "left_ankle_roll_link" ]  # Only used in the export, not in the traj_opt
     reference:
       initial_guess: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
                     -0.1, 0, 0, 0.3, -0.2, 0,
@@ -65,10 +69,10 @@ domains:
         custom_limits:
           # Arm joint limits using group name
           - joint_group: "arm"  # Will use g1.arm_idx
-            lb: [-0.3, 0.24, 0, 0.7,
-                 -0.3, -0.24, 0, 0.7]
-            ub: [0.5, 0.24, 0, 0.7,
-                 0.5, -0.24, 0, 0.7]
+            lb: [-0.3, 0.24, 0, 0.8,
+                 -0.3, -0.24, 0, 0.8]
+            ub: [0.5, 0.24, 0, 0.8,
+                 0.5, -0.24, 0, 0.8]
 
           # Waist joint limit using group name
           - joint_group: "waist"  #
@@ -164,17 +168,20 @@ domains:
         type: "mixed_virtual_constraint"
         stance_foot_frame: "right_ankle_roll_link"
         constraint_specs:
-          - type: "com_pos"
-            axes: [0, 1, 2]
+          #          - type: "com_pos"
+          #            axes: [0, 1,2]
+          - type: "ee_pos"
+            frame: "pelvis_link"
+            axes: [ 0, 1, 2 ]
           - type: "ee_ori"
             frame: "pelvis_link"
-            axes: [0, 1, 2]
+            axes: [ 0, 1,2 ]
           - type: "ee_pos"
             frame: "left_ankle_roll_link"
-            axes: [0, 1, 2]
+            axes: [ 0, 1,2 ]
           - type: "ee_ori"
             frame: "left_ankle_roll_link"
-            axes: [0, 1, 2]
+            axes: [ 0, 1,2 ]
           - type: "ee_pos"
             frame: "right_ankle_roll_link"
             axes: [ 0, 1, 2 ]
@@ -182,17 +189,37 @@ domains:
             frame: "right_ankle_roll_link"
             axes: [ 0, 1, 2 ]
           - type: "joint"
-            joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
-                          "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
-                          "right_elbow_joint"]
-
+            joint_names: [ "waist_yaw_joint" ]
+          - type: "ee_pos"
+            frame: "right_wrist_yaw_link"
+            axes: [ 0, 1, 2 ]
+#          - type: "ee_ori"
+#            frame: "right_wrist_yaw_link"
+#            axes: [ 0, 1, 2 ]
+          - type: "ee_pos"
+            frame: "left_wrist_yaw_link"
+            axes: [ 0, 1, 2 ]
+#          - type: "ee_ori"
+#            frame: "left_wrist_yaw_link"
+#            axes: [ 0, 1, 2 ]
+          #          - type: "joint"
+          #            joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
+          #                          "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
+          #                          "right_elbow_joint"]
+          - type: "joint"
+            joint_names: [ "waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
+                           "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
+                           "right_elbow_joint",
+                           "left_hip_roll_joint", "left_hip_pitch_joint", "left_hip_yaw_joint", "left_knee_joint", "left_ankle_pitch_joint", "left_ankle_roll_joint",
+                           "right_hip_roll_joint", "right_hip_pitch_joint", "right_hip_yaw_joint", "right_knee_joint", "right_ankle_pitch_joint", "right_ankle_roll_joint" ]
         bezier_degree: 5
-        enforce_velocity: false
+        enforce_velocity: true #false
         active_nodes: "all"
         enabled: true
         reference_frame_type: "body"
         frame: "right_ankle_roll_link"
         frame_domain: "double_support"
+
     # Costs to include
     costs:
       - name: "torque_minimization"
