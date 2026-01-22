@@ -1,6 +1,6 @@
 # Standing Configuration
 name: "standing"
-type: "periodic"
+type: "half_periodic"   # Just to match the walking
 conditioner: [-0.05, 0.05]
 domains:
   - name: "double_support"
