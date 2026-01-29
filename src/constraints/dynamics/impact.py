@@ -97,7 +97,7 @@ class DiscreteMap(Constraint):
 
         vel_err[2] *= 0.0
 
-        vel_err[6:] *= 0.0    # Uncomment for running
+        # vel_err[6:] *= 0.0    # Uncomment for running
 
         # vel_err[6:18] *= 0.0
 

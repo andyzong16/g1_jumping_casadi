@@ -95,7 +95,10 @@ def load_yaml_solution(yaml_path, domain_sequence):
             'q_data': q_data,  # Keep full data for constraint evaluation
             'v_data': v_data,
             'start_time': total_time,
-            'end_time': total_time + T
+            'end_time': total_time + T,
+            'ref_frame': data.get('ref_frame', ""),
+            'ref_frame_domain': data.get('ref_frame_domain', ""),
+            'reference_frame_type': data.get('reference_frame_type', ""),
         }
 
         all_solutions[domain_name] = domain_solution
@@ -161,6 +164,68 @@ def extract_bezier_coeffs_for_constraint(bezier_coeffs_dict, constraint_spec, jo
 
     else:
         raise ValueError(f"Unknown constraint type: {constraint_spec['type']}")
+
+    return coeffs_list
+
+
+def extract_velocity_bezier_coeffs_for_constraint(bezier_coeffs_dict, constraint_spec):
+    """
+    Extract velocity bezier coefficients for a specific constraint from the nested dictionary.
+
+    Args:
+        bezier_coeffs_dict: Dictionary with 'joint_vels' and 'frame_vels' sections
+        constraint_spec: Constraint specification dict
+
+    Returns:
+        List of coefficient arrays, one for each output of the constraint, or None if not available
+    """
+    coeffs_list = []
+
+    if constraint_spec['type'] == 'joint':
+        # Extract joint velocity coefficients
+        if 'joint_names' not in constraint_spec:
+            return None
+
+        joint_names = constraint_spec['joint_names']
+        joint_vels_section = bezier_coeffs_dict.get('joint_vels', {})
+
+        if not joint_vels_section:
+            return None
+
+        for joint_name in joint_names:
+            if joint_name not in joint_vels_section:
+                return None
+            coeffs_list.append(np.array(joint_vels_section[joint_name]))
+
+    elif constraint_spec['type'] in ['ee_pos', 'ee_ori', 'com_pos']:
+        # Extract frame-based velocity coefficients
+        frame_vels_section = bezier_coeffs_dict.get('frame_vels', {})
+
+        if not frame_vels_section:
+            return None
+
+        if constraint_spec['type'] == 'com_pos':
+            frame_name = 'com'
+            axis_prefix = 'pos'
+        else:
+            frame_name = constraint_spec['frame']
+            axis_prefix = 'pos' if constraint_spec['type'] == 'ee_pos' else 'ori'
+
+        if frame_name not in frame_vels_section:
+            return None
+
+        frame_data = frame_vels_section[frame_name]
+        axes = constraint_spec.get('axes', [0, 1, 2])
+        axis_names = ['x', 'y', 'z']
+
+        for axis_idx in axes:
+            axis_key = f"{axis_prefix}_{axis_names[axis_idx]}"
+            if axis_key not in frame_data:
+                return None
+            coeffs_list.append(np.array(frame_data[axis_key]))
+
+    else:
+        return None
 
     return coeffs_list
 
@@ -315,8 +380,16 @@ def fit_bezier_to_trajectory(trajectory, times, degree=5):
     return result.x
 
 
-def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
-    """Evaluate mixed constraint values from full robot state."""
+def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs, ref_frame_pos=None):
+    """Evaluate mixed constraint values from full robot state.
+
+    Args:
+        robot: Robot object
+        q_full: Full configuration vector
+        v_full: Full velocity vector
+        constraint_specs: List of constraint specifications
+        ref_frame_pos: Optional reference frame position to subtract from position constraints
+    """
     # Update robot state
     pin.framesForwardKinematics(robot.model, robot.data, q_full)
     pin.forwardKinematics(robot.model, robot.data, q_full, v_full)
@@ -324,14 +397,25 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
     config_vals = []
     vel_vals = []
     constraint_names = []
-    
+
     for spec in constraint_specs:
         if spec["type"] == "joint":
-            # Joint constraints
-            joint_indices = spec["indices"]
+            # Joint constraints - handle both joint_names and indices formats
+            if "joint_names" in spec:
+                joint_names = spec["joint_names"]
+                # Convert joint names to indices for extracting values
+                joint_indices = []
+                for jname in joint_names:
+                    joint_id = robot.model.getJointId(jname)
+                    joint_idx = joint_id - 2  # Skip world and root joints
+                    joint_indices.append(joint_idx)
+            else:
+                joint_indices = spec["indices"]
+                joint_names = [f"joint_{i}" for i in joint_indices]
+
             q_joints = q_full[robot.FLOATING_POS + np.array(joint_indices)]
             config_vals.extend(q_joints)
-            constraint_names.extend([f"joint_{i}" for i in joint_indices])
+            constraint_names.extend(joint_names)
 
             # Velocities
             v_joints = v_full[robot.FLOATING_VEL + np.array(joint_indices)]
@@ -340,9 +424,11 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
         elif spec["type"] == "com_pos":
             # CoM position constraints
             axes = spec.get("axes", [0, 1, 2])
-            pin.centerOfMass(robot.model, robot.data, q_full,v_full)
-            com_pos = robot.data.com[0][axes]
-            config_vals.extend(com_pos)
+            pin.centerOfMass(robot.model, robot.data, q_full, v_full)
+            com_pos = robot.data.com[0].copy()
+            if ref_frame_pos is not None:
+                com_pos = com_pos - ref_frame_pos
+            config_vals.extend(com_pos[axes])
             constraint_names.extend([f"com_{['x', 'y', 'z'][i]}" for i in axes])
 
             # Velocities
@@ -350,14 +436,15 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
             vel_vals.extend(com_vel)
 
         elif spec["type"] == "ee_pos":
-            # TODO: Compute relative to the contact foot frame in the constraint!
             # End effector position constraints
             frame = spec["frame"]
             axes = spec.get("axes", [0, 1, 2])
             frame_id = robot.get_frame_id(frame)
-            
-            # Get frame position
-            pos = robot.data.oMf[frame_id].translation
+
+            # Get frame position (relative to reference frame if provided)
+            pos = robot.data.oMf[frame_id].translation.copy()
+            if ref_frame_pos is not None:
+                pos = pos - ref_frame_pos
             config_vals.extend(pos[axes])
             constraint_names.extend([
                 f"{frame}_pos_{['x', 'y', 'z'][i]}" for i in axes
@@ -365,7 +452,7 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
 
             # Velocities
             frame_vel = pin.getFrameVelocity(
-                robot.model, robot.data, frame_id, pin.LOCAL
+                robot.model, robot.data, frame_id, pin.LOCAL_WORLD_ALIGNED
             )
             vel = frame_vel.linear
             vel_vals.extend(vel[axes])
@@ -397,68 +484,88 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs):
     return np.array(config_vals), np.array(vel_vals), constraint_names
 
 
-def main():
-    """Main function with command line argument parsing."""
-    parser = argparse.ArgumentParser(
-        description='Load YAML solution and plot Bezier trajectories for mixed constraints'
-    )
-    parser.add_argument(
-        '--solution-path',
-        default='results/single_support_config_solution.yaml',
-        help='Path to YAML solution file'
-    )
-    parser.add_argument(
-        '--config-path', 
-        default='configs/single_support_config.yaml',
-        help='Path to config file containing mixed virtual constraint settings'
-    )
- 
-    parser.add_argument(
-        '--output-dir', 
-        default='results',
-        help='Output directory for plots'
-    )
-    
-    args = parser.parse_args()
-    
+def plot_virtual_constraints(solution_path, config_path, output_dir='results', plot_name=None):
+    """
+    Plot virtual constraint trajectories with Bezier curve comparisons.
+
+    Args:
+        solution_path: Path to YAML solution file
+        config_path: Path to config file containing mixed virtual constraint settings
+        output_dir: Base output directory for plots (default: 'results')
+        plot_name: Optional name for output plots. If None, derives from config path.
+
+    Returns:
+        Tuple of (position_plot_path, velocity_plot_path)
+    """
     # Set matplotlib backend for headless environment
     import matplotlib
     matplotlib.use('Agg')
-    
+
     # Setup robot
     repo_root = os.environ.get("AMBER_TRAJ_OPT")
     urdf_path = repo_root + "/rsc/g1/g1_21j.urdf"
     mesh_dir = repo_root + "/rsc/g1"
-    
+
     g1 = G1Robot(urdf_path=urdf_path, mesh_dir=mesh_dir)
 
     # Parse the config
-    config_path = args.config_path
     config_parser = ConfigParser(g1)
-    config = config_parser.load_config(config_path)
+    config_parser.load_config(config_path)
 
     # Load YAML solution
-    if not os.path.exists(args.solution_path):
-        print(f"Solution file {args.solution_path} not found!")
-        return
-    
+    if not os.path.exists(solution_path):
+        raise FileNotFoundError(f"Solution file {solution_path} not found!")
+
     # Load config
-    if not os.path.exists(args.config_path):
-        print(f"Config file {args.config_path} not found!")
-        return
-    
+    if not os.path.exists(config_path):
+        raise FileNotFoundError(f"Config file {config_path} not found!")
+
     print("=== Loading Config ===")
     mixed_constraint, constraint_specs, domain_sequence = create_mixed_virtual_constraint_from_config(
-        g1, args.config_path
+        g1, config_path
     )
-    
+
     print("=== Loading YAML Solution ===")
-    all_solutions, total_time = load_yaml_solution(args.solution_path, domain_sequence)
-    
+    all_solutions, total_time = load_yaml_solution(solution_path, domain_sequence)
+
     print(f"Total trajectory duration: {total_time:.3f}s")
     print(f"Domain sequence: {domain_sequence}")
-    print(f"Mixed constraint specs: {constraint_specs}")
-    
+
+    # Use solution file's constraint_specs for evaluation (has joint_names for labeling)
+    first_domain = domain_sequence[0]
+    solution_constraint_specs = all_solutions[first_domain].get('constraint_specs', constraint_specs)
+    print(f"Mixed constraint specs: {solution_constraint_specs}")
+
+    # Compute reference frame position for transforming position constraints
+    ref_frame_pos = None
+    reference_frame_type = all_solutions[first_domain].get('reference_frame_type', 'global')
+    if reference_frame_type == 'body':
+        ref_frame_name = all_solutions[first_domain].get('ref_frame')
+        ref_frame_domain = all_solutions[first_domain].get('ref_frame_domain', first_domain)
+        if ref_frame_name:
+            # Get reference frame position at first node of the reference domain
+            q0 = np.array(all_solutions[ref_frame_domain]['q_data'][0])
+            pin.forwardKinematics(g1.model, g1.data, q0)
+            pin.framesForwardKinematics(g1.model, g1.data, q0)
+            ref_frame_id = g1.get_frame_id(ref_frame_name)
+            ref_frame_pos = g1.data.oMf[ref_frame_id].translation.copy()
+            print(f"Using reference frame '{ref_frame_name}' at position: {ref_frame_pos}")
+
+    # Determine output naming
+    if plot_name is not None:
+        # Use provided plot name directly, output to output_dir
+        output_subdir = output_dir
+        file_prefix = plot_name
+    else:
+        # Derive from config path (original behavior)
+        config_rel_path = os.path.relpath(config_path, 'configs')
+        config_subfolder = os.path.dirname(config_rel_path)
+        config_basename = os.path.basename(config_path)
+        file_prefix = os.path.splitext(config_basename)[0]
+        output_subdir = os.path.join(output_dir, config_subfolder) if config_subfolder else output_dir
+
+    os.makedirs(output_subdir, exist_ok=True)
+
     # Concatenate all trajectory data across domains
     all_q_full_data = []
     all_v_full_data = []
@@ -501,7 +608,7 @@ def main():
         v_full = np.array(all_v_full_data[i])
         
         config_vals, vel_vals, constraint_names = evaluate_mixed_constraints(
-            g1, q_full, v_full, constraint_specs
+            g1, q_full, v_full, solution_constraint_specs, ref_frame_pos
         )
         
         if i == 0:
@@ -557,29 +664,12 @@ def main():
             bezier_coeffs_dict = domain_solution['bezier_coeffs']
             spline_order = domain_solution['spline_order']
 
-            # Extract bezier coefficients for all constraints in order
+            # Extract bezier coefficients using solution file's constraint_specs
+            # (these are the specs used when fitting, so they match the coefficients)
+            solution_specs = all_solutions[domain_name].get('constraint_specs', [])
             all_constraint_coeffs = []
-            for spec in constraint_specs:
-                # Get the original spec with joint_names if available
-                original_spec = spec.copy()
-                # If we only have indices, we need to convert back to joint names
-                # For now, use the spec from the solution file which has joint_names
-                solution_specs = all_solutions[domain_name].get('constraint_specs', [])
-                matching_spec = None
-                for sol_spec in solution_specs:
-                    if sol_spec['type'] == spec['type']:
-                        if spec['type'] == 'joint':
-                            matching_spec = sol_spec
-                            break
-                        elif spec['type'] in ['ee_pos', 'ee_ori'] and sol_spec.get('frame') == spec.get('frame'):
-                            matching_spec = sol_spec
-                            break
-                        elif spec['type'] == 'com_pos':
-                            matching_spec = sol_spec
-                            break
-
-                spec_to_use = matching_spec if matching_spec else spec
-                coeffs = extract_bezier_coeffs_for_constraint(bezier_coeffs_dict, spec_to_use)
+            for spec in solution_specs:
+                coeffs = extract_bezier_coeffs_for_constraint(bezier_coeffs_dict, spec)
                 all_constraint_coeffs.extend(coeffs)
 
             if len(all_constraint_coeffs) != n_mixed_constraints:
@@ -614,14 +704,9 @@ def main():
         axes[j].set_visible(False)
     
     plt.tight_layout()
-    plt.savefig(
-        f'{args.output_dir}/g1_mixed_constraint_bezier_configuration_comparison.png',
-        dpi=300, bbox_inches='tight'
-    )
-    print(
-        f'Mixed constraint comparison plot saved to '
-        f'{args.output_dir}/g1_mixed_constraint_bezier_comparison.png'
-    )
+    position_output_path = os.path.join(output_subdir, f'{file_prefix}_virtual_constraint_position.png')
+    plt.savefig(position_output_path, dpi=300, bbox_inches='tight')
+    print(f'Position plot saved to {position_output_path}')
 
     # Velocity comparison plot for mixed constraints
     n_cols_vel = min(4, n_mixed_constraints_vel)
@@ -655,45 +740,49 @@ def main():
             bezier_coeffs_dict = domain_solution['bezier_coeffs']
             spline_order = domain_solution['spline_order']
 
-            # Extract bezier coefficients for all constraints in order
-            all_constraint_coeffs = []
-            for spec in constraint_specs:
-                # Get the original spec with joint_names if available
-                original_spec = spec.copy()
-                # If we only have indices, we need to convert back to joint names
-                # For now, use the spec from the solution file which has joint_names
-                solution_specs = all_solutions[domain_name].get('constraint_specs', [])
-                matching_spec = None
-                for sol_spec in solution_specs:
-                    if sol_spec['type'] == spec['type']:
-                        if spec['type'] == 'joint':
-                            matching_spec = sol_spec
-                            break
-                        elif spec['type'] in ['ee_pos', 'ee_ori'] and sol_spec.get('frame') == spec.get('frame'):
-                            matching_spec = sol_spec
-                            break
-                        elif spec['type'] == 'com_pos':
-                            matching_spec = sol_spec
-                            break
+            # Extract bezier coefficients using solution file's constraint_specs
+            solution_specs = all_solutions[domain_name].get('constraint_specs', [])
 
-                spec_to_use = matching_spec if matching_spec else spec
-                coeffs = extract_bezier_coeffs_for_constraint(bezier_coeffs_dict, spec_to_use)
-                all_constraint_coeffs.extend(coeffs)
+            # Try to extract velocity coefficients first
+            all_vel_coeffs = []
+            all_pos_coeffs = []
+            has_velocity_coeffs = True
 
-            if len(all_constraint_coeffs) != n_mixed_constraints:
-                print(f"Warning: Expected {n_mixed_constraints} constraints but found {len(all_constraint_coeffs)} coefficient arrays for velocities")
+            for spec in solution_specs:
+                vel_coeffs = extract_velocity_bezier_coeffs_for_constraint(bezier_coeffs_dict, spec)
+                pos_coeffs = extract_bezier_coeffs_for_constraint(bezier_coeffs_dict, spec)
 
-            # Evaluate Bezier curve derivative at fine grid for this constraint
+                if vel_coeffs is not None:
+                    all_vel_coeffs.extend(vel_coeffs)
+                else:
+                    has_velocity_coeffs = False
+
+                all_pos_coeffs.extend(pos_coeffs)
+
             domain_time = domain_solution['T']
-            if j < len(all_constraint_coeffs):
-                control_points = all_constraint_coeffs[j]
-                t_fine = np.linspace(current_time, current_time + domain_time, 200)
-                t_norm_fine = (t_fine - current_time) / domain_time
+            t_fine = np.linspace(current_time, current_time + domain_time, 200)
+            t_norm_fine = (t_fine - current_time) / domain_time
+
+            if has_velocity_coeffs and j < len(all_vel_coeffs):
+                # Use fitted velocity Bezier coefficients directly
+                vel_control_points = all_vel_coeffs[j]
+                bezier_values = []
+
+                for t in t_norm_fine:
+                    val = 0.0
+                    for i, cp in enumerate(vel_control_points):
+                        binom = math.comb(spline_order, i)
+                        val += cp * binom * (t**i) * ((1-t)**(spline_order-i))
+                    bezier_values.append(val)
+
+                ax.plot(t_fine, bezier_values, '-', label=domain_name)
+            elif j < len(all_pos_coeffs):
+                # Fall back to derivative of position Bezier
+                control_points = all_pos_coeffs[j]
                 bezier_derivative_values = []
 
                 # Compute derivative of Bezier curve
                 # B'(t) = n * sum_{i=0}^{n-1} (P_{i+1} - P_i) * B_{i,n-1}(t)
-                # Need to scale by 1/T to convert from dt_normalized to dt_real
                 for t in t_norm_fine:
                     val = 0.0
                     for i in range(spline_order):  # 0 to n-1
@@ -704,7 +793,8 @@ def main():
                     val *= spline_order / domain_time
                     bezier_derivative_values.append(val)
 
-                ax.plot(t_fine, bezier_derivative_values, '-', label=domain_name)
+                ax.plot(t_fine, bezier_derivative_values, '-', label=f"{domain_name} (deriv)")
+
             current_time += domain_solution['T']
 
         ax.set_title(f'{mixed_constraint_names[j]} Velocity')
@@ -718,19 +808,50 @@ def main():
         axes_vel[j].set_visible(False)
 
     plt.tight_layout()
-    plt.savefig(
-        f'{args.output_dir}/g1_mixed_constraint_bezier_velocity_comparison.png',
-        dpi=300, bbox_inches='tight'
-    )
-    print(
-        f'Mixed constraint velocity comparison plot saved to '
-        f'{args.output_dir}/g1_mixed_constraint_bezier_velocity_comparison.png'
-    )
+    velocity_output_path = os.path.join(output_subdir, f'{file_prefix}_virtual_constraint_velocity.png')
+    plt.savefig(velocity_output_path, dpi=300, bbox_inches='tight')
+    print(f'Velocity plot saved to {velocity_output_path}')
 
     print("\n=== Analysis Complete ===")
-    print(f"YAML solution loaded from: {args.solution_path}")
-    print(f"Config loaded from: {args.config_path}")
-    print("Plots saved to:", args.output_dir)
+    print(f"YAML solution loaded from: {solution_path}")
+    print(f"Config loaded from: {config_path}")
+    print(f"Plots saved to: {output_subdir}")
+
+    return position_output_path, velocity_output_path
+
+
+def main():
+    """Main function with command line argument parsing."""
+    parser = argparse.ArgumentParser(
+        description='Load YAML solution and plot Bezier trajectories for mixed constraints'
+    )
+    parser.add_argument(
+        '--solution-path',
+        default='results/single_support_config_solution.yaml',
+        help='Path to YAML solution file'
+    )
+    parser.add_argument(
+        '--config-path',
+        default='configs/single_support_config.yaml',
+        help='Path to config file containing mixed virtual constraint settings'
+    )
+    parser.add_argument(
+        '--output-dir',
+        default='results',
+        help='Output directory for plots'
+    )
+
+    args = parser.parse_args()
+
+    position_path, velocity_path = plot_virtual_constraints(
+        args.solution_path,
+        args.config_path,
+        args.output_dir
+    )
+
+    print(f"\nOutput files:")
+    print(f"  Position: {position_path}")
+    print(f"  Velocity: {velocity_path}")
 
 
 if __name__ == "__main__":

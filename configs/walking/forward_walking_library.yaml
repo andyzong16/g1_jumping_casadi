@@ -1,19 +1,19 @@
 gait_lib:
   num_gaits: 4 #9
-  constraint_names: ["frame_distance",]
-#                      "swing_heel_clearance_70",
-#                      "swing_toe_clearance_70"]
-  change_directions: ["decrease",]
-#                      "decrease",
-#                      "decrease",]
-  change_amounts: [0.071] #0.0355,]
-#                    0.06,
-#                    0.06]
-  domain: ["single_support",]
-#          "single_support",
-#          "single_support",]
+  constraint_names: ["frame_distance",
+                      "swing_heel_clearance_70",
+                      "swing_toe_clearance_70"]
+  change_directions: ["decrease",
+                      "decrease",
+                      "decrease",]
+  change_amounts: [0.08, #0.071, #0.0355,]
+                    0.02,
+                    0.02]
+  domain: ["single_support",
+          "single_support",
+          "single_support",]
   start_config: "walking/forward_walking_config.yaml"
   warm_start_file: "results/walking/forward_walking_config_solution.yaml" # optional
   conditioner_shift: -0.2  # Amount to shift conditioner values by each iteration
-  viz: false
+  viz: true
   init_vel: 1.0
