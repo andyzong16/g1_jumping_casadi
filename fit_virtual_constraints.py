@@ -27,6 +27,7 @@ from pathlib import Path
 from src.utils.math import matrix_to_rpy_numeric
 
 from src.g1_robot import G1Robot
+from virtual_constraint_plotter import plot_virtual_constraints
 
 
 def load_yaml(filepath):
@@ -184,6 +185,99 @@ def extract_com_trajectory(solution_domain, robot, axis):
     return np.array(trajectory)
 
 
+def extract_joint_velocity_trajectory(solution_domain, joint_idx, robot):
+    """Extract velocity trajectory for a specific joint from solution data.
+
+    Args:
+        solution_domain: Solution data for a specific domain
+        joint_idx: Index of the joint (actuated joint index, 0-indexed)
+        robot: Robot object
+
+    Returns:
+        Array of joint velocities at each node
+    """
+    v_data = solution_domain['v']
+    num_nodes = len(v_data)
+
+    # Convert to absolute velocity index (add floating base offset)
+    abs_vel_idx = robot.FLOATING_VEL + joint_idx
+
+    trajectory = []
+    for node in range(num_nodes):
+        trajectory.append(v_data[node][abs_vel_idx])
+
+    return np.array(trajectory)
+
+
+def extract_frame_velocity_trajectory(solution_domain, robot, frame_name, trajectory_type, axis):
+    """Extract velocity trajectory for a specific frame from solution data.
+
+    Args:
+        solution_domain: Solution data for a specific domain
+        robot: Robot object
+        frame_name: Name of the frame
+        trajectory_type: Type of trajectory ("pos" or "ori")
+        axis: Axis index (0=x, 1=y, 2=z)
+
+    Returns:
+        Array of frame velocity values at each node
+    """
+    q_data = solution_domain['q']
+    v_data = solution_domain['v']
+    num_nodes = len(q_data)
+    frame_id = robot.get_frame_id(frame_name)
+
+    trajectory = []
+    for node in range(num_nodes):
+        q = np.array(q_data[node])
+        v = np.array(v_data[node])
+        pin.forwardKinematics(robot.model, robot.data, q, v)
+        pin.framesForwardKinematics(robot.model, robot.data, q)
+
+        if trajectory_type == "pos":
+            frame_vel = pin.getFrameVelocity(
+                robot.model, robot.data, frame_id, pin.LOCAL_WORLD_ALIGNED
+            )
+            value = frame_vel.linear[axis]
+        elif trajectory_type == "ori":
+            frame_vel = pin.getFrameVelocity(
+                robot.model, robot.data, frame_id, pin.LOCAL
+            )
+            value = frame_vel.angular[axis]
+        else:
+            raise ValueError(f"Unknown trajectory type: {trajectory_type}")
+
+        trajectory.append(value)
+
+    return np.array(trajectory)
+
+
+def extract_com_velocity_trajectory(solution_domain, robot, axis):
+    """Extract CoM velocity trajectory from solution data.
+
+    Args:
+        solution_domain: Solution data for a specific domain
+        robot: Robot object
+        axis: Axis index (0=x, 1=y, 2=z)
+
+    Returns:
+        Array of CoM velocity values at each node
+    """
+    q_data = solution_domain['q']
+    v_data = solution_domain['v']
+    num_nodes = len(q_data)
+
+    trajectory = []
+    for node in range(num_nodes):
+        q = np.array(q_data[node])
+        v = np.array(v_data[node])
+        pin.forwardKinematics(robot.model, robot.data, q, v)
+        pin.centerOfMass(robot.model, robot.data, q, v)
+        trajectory.append(robot.data.vcom[0][axis])
+
+    return np.array(trajectory)
+
+
 def get_joint_name_from_index(robot, joint_idx):
     """Get joint name from actuated joint index.
 
@@ -223,7 +317,7 @@ def parse_virtual_constraints(config):
     return domain_constraints
 
 
-def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=False):
+def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=False, plot_output_dir=None):
     """Main function to fit virtual constraints to solution data.
 
     Args:
@@ -231,6 +325,7 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
         config_path: Path to config YAML file
         output_path: Path for output YAML file (default: adds _fitted suffix)
         plot: Whether to plot the fitted curves
+        plot_output_dir: Directory for plot output (default: uses config-based directory)
     """
     # Load solution and config
     print(f"Loading solution from {solution_path}")
@@ -292,14 +387,18 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
                 ref_frame_pos = robot.data.oMf[ref_frame_id].translation.copy()
                 print(f"    Using reference frame '{ref_frame_name}' at position: {ref_frame_pos}")
             elif reference_frame_type == 'body' and ref_frame_domain != domain_name:
-                raise NotImplementedError(f"Reference frame '{ref_frame_name}' from another domain not implemented")
-                # Reference frame is from a different domain - use origin for now
-                # This would require loading the reference domain's solution
-                print(f"    Warning: Reference frame from different domain '{ref_frame_domain}' not fully supported, using global frame")
-                reference_frame_type = 'global'
+                # Use the reference frame position from the start of the specified domain
+                if ref_frame_domain not in solution:
+                    raise ValueError(f"Reference frame domain '{ref_frame_domain}' not found in solution")
+                q0 = np.array(solution[ref_frame_domain]['q'][0])
+                pin.forwardKinematics(robot.model, robot.data, q0)
+                pin.framesForwardKinematics(robot.model, robot.data, q0)
+                ref_frame_id = robot.get_frame_id(ref_frame_name)
+                ref_frame_pos = robot.data.oMf[ref_frame_id].translation.copy()
+                print(f"    Using reference frame '{ref_frame_name}' from domain '{ref_frame_domain}' at position: {ref_frame_pos}")
 
             # Initialize bezier coefficients storage
-            bezier_coeffs_dict = {"joints": {}, "frames": {}}
+            bezier_coeffs_dict = {"joints": {}, "frames": {}, "joint_vels": {}, "frame_vels": {}}
 
             # Process each constraint spec
             for spec in constraint_specs:
@@ -328,15 +427,24 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
                                 print(f"    Warning: Could not find joint '{jname}': {e}")
 
                     for joint_idx, joint_name in joint_data:
-                        # Extract trajectory
+                        # Extract position trajectory
                         trajectory = extract_joint_trajectory(solution_domain, joint_idx, robot)
 
-                        # Fit Bezier curve
+                        # Fit Bezier curve for position
                         coeffs = fit_bezier_curve(trajectory, degree=bezier_degree)
 
-                        # Store coefficients
+                        # Store position coefficients
                         bezier_coeffs_dict["joints"][joint_name] = coeffs.tolist()
-                        print(f"    Fitted joint: {joint_name}")
+
+                        # Extract velocity trajectory
+                        vel_trajectory = extract_joint_velocity_trajectory(solution_domain, joint_idx, robot)
+
+                        # Fit Bezier curve for velocity
+                        vel_coeffs = fit_bezier_curve(vel_trajectory, degree=bezier_degree)
+
+                        # Store velocity coefficients
+                        bezier_coeffs_dict["joint_vels"][joint_name] = vel_coeffs.tolist()
+                        print(f"    Fitted joint: {joint_name} (pos + vel)")
 
                 elif spec_type in ['ee_pos', 'ee_ori']:
                     # Fit Bezier curves to end effector trajectories
@@ -345,13 +453,15 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
 
                     if frame not in bezier_coeffs_dict["frames"]:
                         bezier_coeffs_dict["frames"][frame] = {}
+                    if frame not in bezier_coeffs_dict["frame_vels"]:
+                        bezier_coeffs_dict["frame_vels"][frame] = {}
 
                     trajectory_type = "pos" if spec_type == "ee_pos" else "ori"
                     type_suffix = trajectory_type
                     axis_names = {0: "x", 1: "y", 2: "z"}
 
                     for axis in axes:
-                        # Extract trajectory
+                        # Extract position trajectory
                         trajectory = extract_frame_trajectory(
                             solution_domain, robot, frame, trajectory_type, axis
                         )
@@ -360,13 +470,24 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
                         if spec_type == "ee_pos" and reference_frame_type == 'body':
                             trajectory = trajectory - ref_frame_pos[axis]
 
-                        # Fit Bezier curve
+                        # Fit Bezier curve for position
                         coeffs = fit_bezier_curve(trajectory, degree=bezier_degree)
 
-                        # Store coefficients
+                        # Store position coefficients
                         axis_name = f"{type_suffix}_{axis_names[axis]}"
                         bezier_coeffs_dict["frames"][frame][axis_name] = coeffs.tolist()
-                        print(f"    Fitted {frame} {axis_name}")
+
+                        # Extract velocity trajectory
+                        vel_trajectory = extract_frame_velocity_trajectory(
+                            solution_domain, robot, frame, trajectory_type, axis
+                        )
+
+                        # Fit Bezier curve for velocity
+                        vel_coeffs = fit_bezier_curve(vel_trajectory, degree=bezier_degree)
+
+                        # Store velocity coefficients
+                        bezier_coeffs_dict["frame_vels"][frame][axis_name] = vel_coeffs.tolist()
+                        print(f"    Fitted {frame} {axis_name} (pos + vel)")
 
                 elif spec_type == 'com_pos':
                     # Fit Bezier curves to CoM trajectory
@@ -375,24 +496,35 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
 
                     if frame not in bezier_coeffs_dict["frames"]:
                         bezier_coeffs_dict["frames"][frame] = {}
+                    if frame not in bezier_coeffs_dict["frame_vels"]:
+                        bezier_coeffs_dict["frame_vels"][frame] = {}
 
                     axis_names = {0: "x", 1: "y", 2: "z"}
 
                     for axis in axes:
-                        # Extract trajectory
+                        # Extract position trajectory
                         trajectory = extract_com_trajectory(solution_domain, robot, axis)
 
                         # Transform CoM trajectories into reference frame
                         if reference_frame_type == 'body':
                             trajectory = trajectory - ref_frame_pos[axis]
 
-                        # Fit Bezier curve
+                        # Fit Bezier curve for position
                         coeffs = fit_bezier_curve(trajectory, degree=bezier_degree)
 
-                        # Store coefficients
+                        # Store position coefficients
                         axis_name = f"pos_{axis_names[axis]}"
                         bezier_coeffs_dict["frames"][frame][axis_name] = coeffs.tolist()
-                        print(f"    Fitted CoM {axis_name}")
+
+                        # Extract velocity trajectory
+                        vel_trajectory = extract_com_velocity_trajectory(solution_domain, robot, axis)
+
+                        # Fit Bezier curve for velocity
+                        vel_coeffs = fit_bezier_curve(vel_trajectory, degree=bezier_degree)
+
+                        # Store velocity coefficients
+                        bezier_coeffs_dict["frame_vels"][frame][axis_name] = vel_coeffs.tolist()
+                        print(f"    Fitted CoM {axis_name} (pos + vel)")
 
             # Add bezier coefficients to solution
             solution[domain_name]['bezier_coeffs'] = bezier_coeffs_dict
@@ -427,25 +559,21 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
     if plot:
         print("\nGenerating plots...")
         try:
-            import subprocess
-            result = subprocess.run(
-                ['python', 'virtual_constraint_plotter.py',
-                 '--solution-path', str(output_path),
-                 '--config-path', config_path],
-                capture_output=True,
-                text=True
-            )
-            if result.returncode == 0:
-                print("✓ Plots generated successfully")
-                # Print the output which should include file paths
-                if result.stdout:
-                    print(result.stdout)
+            # Derive plot name from solution filename
+            solution_basename = os.path.basename(solution_path)
+            plot_name = os.path.splitext(solution_basename)[0]
+
+            # Use provided output dir or default
+            if plot_output_dir is not None:
+                position_path, velocity_path = plot_virtual_constraints(
+                    str(output_path), config_path, output_dir=plot_output_dir, plot_name=plot_name
+                )
             else:
-                print(f"Warning: Plotting failed:")
-                if result.stderr:
-                    print(result.stderr)
-                if result.stdout:
-                    print(result.stdout)
+                position_path, velocity_path = plot_virtual_constraints(
+                    str(output_path), config_path
+                )
+            print(f"Position plot: {position_path}")
+            print(f"Velocity plot: {velocity_path}")
         except Exception as e:
             print(f"Warning: Could not generate plots: {e}")
             print(f"You can plot manually with: python virtual_constraint_plotter.py --solution-path {output_path} --config-path {config_path}")
@@ -474,6 +602,13 @@ def fit_gait_library(gait_lib_dir, config_path, in_place=False, plot=False):
     print(f"Using config: {config_path}")
     print(f"Mode: {'in-place (overwriting originals)' if in_place else 'creating _fitted.yaml files'}")
 
+    # Create plots subfolder if plotting
+    plots_dir = None
+    if plot:
+        plots_dir = os.path.join(gait_lib_dir, 'plots')
+        os.makedirs(plots_dir, exist_ok=True)
+        print(f"Plots will be saved to: {plots_dir}")
+
     for i, solution_file in enumerate(solution_files):
         print(f"\n{'='*60}")
         print(f"[{i+1}/{len(solution_files)}] Processing: {os.path.basename(solution_file)}")
@@ -491,7 +626,8 @@ def fit_gait_library(gait_lib_dir, config_path, in_place=False, plot=False):
             solution_file,
             config_path,
             output_path=str(output_path),
-            plot=plot
+            plot=plot,
+            plot_output_dir=plots_dir
         )
 
     print(f"\n{'='*60}")

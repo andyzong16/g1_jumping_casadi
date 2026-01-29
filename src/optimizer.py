@@ -187,7 +187,33 @@ class TrajectoryOptimizer:
                                 self.opti.bounded(lb, constraint.evaluate(U[:, i]), ub)
                             )
                     elif constraint.get_constraint_type() == ConstraintType.AUXILIARY:
-                        if hasattr(constraint, 'requires_prev_frame') and constraint.requires_prev_frame():
+                        if hasattr(constraint, 'requires_cross_domain_data') and constraint.requires_cross_domain_data():
+                            # Handle constraints that need cross-domain data (e.g., average velocity)
+                            requirements = constraint.get_cross_domain_requirements()
+                            extra_args = []
+
+                            if requirements.get('initial_state'):
+                                # Get first node state from first domain in sequence
+                                first_domain_name = hybrid_system.domain_sequence[0]
+                                X_first = self.variables[first_domain_name][0]
+                                extra_args.append(X_first[:, 0])
+
+                            if requirements.get('total_time'):
+                                # Sum all domain times
+                                total_time = 0
+                                for dom_name in hybrid_system.domain_sequence:
+                                    S_dom = self.variables[dom_name][2]
+                                    dom = hybrid_system.domains[dom_name]
+                                    if "T" in dom.index_key:
+                                        T_idx = dom.index_key["T"]
+                                        total_time = total_time + S_dom[T_idx[0]]
+                                extra_args.append(total_time)
+
+                            lb, ub = constraint.get_bounds()
+                            self.opti.subject_to(
+                                self.opti.bounded(lb, constraint.evaluate(X[:, i], U[:, i], S, i, *extra_args), ub)
+                            )
+                        elif hasattr(constraint, 'requires_prev_frame') and constraint.requires_prev_frame():
                             if constraint.is_equality:
                                 lb, ub = constraint.get_bounds()
                                 self.opti.subject_to(
@@ -895,20 +921,58 @@ class TrajectoryOptimizer:
                         x_sym = ca.MX.sym('x', X_val.shape[0])
                         u_sym = ca.MX.sym('u', U_val.shape[0])
                         s_sym = ca.MX.sym('s', len(S_val))
-                        
-                        # Create constraint function - note: auxiliary constraints take node_idx as last parameter
-                        constraint_expr = constraint.evaluate(x_sym, u_sym, s_sym, node_idx)
-                        constraint_func = ca.Function('constraint', [x_sym, u_sym, s_sym], [constraint_expr])
-                        
-                        # Evaluate with numpy values
-                        constraint_val = constraint_func(X_val[:, node_idx], U_val[:, node_idx], S_val).full().flatten()
+
+                        # Check if constraint requires cross-domain data
+                        if hasattr(constraint, 'requires_cross_domain_data') and constraint.requires_cross_domain_data():
+                            requirements = constraint.get_cross_domain_requirements()
+                            extra_args = []
+                            extra_syms = []
+
+                            if requirements.get('initial_state'):
+                                # Get first node state from first domain using debug values
+                                first_domain_name = hybrid_system.domain_sequence[0]
+                                X_first_val = self.opti.debug.value(self.variables[first_domain_name][0])
+                                x_init_sym = ca.MX.sym('x_init', X_first_val.shape[0])
+                                extra_syms.append(x_init_sym)
+                                extra_args.append(X_first_val[:, 0])
+
+                            if requirements.get('total_time'):
+                                # Sum all domain times from debug values
+                                total_time_val = 0
+                                for dom_name in hybrid_system.domain_sequence:
+                                    S_dom_val = self.opti.debug.value(self.variables[dom_name][2])
+                                    dom = hybrid_system.domains[dom_name]
+                                    if "T" in dom.index_key:
+                                        T_idx = dom.index_key["T"]
+                                        if isinstance(S_dom_val, float):
+                                            total_time_val += S_dom_val
+                                        else:
+                                            total_time_val += S_dom_val[T_idx[0]]
+                                total_time_sym = ca.MX.sym('total_time')
+                                extra_syms.append(total_time_sym)
+                                extra_args.append(total_time_val)
+
+                            # Create constraint function with extra arguments
+                            constraint_expr = constraint.evaluate(x_sym, u_sym, s_sym, node_idx, *extra_syms)
+                            constraint_func = ca.Function('constraint', [x_sym, u_sym, s_sym] + extra_syms, [constraint_expr])
+
+                            # Evaluate with numpy values
+                            constraint_val = constraint_func(X_val[:, node_idx], U_val[:, node_idx], S_val, *extra_args).full().flatten()
+                        else:
+                            # Create constraint function - note: auxiliary constraints take node_idx as last parameter
+                            constraint_expr = constraint.evaluate(x_sym, u_sym, s_sym, node_idx)
+                            constraint_func = ca.Function('constraint', [x_sym, u_sym, s_sym], [constraint_expr])
+
+                            # Evaluate with numpy values
+                            constraint_val = constraint_func(X_val[:, node_idx], U_val[:, node_idx], S_val).full().flatten()
+
                         lb, ub = constraint.get_bounds()
-                        
+
                         violation = 0.0
                         constraint_val_flat = np.atleast_1d(constraint_val)
                         lb_flat = np.atleast_1d(lb) if hasattr(lb, '__len__') else [lb] * len(constraint_val_flat)
                         ub_flat = np.atleast_1d(ub) if hasattr(ub, '__len__') else [ub] * len(constraint_val_flat)
-                        
+
                         for val, l, u in zip(constraint_val_flat, lb_flat, ub_flat):
                             if val < l:
                                 violation += (l - val)**2
@@ -1015,7 +1079,7 @@ class TrajectoryOptimizer:
             print(f"{'Violation':<12} {'Domain':<35} {'Node':<8} {'Constraint':<25} {'Type':<15}")
             print("-" * 95)
             
-            for i, viol in enumerate(violations[:10]):
+            for i, viol in enumerate(violations[:]):
                 domain_str = viol['domain']
                 # Truncate domain string if too long, but keep the full info readable
                 if len(domain_str) > 35:
@@ -1028,8 +1092,8 @@ class TrajectoryOptimizer:
                 print(f"{viol['violation']:<12.2e} {domain_str:<35} {str(viol['node']):<8} "
                       f"{viol['constraint']:<25} {viol['type']:<15}")
                 
-            if len(violations) > 10:
-                print(f"\n... and {len(violations) - 10} more violations")
+            # if len(violations) > 10:
+            #     print(f"\n... and {len(violations) - 10} more violations")
     
     def _get_constraint_active_nodes(self, domain, constraint) -> List[int]:
         """Get the list of nodes where a constraint is active."""

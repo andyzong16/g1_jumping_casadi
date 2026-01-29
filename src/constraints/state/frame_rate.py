@@ -53,7 +53,7 @@ class FrameRateConstraint(StateConstraint):
         cpin.forwardKinematics(self.robot.cmodel, self.robot.cdata, q,v)
         cpin.framesForwardKinematics(self.robot.cmodel, self.robot.cdata, q)
 
-        frame_vel = cpin.getFrameVelocity(self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL)
+        frame_vel = cpin.getFrameVelocity(self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL_WORLD_ALIGNED)   # TODO: Should this be local world aligned?
         frame_vel_constraint = ca.vertcat(frame_vel.linear, frame_vel.angular)
 
         # Select the constrained axes

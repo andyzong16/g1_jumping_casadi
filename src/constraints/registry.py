@@ -17,6 +17,7 @@ from src.constraints.dynamics.accelerations import JointAcceleration
 from src.constraints.state.collision import CollisionConstraint
 from src.constraints.state.frame_rate import FrameRateConstraint
 from src.constraints.auxiliary.swing_traj import SwingTrajectoryConstraint
+from src.constraints.auxiliary.average_velocity import AverageVelocityConstraint
 # Import all cost types
 from src.cost import COST_FACTORY_MAP
 from src.constraints.state.single_joint_limit import SingleJointLimitConstraints
@@ -447,7 +448,7 @@ def _create_swing_trajectory_constraint(robot, config: Dict, domain, **kwargs):
 def _create_symmetric_config_constraint(robot, config: Dict, domain, **kwargs):
     """Create symmetric configuration constraint."""
     from .state.symmetric_config import SymmetricConfig
-    
+
     relabel_matrix = config.get('relabel_matrix')
     if relabel_matrix is None:
         # Always get relabel matrix from robot if not provided
@@ -469,6 +470,39 @@ def _create_symmetric_config_constraint(robot, config: Dict, domain, **kwargs):
         relabel_matrix=relabel_matrix,
         parameters=parameters,
         joints=joints,
+    )
+
+
+def _create_average_velocity_constraint(robot, config: Dict, domain, **kwargs):
+    """Create average velocity constraint for cross-domain velocity tracking."""
+    frame = config.get('frame')
+    if frame is None:
+        raise ValueError("'frame' parameter is required for average_velocity constraint")
+
+    axes = config.get('axes', [0])
+    target_velocity = config.get('target_velocity')
+    tolerance = config.get('tolerance')
+    lb = config.get('lb')
+    ub = config.get('ub')
+
+    # Convert to numpy arrays if needed
+    if target_velocity is not None and isinstance(target_velocity, list):
+        target_velocity = np.array(target_velocity)
+    if lb is not None and isinstance(lb, list):
+        lb = np.array(lb)
+    if ub is not None and isinstance(ub, list):
+        ub = np.array(ub)
+
+    return AverageVelocityConstraint(
+        name=config['name'],
+        robot=robot,
+        frame=frame,
+        index_key=domain.index_key,
+        axes=axes,
+        lb=lb,
+        ub=ub,
+        target_velocity=target_velocity,
+        tolerance=tolerance,
     )
 
 
@@ -494,6 +528,7 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "symmetric_config": _create_symmetric_config_constraint,
     "single_joint_limit": _create_single_joint_limit_constraint,
     "single_joint_vel_limit": _create_single_joint_vel_limit_constraint,
+    "average_velocity": _create_average_velocity_constraint,
     # Constraints that can use the generic factory
     "fixed_state": functools.partial(_create_generic_constraint, constraint_class=FixedStateConstraint),
     "frame_orientation": functools.partial(_create_generic_constraint, constraint_class=FrameOrientationConstraint),
