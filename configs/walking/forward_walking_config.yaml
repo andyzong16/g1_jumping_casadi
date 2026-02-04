@@ -175,7 +175,7 @@ domains:
 #        reference_frame_type: "body"
 #        frame: "right_ankle_roll_link"
 #        frame_domain: "single_support"
-s
+
       - name: "swing_frame_orientation"
         type: "frame_orientation"
         active_nodes: "all"

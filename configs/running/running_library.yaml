@@ -1,15 +1,15 @@
 gait_lib:
-  num_gaits: 20
+  num_gaits: 9 #19
   constraint_names: ["step_length",
                      "arm_length",]
   change_directions: ["decrease",
                       "decrease",]
-  change_amounts: [0.0355,
-                   0.005,]
+  change_amounts: [0.071, #0.0355,
+                   0.01] #0.005,]
   domain: ["flight_phase",
            "single_support",]
   start_config: "running/running_config.yaml"
   warm_start_file: "results/running/running_config_solution.yaml"
-  conditioner_shift: -0.1  # Amount to shift conditioner values by each iteration
+  conditioner_shift: -0.2  # Amount to shift conditioner values by each iteration
   viz: false
   init_vel: 3.0

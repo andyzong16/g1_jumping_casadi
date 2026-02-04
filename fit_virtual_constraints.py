@@ -236,7 +236,7 @@ def extract_frame_velocity_trajectory(solution_domain, robot, frame_name, trajec
 
         if trajectory_type == "pos":
             frame_vel = pin.getFrameVelocity(
-                robot.model, robot.data, frame_id, pin.LOCAL_WORLD_ALIGNED
+                robot.model, robot.data, frame_id, pin.LOCAL_WORLD_ALIGNED #pin.WORLD #LOCAL_WORLD_ALIGNED
             )
             value = frame_vel.linear[axis]
         elif trajectory_type == "ori":
