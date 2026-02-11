@@ -209,6 +209,16 @@ class TrajectoryOptimizer:
                                         total_time = total_time + S_dom[T_idx[0]]
                                 extra_args.append(total_time)
 
+                            if requirements.get('all_velocities'):
+                                for dom_name in hybrid_system.domain_sequence:
+                                    start, stop = domain_node_ranges[name]
+                                    N = stop - start
+                                    for i in range(N):
+                                        q = self.variables[dom_name][0][:self.robot.nq, i]
+                                        extra_args.append(q)
+                                        v = self.variables[dom_name][0][self.robot.nq:, i]
+                                        extra_args.append(v)
+
                             lb, ub = constraint.get_bounds()
                             self.opti.subject_to(
                                 self.opti.bounded(lb, constraint.evaluate(X[:, i], U[:, i], S, i, *extra_args), ub)
@@ -244,7 +254,10 @@ class TrajectoryOptimizer:
                 # Add costs for each node in this domain
                 costs = domain.get_costs_for_node(i)
                 for cost_term in costs:
-                    cost += cost_term.evaluate(X[:, i], U[:, i], S)
+                    if hasattr(cost_term, 'requires_time') and cost_term.requires_time:
+                        cost += cost_term.evaluate(X[:, i], U[:, i], S, (S[0]/N)*i)
+                    else:
+                        cost += cost_term.evaluate(X[:, i], U[:, i], S)
 
         # Iterate through the edges
         for name, edge in hybrid_system.edges.items():

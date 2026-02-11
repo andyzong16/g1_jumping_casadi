@@ -168,44 +168,36 @@ domains:
         type: "mixed_virtual_constraint"
         stance_foot_frame: "right_ankle_roll_link"
         constraint_specs:
-#          - type: "com_pos"
-#            axes: [0, 1,2]
           - type: "ee_pos"
             frame: "pelvis_link"
             axes: [0, 1, 2]
           - type: "ee_ori"
             frame: "pelvis_link"
-            axes: [0, 1,2]
+#            axes: [0, 1,2]
           - type: "ee_pos"
             frame: "left_ankle_roll_link"
             axes: [0, 1,2]
           - type: "ee_ori"
             frame: "left_ankle_roll_link"
-            axes: [0, 1,2]
+#            axes: [0, 1,2]
           - type: "ee_pos"
             frame: "right_ankle_roll_link"
             axes: [ 0, 1, 2 ]
           - type: "ee_ori"
             frame: "right_ankle_roll_link"
-            axes: [ 0, 1, 2 ]
-#          - type: "joint"
-#            joint_names: [ "waist_yaw_joint" ]
+#            axes: [ 0, 1, 2 ]
           - type: "ee_pos"
             frame: "right_wrist_yaw_link"
             axes: [ 0, 1, 2 ]
 #          - type: "ee_ori"
 #            frame: "right_wrist_yaw_link"
-#            axes: [ 0, 1, 2 ]
+##            axes: [ 0, 1, 2 ]
           - type: "ee_pos"
             frame: "left_wrist_yaw_link"
             axes: [ 0, 1, 2 ]
 #          - type: "ee_ori"
 #            frame: "left_wrist_yaw_link"
-#            axes: [ 0, 1, 2 ]
-#          - type: "joint"
-#            joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
-#                          "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
-#                          "right_elbow_joint"]
+##            axes: [ 0, 1, 2 ]
           - type: "joint"
             joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
                           "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",

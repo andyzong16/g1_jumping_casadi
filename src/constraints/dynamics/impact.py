@@ -13,8 +13,8 @@ class DiscreteMap(Constraint):
                  contact_frames: List[str] = None, use_velocity: bool = True):
         if relaxation < 0:
             raise ValueError("Relaxation must be positive!")
-        lb = -relaxation*np.ones(robot.nv + robot.nj_act + 3)
-        ub = relaxation*np.ones(robot.nv + robot.nj_act + 3)
+        lb = -relaxation*np.ones(robot.nv + robot.nj_act + 5)
+        ub = relaxation*np.ones(robot.nv + robot.nj_act + 5)
 
         super().__init__(name=name,
                          is_equality=False, #True,
@@ -90,16 +90,17 @@ class DiscreteMap(Constraint):
 
         q_post, dq_post = self.impact_reset_map(q, v)
 
-        qn_rpy = ca.vertcat(euler_xyz_from_quat(qn[3:7]), qn[-self.robot.nj_act:])
+        qn_rpy = ca.vertcat(qn[1], qn[2], euler_xyz_from_quat(qn[3:7]), qn[-self.robot.nj_act:])
 
-        pos_err = q_post[3:] - qn_rpy
+        pos_err = q_post[1:] - qn_rpy
+        pos_err[0] = -q_post[1] - qn_rpy[0]
         vel_err = (dq_post- vn)
 
-        vel_err[2] *= 0.0
+        # vel_err[2] *= 0.0
 
-        vel_err[6:] *= 0.0    # Uncomment for running
+        # vel_err[6:] *= 0.0    # Uncomment for running
 
-        # vel_err[6:18] *= 0.0
+        vel_err[6:18] *= 0.0
 
         if not self.use_velocity:
             vel_err *= 0.0

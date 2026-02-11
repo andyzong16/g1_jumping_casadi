@@ -145,16 +145,25 @@ def extract_bezier_coeffs_for_constraint(bezier_coeffs_dict, constraint_spec, jo
         if constraint_spec['type'] == 'com_pos':
             frame_name = 'com'
             axis_prefix = 'pos'
+            default_axes = [0, 1, 2]
+        elif constraint_spec['type'] == 'ee_ori':
+            frame_name = constraint_spec['frame']
+            axis_prefix = 'ori'
+            default_axes = [0, 1, 2, 3]  # Quaternion has 4 components
         else:
             frame_name = constraint_spec['frame']
-            axis_prefix = 'pos' if constraint_spec['type'] == 'ee_pos' else 'ori'
+            axis_prefix = 'pos'
+            default_axes = [0, 1, 2]
 
         if frame_name not in frames_section:
             raise ValueError(f"Frame '{frame_name}' not found in bezier_coeffs")
 
         frame_data = frames_section[frame_name]
-        axes = constraint_spec.get('axes', [0, 1, 2])
+        axes = constraint_spec.get('axes', default_axes)
+
         axis_names = ['x', 'y', 'z']
+        if constraint_spec['type'] == 'ee_ori':
+            axis_names = ['w', 'x', 'y', 'z',]
 
         for axis_idx in axes:
             axis_key = f"{axis_prefix}_{axis_names[axis_idx]}"
@@ -207,15 +216,25 @@ def extract_velocity_bezier_coeffs_for_constraint(bezier_coeffs_dict, constraint
         if constraint_spec['type'] == 'com_pos':
             frame_name = 'com'
             axis_prefix = 'pos'
+            default_axes = [0, 1, 2]
+        elif constraint_spec['type'] == 'ee_ori':
+            frame_name = constraint_spec['frame']
+            axis_prefix = 'ori'
+            # Angular velocity is 3D, even though orientation is 4D quaternion
+            default_axes = [0, 1, 2]
         else:
             frame_name = constraint_spec['frame']
-            axis_prefix = 'pos' if constraint_spec['type'] == 'ee_pos' else 'ori'
+            axis_prefix = 'pos'
+            default_axes = [0, 1, 2]
 
         if frame_name not in frame_vels_section:
             return None
 
         frame_data = frame_vels_section[frame_name]
-        axes = constraint_spec.get('axes', [0, 1, 2])
+        # For ee_ori, only use axes 0, 1, 2 (angular velocity is 3D)
+        axes = constraint_spec.get('axes', default_axes)
+        if constraint_spec['type'] == 'ee_ori':
+            axes = [a for a in axes if a < 3]  # Filter out w component
         axis_names = ['x', 'y', 'z']
 
         for axis_idx in axes:
@@ -324,7 +343,11 @@ def create_mixed_virtual_constraint_from_config(robot, config_path):
     for spec in processed_specs:
         if spec["type"] == "joint":
             n_constraints += len(spec["indices"])
-        elif spec["type"] in ["ee_pos", "ee_ori", "com_pos"]:
+        elif spec["type"] == "ee_ori":
+            # Quaternion orientation has 4 components by default
+            axes = spec.get("axes", [0, 1, 2, 3])
+            n_constraints += len(axes)
+        elif spec["type"] in ["ee_pos", "com_pos"]:
             axes = spec.get("axes", [0, 1, 2])
             n_constraints += len(axes)
     
@@ -349,37 +372,6 @@ def create_mixed_virtual_constraint_from_config(robot, config_path):
         current_domain_name=current_domain_name,
     ), processed_specs, domain_sequence
 
-
-def fit_bezier_to_trajectory(trajectory, times, degree=5):
-    """Fit Bezier curve to trajectory data using least squares."""
-    from scipy.optimize import least_squares
-    
-    def bezier_function(t, coeffs):
-        """Evaluate Bezier curve at time t."""
-        n = len(coeffs) - 1
-        val = 0.0
-        for i, c in enumerate(coeffs):
-            # Bernstein polynomial
-            binom = np.math.comb(n, i)
-            val += c * binom * (t**i) * ((1-t)**(n-i))
-        return val
-    
-    def objective(coeffs):
-        """Objective function for least squares fitting."""
-        residuals = []
-        for i, t in enumerate(times):
-            predicted = bezier_function(t, coeffs)
-            residuals.append(predicted - trajectory[i])
-        return np.array(residuals)
-    
-    # Initial guess: linear interpolation
-    coeffs_init = np.linspace(trajectory[0], trajectory[-1], degree + 1)
-    
-    # Fit using least squares
-    result = least_squares(objective, coeffs_init)
-    return result.x
-
-
 def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs, ref_frame_pos=None):
     """Evaluate mixed constraint values from full robot state.
 
@@ -389,6 +381,12 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs, ref_fram
         v_full: Full velocity vector
         constraint_specs: List of constraint specifications
         ref_frame_pos: Optional reference frame position to subtract from position constraints
+
+    Returns:
+        config_vals: Position constraint values
+        vel_vals: Velocity constraint values
+        constraint_names: Names for position constraints
+        vel_constraint_names: Names for velocity constraints (may differ for orientation)
     """
     # Update robot state
     pin.framesForwardKinematics(robot.model, robot.data, q_full)
@@ -397,6 +395,7 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs, ref_fram
     config_vals = []
     vel_vals = []
     constraint_names = []
+    vel_constraint_names = []
 
     for spec in constraint_specs:
         if spec["type"] == "joint":
@@ -420,6 +419,7 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs, ref_fram
             # Velocities
             v_joints = v_full[robot.FLOATING_VEL + np.array(joint_indices)]
             vel_vals.extend(v_joints)
+            vel_constraint_names.extend(joint_names)
             
         elif spec["type"] == "com_pos":
             # CoM position constraints
@@ -434,6 +434,7 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs, ref_fram
             # Velocities
             com_vel = robot.data.vcom[0][axes]
             vel_vals.extend(com_vel)
+            vel_constraint_names.extend([f"com_{['x', 'y', 'z'][i]}" for i in axes])
 
         elif spec["type"] == "ee_pos":
             # End effector position constraints
@@ -452,36 +453,45 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs, ref_fram
 
             # Velocities
             frame_vel = pin.getFrameVelocity(
-                robot.model, robot.data, frame_id, pin.LOCAL_WORLD_ALIGNED
+                robot.model, robot.data, frame_id, pin.LOCAL_WORLD_ALIGNED #pin.LOCAL_WORLD_ALIGNED #pin.LOCAL_WORLD_ALIGNED #pin.WORLD #pin.LOCAL_WORLD_ALIGNED
             )
             vel = frame_vel.linear
             vel_vals.extend(vel[axes])
-
-        elif spec["type"] == "ee_ori":
-            # End effector orientation constraints
-            frame = spec["frame"]
-            axes = spec.get("axes", [0, 1, 2])
-            frame_id = robot.get_frame_id(frame)
-            
-            # Get frame orientation (convert to Euler angles)
-            ori = robot.data.oMf[frame_id].rotation
-            
-            # Convert rotation matrix to Euler angles (non-symbolic version)
-
-            euler = pin.rpy.matrixToRpy(ori)
-            config_vals.extend(euler[axes])
-            constraint_names.extend([
-                f"{frame}_ori_{['roll', 'pitch', 'yaw'][i]}" for i in axes
+            vel_constraint_names.extend([
+                f"{frame}_pos_{['x', 'y', 'z'][i]}" for i in axes
             ])
 
-            # Velocities
+        elif spec["type"] == "ee_ori":
+            # End effector orientation constraints (quaternion)
+            frame = spec["frame"]
+            axes = spec.get("axes", [0, 1, 2, 3])  # Default to all 4 quaternion components
+            frame_id = robot.get_frame_id(frame)
+
+            # Get frame orientation as quaternion
+            ori = robot.data.oMf[frame_id].rotation
+            quat = pin.Quaternion(ori).coeffs()  # [x, y, z, w]
+            for ax in axes:
+                if ax == 0:
+                    config_vals.extend([quat[3]])
+                else:
+                    config_vals.extend([quat[ax - 1]])
+            constraint_names.extend([
+                f"{frame}_ori_{['w', 'x', 'y', 'z'][i]}" for i in axes
+            ])
+
+            # Angular velocity is 3D (no w component)
             frame_vel = pin.getFrameVelocity(
                 robot.model, robot.data, frame_id, pin.LOCAL
             )
             ang_vel = frame_vel.angular
-            vel_vals.extend(ang_vel[axes])
+            # Only use axes 0, 1, 2 for velocity (angular velocity is 3D)
+            vel_axes = [a for a in axes if a < 3]
+            vel_vals.extend(ang_vel[vel_axes])
+            vel_constraint_names.extend([
+                f"{frame}_ori_{['x', 'y', 'z'][i]}" for i in vel_axes
+            ])
     
-    return np.array(config_vals), np.array(vel_vals), constraint_names
+    return np.array(config_vals), np.array(vel_vals), constraint_names, vel_constraint_names
 
 
 def plot_virtual_constraints(solution_path, config_path, output_dir='results', plot_name=None):
@@ -599,6 +609,7 @@ def plot_virtual_constraints(solution_path, config_path, output_dir='results', p
     mixed_constraint_traj = []
     mixed_constraint_vel_traj = []
     mixed_constraint_names = []
+    mixed_vel_constraint_names = []
 
     # ------------------------- #
     # ------- Kinematics ------ #
@@ -606,19 +617,29 @@ def plot_virtual_constraints(solution_path, config_path, output_dir='results', p
     for i in range(total_nodes):
         q_full = np.array(all_q_full_data[i])
         v_full = np.array(all_v_full_data[i])
-        
-        config_vals, vel_vals, constraint_names = evaluate_mixed_constraints(
+
+        config_vals, vel_vals, constraint_names, vel_constraint_names = evaluate_mixed_constraints(
             g1, q_full, v_full, solution_constraint_specs, ref_frame_pos
         )
-        
+
         if i == 0:
             mixed_constraint_names = constraint_names
-        
+            mixed_vel_constraint_names = vel_constraint_names
+
         mixed_constraint_traj.append(config_vals)
         mixed_constraint_vel_traj.append(vel_vals)
     
     mixed_constraint_traj = np.array(mixed_constraint_traj).T  # [n_constraints, n_nodes]
     mixed_constraint_vel_traj = np.array(mixed_constraint_vel_traj).T
+
+    # Note: Quaternion components don't need unwrapping (they're bounded [-1, 1])
+    # Only unwrap if using legacy RPY representation (roll/pitch/yaw in name)
+    # for j, name in enumerate(mixed_constraint_names):
+    #     if '_ori_' in name and any(rpy in name for rpy in ['roll', 'pitch', 'yaw']):
+    #         mixed_constraint_traj[j, :] = np.unwrap(mixed_constraint_traj[j, :])
+    #         # Shift by nearest multiple of 2π to center around zero (based on mean)
+    #         shift = np.round(np.mean(mixed_constraint_traj[j, :]) / (2 * np.pi)) * (2 * np.pi)
+    #         mixed_constraint_traj[j, :] -= shift
 
     n_mixed_constraints = mixed_constraint_traj.shape[0]
     n_mixed_constraints_vel = mixed_constraint_vel_traj.shape[0]
@@ -626,6 +647,7 @@ def plot_virtual_constraints(solution_path, config_path, output_dir='results', p
     print(f"Number of mixed constraints: {n_mixed_constraints}")
     print(f"Number of mixed constraints vel: {n_mixed_constraints_vel}")
     print(f"Constraint names: {mixed_constraint_names}")
+    print(f"Velocity constraint names: {mixed_vel_constraint_names}")
     
     # Create plots
     print("\n=== Creating Plots ===")
@@ -797,7 +819,7 @@ def plot_virtual_constraints(solution_path, config_path, output_dir='results', p
 
             current_time += domain_solution['T']
 
-        ax.set_title(f'{mixed_constraint_names[j]} Velocity')
+        ax.set_title(f'{mixed_vel_constraint_names[j]} Velocity')
         ax.set_xlabel('Time (s)')
         ax.set_ylabel('Velocity')
         ax.legend()

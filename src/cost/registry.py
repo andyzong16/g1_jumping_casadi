@@ -5,6 +5,7 @@ from typing import Dict, Callable
 
 from .torque_cost import TorqueCost
 from .configuration_cost import ConfigurationCost
+from .tracking_cost import TrackingCost
 from .velocity_cost import VelocityCost
 from .force_cost import ForceCost
 from .cost_of_transport import CostOfTransport
@@ -72,12 +73,28 @@ def _create_cost_of_transport(robot, config: Dict, domain, **kwargs):
         index_key=domain.index_key
     )
 
+def _create_tracking_cost(robot, config: Dict, domain, **kwargs):
+    """Create tracking cost."""
+    W = config.get('W', [])
+    reference_yaml = config.get('reference_yaml', None)
+    domain_name = domain.name
+
+    return TrackingCost(
+        name=config['name'],
+        domain=domain_name,
+        reference_yaml=reference_yaml,
+        W=W,
+        weight=config.get('weight', 1.0),
+        index_key=domain.index_key,
+    )
+
 # --- The Main Factory Map ---
 
 COST_FACTORY_MAP: Dict[str, Callable] = {
     "configuration_cost": _create_configuration_cost,
     "cost_of_transport": _create_cost_of_transport,
-    
+    "tracking_cost": _create_tracking_cost,
+
     # Costs that can use the generic factory
     "torque_cost": functools.partial(_create_generic_cost, cost_class=TorqueCost),
     "velocity_cost": functools.partial(_create_generic_cost, cost_class=VelocityCost),

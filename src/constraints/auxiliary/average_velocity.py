@@ -13,6 +13,7 @@ from typing import Dict, List, Optional
 import numpy as np
 import casadi as ca
 import pinocchio.casadi as cpin
+import pinocchio as pin
 from src.constraints.base import AuxiliaryConstraint
 from src.robot import Robot
 
@@ -95,23 +96,45 @@ class AverageVelocityConstraint(AuxiliaryConstraint):
 
     def _build_casadi_function(self):
         """Build CasADi function for frame position computation."""
+        # nq = self.robot.model.nq
+        # q = ca.SX.sym("q", nq)
+        #
+        # frame_id = self.robot.get_frame_id(self.frame)
+        #
+        # # Forward kinematics
+        # cpin.forwardKinematics(self.robot.cmodel, self.robot.cdata, q)
+        # cpin.framesForwardKinematics(self.robot.cmodel, self.robot.cdata, q)
+        #
+        # frame_pos = self.robot.cdata.oMf[frame_id].translation
+        # active_pos = frame_pos[self.axes]
+        #
+        # self.frame_position_func = ca.Function(
+        #     self.name + "_frame_pos",
+        #     [q], [active_pos],
+        #     ["q"], ["position"]
+        # )
+
         nq = self.robot.model.nq
+        nv = self.robot.model.nv
         q = ca.SX.sym("q", nq)
+        v = ca.SX.sym("v", nv)
 
+        # Compute velocities in local world aligned frame
         frame_id = self.robot.get_frame_id(self.frame)
-
-        # Forward kinematics
-        cpin.forwardKinematics(self.robot.cmodel, self.robot.cdata, q)
+        cpin.forwardKinematics(self.robot.cmodel, self.robot.cdata, q, v)
         cpin.framesForwardKinematics(self.robot.cmodel, self.robot.cdata, q)
-
-        frame_pos = self.robot.cdata.oMf[frame_id].translation
-        active_pos = frame_pos[self.axes]
-
-        self.frame_position_func = ca.Function(
-            self.name + "_frame_pos",
-            [q], [active_pos],
-            ["q"], ["position"]
+        frame_vel = cpin.getFrameVelocity(
+            self.robot.cmodel, self.robot.cdata, frame_id, pin.LOCAL_WORLD_ALIGNED  # pin.LOCAL_WORLD_ALIGNED #pin.WORLD #LOCAL_WORLD_ALIGNED
         )
+        frame_v = frame_vel.linear[self.axes]
+
+        self.frame_vel_func = ca.Function(
+            self.name + "_vel",
+            [q, v], [frame_v],
+            ["q", "v"], ["frame_v"]
+        )
+
+        return v
 
     def requires_cross_domain_data(self) -> bool:
         """Signal that this constraint needs cross-domain data."""
@@ -125,8 +148,9 @@ class AverageVelocityConstraint(AuxiliaryConstraint):
             Dictionary specifying what cross-domain data is needed.
         """
         return {
-            "initial_state": True,  # Need state from first node of first domain
-            "total_time": True      # Need sum of all domain times
+            # "initial_state": True,  # Need state from first node of first domain
+            "all_velocities": True,
+            # "total_time": True      # Need sum of all domain times
         }
 
     def constraint_function(self, x, u, S, i, *args):
@@ -151,19 +175,33 @@ class AverageVelocityConstraint(AuxiliaryConstraint):
                 "(initial_state, total_time)"
             )
 
-        x_initial = args[0]
-        total_time = args[1]
+        # x_initial = args[0]
+        # total_time = args[0]
+        all_velocities = args[1::2]
+        all_config = args[::2]
 
         # Get configuration from states
-        q_start = x_initial[self.index_key["q"][0]:self.index_key["q"][1]]
-        q_end = x[self.index_key["q"][0]:self.index_key["q"][1]]
+        # q_start = x_initial[self.index_key["q"][0]:self.index_key["q"][1]]
+        # q_end = x[self.index_key["q"][0]:self.index_key["q"][1]]
+
+        # Compute velocities in local world aligned frame
+        v_list = []
+        for i in range(len(all_config)):
+            v = self.frame_vel_func(all_config[i], all_velocities[i])
+            v_list.append(v)
+
+        all_vel_stacked = ca.vertcat(*v_list)
+
+        vel_mean = ca.sum(all_vel_stacked) / len(all_velocities)
+
+        return vel_mean
 
         # Compute positions
-        pos_start = self.frame_position_func(q_start)
-        pos_end = self.frame_position_func(q_end)
+        # pos_start = self.frame_position_func(q_start)
+        # pos_end = self.frame_position_func(q_end)
 
         # Compute displacement and average velocity
-        displacement = pos_end - pos_start
-        avg_velocity = displacement / ca.fmax(total_time, 1e-8)
+        # displacement = pos_end - pos_start
+        # avg_velocity = displacement / ca.fmax(total_time, 1e-8)
 
-        return avg_velocity
+        # return avg_velocity

@@ -150,9 +150,12 @@ def extract_frame_trajectory(solution_domain, robot, frame_name, trajectory_type
             value = robot.data.oMf[frame_id].translation[axis]
         elif trajectory_type == "ori":
             rotation_matrix = robot.data.oMf[frame_id].rotation
-            rpy = pin.rpy.matrixToRpy(rotation_matrix)
-            # rpy = matrix_to_rpy_numeric(rotation_matrix)
-            value = rpy[axis]
+            quat = pin.Quaternion(rotation_matrix)
+            # coeffs() returns [x, y, z, w]
+            if axis == 0:
+                value = quat.coeffs()[3]
+            else:
+                value = quat.coeffs()[axis - 1]
         else:
             raise ValueError(f"Unknown trajectory type: {trajectory_type}")
 
@@ -241,7 +244,7 @@ def extract_frame_velocity_trajectory(solution_domain, robot, frame_name, trajec
             value = frame_vel.linear[axis]
         elif trajectory_type == "ori":
             frame_vel = pin.getFrameVelocity(
-                robot.model, robot.data, frame_id, pin.LOCAL
+                robot.model, robot.data, frame_id, pin.WORLD #pin.LOCAL
             )
             value = frame_vel.angular[axis]
         else:
@@ -449,7 +452,9 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
                 elif spec_type in ['ee_pos', 'ee_ori']:
                     # Fit Bezier curves to end effector trajectories
                     frame = spec.get('frame')
-                    axes = spec.get('axes', [0, 1, 2])
+                    # Orientation uses 4 quaternion components, position uses 3 axes
+                    default_axes = [0, 1, 2, 3] if spec_type == "ee_ori" else [0, 1, 2]
+                    axes = spec.get('axes', default_axes)
 
                     if frame not in bezier_coeffs_dict["frames"]:
                         bezier_coeffs_dict["frames"][frame] = {}
@@ -459,6 +464,7 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
                     trajectory_type = "pos" if spec_type == "ee_pos" else "ori"
                     type_suffix = trajectory_type
                     axis_names = {0: "x", 1: "y", 2: "z"}
+                    quat_axis_names = {0: "w", 1: "x", 2: "y", 3: "z"}
 
                     for axis in axes:
                         # Extract position trajectory
@@ -468,26 +474,49 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
 
                         # Transform position trajectories into reference frame
                         if spec_type == "ee_pos" and reference_frame_type == 'body':
+                            # TODO: Consider only offsetting x-y and keeping z relative to the ground, not the ankle link
+                            #   This makes it difficult for multi-height terrain, but you can always set the height in th RL, tbd.
                             trajectory = trajectory - ref_frame_pos[axis]
 
                         # Fit Bezier curve for position
                         coeffs = fit_bezier_curve(trajectory, degree=bezier_degree)
 
                         # Store position coefficients
-                        axis_name = f"{type_suffix}_{axis_names[axis]}"
-                        bezier_coeffs_dict["frames"][frame][axis_name] = coeffs.tolist()
+                        if "ee_ori" in spec_type:
+                            quat_axis_name = f"{type_suffix}_{quat_axis_names[axis]}"
+                            bezier_coeffs_dict["frames"][frame][quat_axis_name] = coeffs.tolist()
+                            print(f"    Fitted {frame} {quat_axis_name} (ori)")
+                        else:
+                            axis_name = f"{type_suffix}_{axis_names[axis]}"
+                            bezier_coeffs_dict["frames"][frame][axis_name] = coeffs.tolist()
+                            print(f"    Fitted {frame} {axis_name} (pos)")
+
+                        # For orientation, angular velocity is 3D (no w component)
+                        # For position, velocity matches all 3 axes
+                        if spec_type == "ee_ori" and quat_axis_names[axis] == 'w':
+                            # Skip velocity fitting for quaternion w component
+                            continue
 
                         # Extract velocity trajectory
+                        vel_axis = axis
+                        if "ee_ori" in spec_type:
+                            vel_axis -= 1
                         vel_trajectory = extract_frame_velocity_trajectory(
-                            solution_domain, robot, frame, trajectory_type, axis
+                            solution_domain, robot, frame, trajectory_type, vel_axis
                         )
 
                         # Fit Bezier curve for velocity
                         vel_coeffs = fit_bezier_curve(vel_trajectory, degree=bezier_degree)
 
                         # Store velocity coefficients
-                        bezier_coeffs_dict["frame_vels"][frame][axis_name] = vel_coeffs.tolist()
-                        print(f"    Fitted {frame} {axis_name} (pos + vel)")
+                        if "ee_ori" in spec_type:
+                            quat_axis_name = f"{type_suffix}_{quat_axis_names[axis]}"
+                            bezier_coeffs_dict["frame_vels"][frame][quat_axis_name] = vel_coeffs.tolist()
+                            print(f"    Fitted {frame} {quat_axis_name} (vel)")
+                        else:
+                            axis_name = f"{type_suffix}_{axis_names[vel_axis]}"
+                            bezier_coeffs_dict["frame_vels"][frame][axis_name] = vel_coeffs.tolist()
+                            print(f"    Fitted {frame} {axis_name} (vel)")
 
                 elif spec_type == 'com_pos':
                     # Fit Bezier curves to CoM trajectory
@@ -533,8 +562,15 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
             if 'spline_order' not in solution[domain_name]:
                 solution[domain_name]['spline_order'] = bezier_degree
 
-            if 'constraint_specs' not in solution[domain_name]:
-                solution[domain_name]['constraint_specs'] = constraint_specs
+            # Always update constraint_specs to reflect actual axes used for fitting
+            updated_specs = []
+            for spec in constraint_specs:
+                updated_spec = spec.copy()
+                if spec.get('type') == 'ee_ori':
+                    # Quaternion orientation uses 4 components
+                    updated_spec['axes'] = [0, 1, 2, 3]
+                updated_specs.append(updated_spec)
+            solution[domain_name]['constraint_specs'] = updated_specs
 
             # Add reference frame metadata to match optimizer output
             if 'ref_frame' not in solution[domain_name]:
