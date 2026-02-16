@@ -96,9 +96,9 @@ class DiscreteMap(Constraint):
         pos_err[0] = -q_post[1] - qn_rpy[0]
         vel_err = (dq_post- vn)
 
+        # Comment out for running tracking
         # vel_err[2] *= 0.0
-
-        # vel_err[6:] *= 0.0    # Uncomment for running
+        # vel_err[6:] *= 0.0
 
         vel_err[6:18] *= 0.0
 
