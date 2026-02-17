@@ -481,7 +481,7 @@ def evaluate_mixed_constraints(robot, q_full, v_full, constraint_specs, ref_fram
 
             # Angular velocity is 3D (no w component)
             frame_vel = pin.getFrameVelocity(
-                robot.model, robot.data, frame_id, pin.LOCAL
+                robot.model, robot.data, frame_id, pin.WORLD
             )
             ang_vel = frame_vel.angular
             # Only use axes 0, 1, 2 for velocity (angular velocity is 3D)

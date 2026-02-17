@@ -4,7 +4,7 @@ gait_lib:
   change_directions: ["decrease",]
   change_amounts: [0.0598]
   domain: ["flight_phase",]
-  start_config: "running/running_config.yaml"
+  start_config: "running/running_tracking_config.yaml"
   warm_start_file: "results/running/running_tracking_config_solution.yaml"
   conditioner_shift: -0.2  # Amount to shift conditioner values by each iteration
   viz: true

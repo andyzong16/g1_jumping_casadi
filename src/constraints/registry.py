@@ -4,6 +4,7 @@ import functools
 from typing import Dict, Callable
 
 from .base import *
+from .dynamics.kinematics import KinematicsConstraint
 from .state import *
 from .input import *
 from .dynamics import *
@@ -101,6 +102,13 @@ def _create_velocity_limit_constraint(robot, config: Dict, domain, **kwargs):
 def _create_dynamics_constraint(robot, config: Dict, domain, **kwargs):
     """Create dynamics constraint."""
     return DynamicsConstraint(
+        name=config['name'], robot=robot, index_key=domain.index_key,
+        parameters={"nodes": domain.num_nodes, "contact_frames": domain.contact_frames}
+    )
+
+def _create_kinematics_constraint(robot, config: Dict, domain, **kwargs):
+    """Create kinematics constraint."""
+    return KinematicsConstraint(
         name=config['name'], robot=robot, index_key=domain.index_key,
         parameters={"nodes": domain.num_nodes, "contact_frames": domain.contact_frames}
     )
@@ -513,6 +521,7 @@ CONSTRAINT_FACTORY_MAP: Dict[str, Callable] = {
     "torque_limit": _create_torque_limit_constraint,
     "velocity_limit": _create_velocity_limit_constraint,
     "dynamics": _create_dynamics_constraint,
+    "kinematics": _create_kinematics_constraint,
     "base_limit": _create_base_limit_constraint,
     "domain_time": _create_domain_time_constraint,
     "friction_cone": _create_friction_cone_constraint,

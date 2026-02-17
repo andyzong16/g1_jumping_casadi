@@ -158,6 +158,11 @@ class TrajectoryOptimizer:
                             self.opti.subject_to(
                                 constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(nstates)
                             )
+                    elif constraint.get_constraint_type() == ConstraintType.KINEMATICS:
+                        if i < N - 1:
+                            self.opti.subject_to(
+                                constraint.evaluate(X[:, i], U[:, i], X[:, i + 1], S) == np.zeros(self.robot.nq)
+                            )
                     elif constraint.get_constraint_type() == ConstraintType.ACCELERATIONS:
                         if i < N - 1:  # Use local domain size, not global ranges
                             self.opti.subject_to(

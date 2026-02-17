@@ -242,7 +242,7 @@ def main():
         g1.display_configuration(combined_trajectory[:g1.nq, 0])
 
     # Plot the trajectories
-    save_path = repo_root + "/" + results_dir
+    save_path = repo_root + "/" + results_dir + config_name + "_"
     traj_manager.plot_from_yaml(repo_root + "/" + yaml_solution_path, hybrid_system_list[0].domain_sequence, save_path)
 
     # Display the combined trajectory
