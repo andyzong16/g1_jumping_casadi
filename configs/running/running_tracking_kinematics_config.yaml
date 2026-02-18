@@ -154,14 +154,14 @@ domains:
         active_nodes: "all"
         enabled: true
         frames: ["left_hand_palm_joint", "left_hip_roll_link"]
-        radius: 0.09
+        radius: 0.08
 
       - name: "right_hand_collision"
         type: "collision"
         active_nodes: "all"
         enabled: true
         frames: ["right_hand_palm_joint", "right_hip_roll_link"]
-        radius: 0.09
+        radius: 0.08
 
       # --------------------------------- #
       # ------ Virtual Constraints ------ #
@@ -175,25 +175,26 @@ domains:
             axes: [0, 1, 2]
           - type: "ee_ori"
             frame: "pelvis_link"
-#            axes: [0, 1,2]
           - type: "ee_pos"
             frame: "left_ankle_roll_link"
             axes: [0, 1,2]
           - type: "ee_ori"
             frame: "left_ankle_roll_link"
-#            axes: [0, 1,2]
           - type: "ee_pos"
             frame: "right_ankle_roll_link"
             axes: [ 0, 1, 2 ]
           - type: "ee_ori"
             frame: "right_ankle_roll_link"
-#            axes: [ 0, 1, 2 ]
           - type: "ee_pos"
             frame: "right_wrist_yaw_link"
             axes: [ 0, 1, 2 ]
           - type: "ee_pos"
             frame: "left_wrist_yaw_link"
             axes: [ 0, 1, 2 ]
+          - type: "ee_ori"
+            frame: "right_wrist_yaw_link"
+          - type: "ee_ori"
+            frame: "left_wrist_yaw_link"
           - type: "joint"
             joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
                           "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
@@ -354,6 +355,23 @@ domains:
 #        ub: [3.6]
 #        axes: [0]
 
+      # ------------------------------- #
+      # ------- Hand Collision -------- #
+      # ------------------------------- #
+#      - name: "left_hand_collision"
+#        type: "collision"
+#        active_nodes: "all"
+#        enabled: true
+#        frames: ["left_hand_palm_joint", "left_hip_roll_link"]
+#        radius: 0.08
+#
+#      - name: "right_hand_collision"
+#        type: "collision"
+#        active_nodes: "all"
+#        enabled: true
+#        frames: ["right_hand_palm_joint", "right_hip_roll_link"]
+#        radius: 0.08
+
       # --------------------------------- #
       # ------ Virtual Constraints ------ #
       # --------------------------------- #
@@ -366,25 +384,26 @@ domains:
             axes: [0, 1, 2]
           - type: "ee_ori"
             frame: "pelvis_link"
-#            axes: [0, 1,2]
           - type: "ee_pos"
             frame: "left_ankle_roll_link"
             axes: [0, 1,2]
           - type: "ee_ori"
             frame: "left_ankle_roll_link"
-#            axes: [0, 1,2]
           - type: "ee_pos"
             frame: "right_ankle_roll_link"
             axes: [ 0, 1, 2 ]
           - type: "ee_ori"
             frame: "right_ankle_roll_link"
-#            axes: [ 0, 1, 2 ]
           - type: "ee_pos"
             frame: "right_wrist_yaw_link"
             axes: [ 0, 1, 2 ]
           - type: "ee_pos"
             frame: "left_wrist_yaw_link"
             axes: [ 0, 1, 2 ]
+          - type: "ee_ori"
+            frame: "right_wrist_yaw_link"
+          - type: "ee_ori"
+            frame: "left_wrist_yaw_link"
           - type: "joint"
             joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
                           "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",

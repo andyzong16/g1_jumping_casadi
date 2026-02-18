@@ -4,11 +4,61 @@ import argparse
 import yaml
 import copy
 import shutil
+from datetime import datetime
 
 from src.g1_robot import G1Robot
 from src.optimizer import TrajectoryOptimizer
 from src.trajectory_manager import TrajectoryManager
 from src.hybrid_systems.config_parser import ConfigParser
+
+def find_warm_start_solution(config_path):
+    """Auto-discover the newest solution file from the results directory.
+
+    Uses the same results-directory convention as fit_virtual_constraints.py
+    to find the most recent timestamped run folder, then locates the solution
+    YAML file within it.
+
+    Args:
+        config_path: Path to the trajectory config YAML file.
+
+    Returns:
+        Path to the discovered solution file as a string.
+
+    Raises:
+        FileNotFoundError: If no results directory, runs, or solution files are found.
+    """
+    config_dir = os.path.dirname(config_path)
+    config_folder = os.path.basename(config_dir) if config_dir and config_dir != "configs" else None
+
+    if config_folder:
+        base_results_dir = os.path.join("results", config_folder)
+    else:
+        base_results_dir = "results"
+
+    if not os.path.isdir(base_results_dir):
+        raise FileNotFoundError(f"Results directory not found: {base_results_dir}")
+
+    # Find newest timestamped subdirectory
+    subdirs = [
+        d for d in os.listdir(base_results_dir)
+        if os.path.isdir(os.path.join(base_results_dir, d))
+    ]
+    if not subdirs:
+        raise FileNotFoundError(f"No run directories found in: {base_results_dir}")
+
+    subdirs.sort()
+    newest_dir = os.path.join(base_results_dir, subdirs[-1])
+
+    # Find solution YAML files, excluding _fitted and _nlp_export variants
+    solution_files = [
+        f for f in sorted(os.listdir(newest_dir))
+        if "solution" in f and f.endswith(".yaml")
+        and "_fitted" not in f and "_nlp_export" not in f
+    ]
+    if not solution_files:
+        raise FileNotFoundError(f"No solution files found in: {newest_dir}")
+
+    return os.path.join(newest_dir, solution_files[0])
 
 def parse_gait_lib_config(filename):
     """Parse the Gait Library configuration file."""
@@ -27,19 +77,26 @@ def generate_gait_lib(gl_config, traj_config, config_name, config_path, hybrid_s
 
     print(f"Detected configuration type: {config_type}")
 
-    # Set up base directory for gait library
+    # Set up results directory with timestamp
     repo_root = os.environ.get("AMBER_TRAJ_OPT")
-    base_gait_lib_dir = "stair_gait_lib" if is_stair_config else "gait_lib"
+    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
 
     # Extract folder name from config path if it exists
     config_dir = os.path.dirname(config_path)
     config_folder = os.path.basename(config_dir) if config_dir and config_dir != "configs" else None
 
-    # Build the gait library directory path
+    # Resolve warm start file before creating the new results directory,
+    # otherwise auto-discovery would find the empty just-created folder.
+    warmstart_file = gl_config.get('warm_start_file', None)
+    if warmstart_file is None:
+        warmstart_file = find_warm_start_solution(config_path)
+        print(f"Auto-discovered warm start: {warmstart_file}")
+
+    # Build the timestamped results directory path
     if config_folder:
-        gait_lib_dir = repo_root + f"/results/{base_gait_lib_dir}/{config_folder}/"
+        gait_lib_dir = repo_root + f"/results/{config_folder}/{timestamp}_{config_name}/"
     else:
-        gait_lib_dir = repo_root + f"/results/{base_gait_lib_dir}/"
+        gait_lib_dir = repo_root + f"/results/{timestamp}_{config_name}/"
     os.makedirs(gait_lib_dir, exist_ok=True)
 
     init_vel = int(gl_config['init_vel'] * 100)
@@ -54,9 +111,6 @@ def generate_gait_lib(gl_config, traj_config, config_name, config_path, hybrid_s
 
     # Get conditioner shift amount (default to 0.0 if not specified)
     conditioner_shift = gl_config.get('conditioner_shift', 0.0)
-
-    # Copy the warmstart solution to the gait library folder with proper naming
-    warmstart_file = gl_config['warm_start_file']
     if os.path.exists(warmstart_file):
         warmstart_dest = f"{gait_lib_dir}{keyword}_solution_{init_vel}.yaml"
         shutil.copy2(warmstart_file, warmstart_dest)
@@ -225,7 +279,7 @@ def generate_gait_lib(gl_config, traj_config, config_name, config_path, hybrid_s
         if i != 0:
             warm_start = f"{gait_lib_dir}{keyword}_solution_{prev_vel_cm}.yaml"
         else:
-            warm_start = gl_config['warm_start_file']
+            warm_start = warmstart_file
 
         try:
             sol, cost = opti.solve_with_warm_start_file(hybrid_system, current_config, warm_start)

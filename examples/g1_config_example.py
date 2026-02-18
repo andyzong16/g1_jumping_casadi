@@ -2,6 +2,7 @@ import os
 import numpy as np
 import logging
 import argparse
+from datetime import datetime
 from src.g1_robot import G1Robot
 from src.optimizer import TrajectoryOptimizer
 from src.trajectory_manager import TrajectoryManager
@@ -45,11 +46,12 @@ def main():
     config_dir = os.path.dirname(config_path)
     config_folder = os.path.basename(config_dir) if config_dir and config_dir != "configs" else None
 
-    # Build the results directory path
+    # Build the results directory path with timestamp to avoid overwriting
+    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     if config_folder:
-        results_dir = f"results/{config_folder}/"
+        results_dir = f"results/{config_folder}/{timestamp}_{config_name}/"
     else:
-        results_dir = "results/"
+        results_dir = f"results/{timestamp}_{config_name}/"
     os.makedirs(results_dir, exist_ok=True)
     
     # Use G1Robot instead of base Robot class

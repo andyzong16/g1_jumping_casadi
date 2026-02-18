@@ -119,7 +119,9 @@ domains:
         desired_ori: [0.0, 0.0, 0.0]  # Roll and yaw angles
         axes: [0, 1, 2]  # Constrain roll and yaw (0=roll, 1=pitch, 2=yaw)
 
-      # Virtual constraint for joint-level trajectory tracking
+      # --------------------------------- #
+      # ------ Virtual Constraints ------ #
+      # --------------------------------- #
       - name: "mixed_virtual_constraint"
         type: "mixed_virtual_constraint"
         stance_foot_frame: "right_ankle_roll_link"
@@ -129,25 +131,26 @@ domains:
             axes: [0, 1, 2]
           - type: "ee_ori"
             frame: "pelvis_link"
-#            axes: [0, 1,2]
           - type: "ee_pos"
             frame: "left_ankle_roll_link"
             axes: [0, 1,2]
           - type: "ee_ori"
             frame: "left_ankle_roll_link"
-#            axes: [0, 1,2]
           - type: "ee_pos"
             frame: "right_ankle_roll_link"
             axes: [ 0, 1, 2 ]
           - type: "ee_ori"
             frame: "right_ankle_roll_link"
-#            axes: [ 0, 1, 2 ]
           - type: "ee_pos"
             frame: "right_wrist_yaw_link"
             axes: [ 0, 1, 2 ]
           - type: "ee_pos"
             frame: "left_wrist_yaw_link"
             axes: [ 0, 1, 2 ]
+          - type: "ee_ori"
+            frame: "right_wrist_yaw_link"
+          - type: "ee_ori"
+            frame: "left_wrist_yaw_link"
           - type: "joint"
             joint_names: ["waist_yaw_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
                           "left_elbow_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
