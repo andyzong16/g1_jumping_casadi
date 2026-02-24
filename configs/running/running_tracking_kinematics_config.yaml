@@ -76,6 +76,9 @@ domains:
         desired_ori: [0.0, 0.0]  # Roll and yaw angles
         axes: [0, 2]  # Constrain roll and yaw (0=roll, 1=pitch, 2=yaw)
 
+##
+# Heuristic Constraints
+##
       - name: "swing_y"
         type: "frame_distance"
         active_nodes: "all"
@@ -96,7 +99,7 @@ domains:
         axes: [ 1 ]  # Only constrain x-axis (forward direction)
         lb: [ 0.23 ]  # Minimum step length (meters) - REQUIRED
         ub: [ 0.26 ]
-
+##
       - name: "right_foot_ground_orientation"
         type: "frame_orientation"
         enabled: true
@@ -124,6 +127,9 @@ domains:
         ub: [2.0]
         axes: [2]
 
+##
+# Heuristic Constraints
+##
       # ------------------------------- #
       # ----- Pelvis Orientation ------ #
       # ------------------------------- #
@@ -308,6 +314,9 @@ domains:
         lower_bound: [1.0764] #[1.196] #[1.0764] #[1.16] #[1.044]
         upper_bound: [1.0764] #[1.196] #[1.0764] #[1.16] #[1.044]
 
+##
+# Heuristic Constraints
+##
       - name: "swing_y"
         type: "frame_distance"
         active_nodes: "all"
@@ -327,6 +336,7 @@ domains:
         ub: [0.0]
         axes: [1]
 
+##
       - name: "swing_foot_above_ground"
         type: "frame_position"
         enabled: true
@@ -460,7 +470,7 @@ edges:
     from_domain: "flight_phase"
     to_domain: "single_support"  # Self-transition for now
     type: "impact"
-    enabled: true
+    enabled: true #false #true
     relaxation: 0.001
     use_velocity: true #false # TODO: Try to get this to true
   - name: "take_off"
