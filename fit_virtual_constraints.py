@@ -1,20 +1,16 @@
 #!/usr/bin/env python3
 """Fit Bezier curves to trajectory data and add virtual constraint coefficients to solution.
 
-This script takes a solution YAML (with trajectory data) and a config YAML (with virtual
-constraint specifications), fits Bezier polynomials to the specified joints/frames, and
-outputs the bezier coefficients as if they were computed in the optimization.
-
-Supports both single file mode and gait library mode (batch processing).
+This script takes a config YAML path, auto-discovers the newest timestamped results
+directory, finds all solution YAML files within it, fits Bezier polynomials to the
+specified joints/frames, and outputs the bezier coefficients.
 
 Usage:
-    # Single file mode
-    python fit_virtual_constraints.py --solution <solution.yaml> --config <config.yaml>
+    # Auto-discover newest run from config path (processes all solutions in folder)
+    python fit_virtual_constraints.py --config configs/walking/forward_walking_config.yaml
 
-    # Gait library mode (process all solutions in a directory)
-    python fit_virtual_constraints.py --gait-lib-dir <directory> --config <config.yaml>
-
-    # Use --in-place to overwrite original files instead of creating _fitted.yaml
+    # Use a specific timestamped run folder
+    python fit_virtual_constraints.py --config configs/walking/forward_walking_config.yaml --run 2026-02-18_14-30-00_forward_walking_config
 """
 
 import os
@@ -28,6 +24,53 @@ from src.utils.math import matrix_to_rpy_numeric
 
 from src.g1_robot import G1Robot
 from virtual_constraint_plotter import plot_virtual_constraints
+
+
+def find_results_dir(config_path, run=None):
+    """Find the results directory for a given config path.
+
+    Derives the results folder from the config path structure, matching the
+    convention used by g1_config_example.py. If no run is specified, returns
+    the newest timestamped subdirectory.
+
+    Args:
+        config_path: Path to the config YAML file.
+        run: Optional specific timestamped run folder name.
+
+    Returns:
+        Path to the results directory.
+
+    Raises:
+        FileNotFoundError: If no results directory or runs are found.
+    """
+    config_dir = os.path.dirname(config_path)
+    config_folder = os.path.basename(config_dir) if config_dir and config_dir != "configs" else None
+
+    if config_folder:
+        base_results_dir = os.path.join("results", config_folder)
+    else:
+        base_results_dir = "results"
+
+    if not os.path.isdir(base_results_dir):
+        raise FileNotFoundError(f"Results directory not found: {base_results_dir}")
+
+    if run:
+        run_dir = os.path.join(base_results_dir, run)
+        if not os.path.isdir(run_dir):
+            raise FileNotFoundError(f"Specified run directory not found: {run_dir}")
+        return run_dir
+
+    # List subdirectories and sort lexicographically (timestamp prefix ensures newest is last)
+    subdirs = [
+        d for d in os.listdir(base_results_dir)
+        if os.path.isdir(os.path.join(base_results_dir, d))
+    ]
+    if not subdirs:
+        raise FileNotFoundError(f"No run directories found in: {base_results_dir}")
+
+    subdirs.sort()
+    newest = subdirs[-1]
+    return os.path.join(base_results_dir, newest)
 
 
 def load_yaml(filepath):
@@ -150,9 +193,12 @@ def extract_frame_trajectory(solution_domain, robot, frame_name, trajectory_type
             value = robot.data.oMf[frame_id].translation[axis]
         elif trajectory_type == "ori":
             rotation_matrix = robot.data.oMf[frame_id].rotation
-            rpy = pin.rpy.matrixToRpy(rotation_matrix)
-            # rpy = matrix_to_rpy_numeric(rotation_matrix)
-            value = rpy[axis]
+            quat = pin.Quaternion(rotation_matrix)
+            # coeffs() returns [x, y, z, w]
+            if axis == 0:
+                value = quat.coeffs()[3]
+            else:
+                value = quat.coeffs()[axis - 1]
         else:
             raise ValueError(f"Unknown trajectory type: {trajectory_type}")
 
@@ -236,12 +282,12 @@ def extract_frame_velocity_trajectory(solution_domain, robot, frame_name, trajec
 
         if trajectory_type == "pos":
             frame_vel = pin.getFrameVelocity(
-                robot.model, robot.data, frame_id, pin.LOCAL_WORLD_ALIGNED
+                robot.model, robot.data, frame_id, pin.LOCAL_WORLD_ALIGNED #pin.WORLD #LOCAL_WORLD_ALIGNED
             )
             value = frame_vel.linear[axis]
         elif trajectory_type == "ori":
             frame_vel = pin.getFrameVelocity(
-                robot.model, robot.data, frame_id, pin.LOCAL
+                robot.model, robot.data, frame_id, pin.WORLD #pin.LOCAL
             )
             value = frame_vel.angular[axis]
         else:
@@ -449,7 +495,9 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
                 elif spec_type in ['ee_pos', 'ee_ori']:
                     # Fit Bezier curves to end effector trajectories
                     frame = spec.get('frame')
-                    axes = spec.get('axes', [0, 1, 2])
+                    # Orientation uses 4 quaternion components, position uses 3 axes
+                    default_axes = [0, 1, 2, 3] if spec_type == "ee_ori" else [0, 1, 2]
+                    axes = spec.get('axes', default_axes)
 
                     if frame not in bezier_coeffs_dict["frames"]:
                         bezier_coeffs_dict["frames"][frame] = {}
@@ -459,6 +507,7 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
                     trajectory_type = "pos" if spec_type == "ee_pos" else "ori"
                     type_suffix = trajectory_type
                     axis_names = {0: "x", 1: "y", 2: "z"}
+                    quat_axis_names = {0: "w", 1: "x", 2: "y", 3: "z"}
 
                     for axis in axes:
                         # Extract position trajectory
@@ -468,26 +517,49 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
 
                         # Transform position trajectories into reference frame
                         if spec_type == "ee_pos" and reference_frame_type == 'body':
+                            # TODO: Consider only offsetting x-y and keeping z relative to the ground, not the ankle link
+                            #   This makes it difficult for multi-height terrain, but you can always set the height in th RL, tbd.
                             trajectory = trajectory - ref_frame_pos[axis]
 
                         # Fit Bezier curve for position
                         coeffs = fit_bezier_curve(trajectory, degree=bezier_degree)
 
                         # Store position coefficients
-                        axis_name = f"{type_suffix}_{axis_names[axis]}"
-                        bezier_coeffs_dict["frames"][frame][axis_name] = coeffs.tolist()
+                        if "ee_ori" in spec_type:
+                            quat_axis_name = f"{type_suffix}_{quat_axis_names[axis]}"
+                            bezier_coeffs_dict["frames"][frame][quat_axis_name] = coeffs.tolist()
+                            print(f"    Fitted {frame} {quat_axis_name} (ori)")
+                        else:
+                            axis_name = f"{type_suffix}_{axis_names[axis]}"
+                            bezier_coeffs_dict["frames"][frame][axis_name] = coeffs.tolist()
+                            print(f"    Fitted {frame} {axis_name} (pos)")
+
+                        # For orientation, angular velocity is 3D (no w component)
+                        # For position, velocity matches all 3 axes
+                        if spec_type == "ee_ori" and quat_axis_names[axis] == 'w':
+                            # Skip velocity fitting for quaternion w component
+                            continue
 
                         # Extract velocity trajectory
+                        vel_axis = axis
+                        if "ee_ori" in spec_type:
+                            vel_axis -= 1
                         vel_trajectory = extract_frame_velocity_trajectory(
-                            solution_domain, robot, frame, trajectory_type, axis
+                            solution_domain, robot, frame, trajectory_type, vel_axis
                         )
 
                         # Fit Bezier curve for velocity
                         vel_coeffs = fit_bezier_curve(vel_trajectory, degree=bezier_degree)
 
                         # Store velocity coefficients
-                        bezier_coeffs_dict["frame_vels"][frame][axis_name] = vel_coeffs.tolist()
-                        print(f"    Fitted {frame} {axis_name} (pos + vel)")
+                        if "ee_ori" in spec_type:
+                            quat_axis_name = f"{type_suffix}_{quat_axis_names[axis]}"
+                            bezier_coeffs_dict["frame_vels"][frame][quat_axis_name] = vel_coeffs.tolist()
+                            print(f"    Fitted {frame} {quat_axis_name} (vel)")
+                        else:
+                            axis_name = f"{type_suffix}_{axis_names[vel_axis]}"
+                            bezier_coeffs_dict["frame_vels"][frame][axis_name] = vel_coeffs.tolist()
+                            print(f"    Fitted {frame} {axis_name} (vel)")
 
                 elif spec_type == 'com_pos':
                     # Fit Bezier curves to CoM trajectory
@@ -533,8 +605,15 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
             if 'spline_order' not in solution[domain_name]:
                 solution[domain_name]['spline_order'] = bezier_degree
 
-            if 'constraint_specs' not in solution[domain_name]:
-                solution[domain_name]['constraint_specs'] = constraint_specs
+            # Always update constraint_specs to reflect actual axes used for fitting
+            updated_specs = []
+            for spec in constraint_specs:
+                updated_spec = spec.copy()
+                if spec.get('type') == 'ee_ori':
+                    # Quaternion orientation uses 4 components
+                    updated_spec['axes'] = [0, 1, 2, 3]
+                updated_specs.append(updated_spec)
+            solution[domain_name]['constraint_specs'] = updated_specs
 
             # Add reference frame metadata to match optimizer output
             if 'ref_frame' not in solution[domain_name]:
@@ -546,9 +625,8 @@ def fit_virtual_constraints(solution_path, config_path, output_path=None, plot=F
 
     # Save output
     if output_path is None:
-        # Default: add _fitted suffix before extension
-        solution_path_obj = Path(solution_path)
-        output_path = solution_path_obj.parent / f"{solution_path_obj.stem}_fitted.yaml"
+        # Default: overwrite the original solution file
+        output_path = solution_path
 
     print(f"\nSaving fitted solution to {output_path}")
     save_yaml(solution, output_path)
@@ -641,36 +719,17 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Fit virtual constraints to a single solution
-  python fit_virtual_constraints.py --solution results/solution.yaml --config configs/config.yaml
-
-  # Fit and overwrite the original file
-  python fit_virtual_constraints.py --solution results/solution.yaml --config configs/config.yaml --in-place
-
-  # Fit all solutions in a gait library directory
-  python fit_virtual_constraints.py --gait-lib-dir results/gait_lib/walking/ --config configs/walking/forward_walking_config.yaml
-
-  # Fit gait library and overwrite original files
-  python fit_virtual_constraints.py --gait-lib-dir results/gait_lib/walking/ --config configs/walking/forward_walking_config.yaml --in-place
+  # Auto-discover newest run and fit all solutions
+  python fit_virtual_constraints.py --config configs/walking/forward_walking_config.yaml
 
   # Fit and plot results
-  python fit_virtual_constraints.py --solution results/solution.yaml --config configs/config.yaml --plot
+  python fit_virtual_constraints.py --config configs/walking/forward_walking_config.yaml --plot
+
+  # Use a specific timestamped run
+  python fit_virtual_constraints.py --config configs/walking/forward_walking_config.yaml --run 2026-02-18_14-30-00_forward_walking_config
         """
     )
 
-    # Single file mode
-    parser.add_argument(
-        '--solution',
-        help='Path to solution YAML file (single file mode)'
-    )
-
-    # Gait library mode
-    parser.add_argument(
-        '--gait-lib-dir',
-        help='Path to gait library directory containing solution files (processes all *_solution_*.yaml files)'
-    )
-
-    # Shared arguments
     parser.add_argument(
         '--config',
         required=True,
@@ -678,14 +737,8 @@ Examples:
     )
 
     parser.add_argument(
-        '--output', '-o',
-        help='Output path for fitted solution (single file mode only, default: <solution>_fitted.yaml)'
-    )
-
-    parser.add_argument(
-        '--in-place',
-        action='store_true',
-        help='Overwrite original solution file(s) instead of creating _fitted.yaml files'
+        '--run',
+        help='Specific timestamped run folder name (default: newest run)'
     )
 
     parser.add_argument(
@@ -696,35 +749,46 @@ Examples:
 
     args = parser.parse_args()
 
-    # Validate arguments
-    if args.gait_lib_dir and args.solution:
-        parser.error("Cannot specify both --solution and --gait-lib-dir")
-    if not args.gait_lib_dir and not args.solution:
-        parser.error("Must specify either --solution or --gait-lib-dir")
-    if args.gait_lib_dir and args.output:
-        parser.error("--output cannot be used with --gait-lib-dir (use --in-place to overwrite)")
+    # Find the results directory from the config path
+    results_dir = find_results_dir(args.config, run=args.run)
+    print(f"Using results directory: {results_dir}")
 
-    if args.gait_lib_dir:
-        # Gait library mode
-        fit_gait_library(
-            args.gait_lib_dir,
-            args.config,
-            in_place=args.in_place,
-            plot=args.plot
-        )
-    else:
-        # Single file mode
-        if args.in_place:
-            output_path = args.solution
-        else:
-            output_path = args.output
+    # Find all solution YAML files (exclude _fitted and _nlp_export files)
+    all_yamls = sorted(glob.glob(os.path.join(results_dir, '*solution*.yaml')))
+    solution_files = [
+        f for f in all_yamls
+        if '_fitted' not in f and '_nlp_export' not in f
+    ]
+
+    if not solution_files:
+        print(f"No solution files found in {results_dir}")
+        return
+
+    print(f"Found {len(solution_files)} solution file(s) to process")
+    print(f"Using config: {args.config}")
+
+    # Create plots subfolder if plotting
+    plots_dir = None
+    if args.plot:
+        plots_dir = os.path.join(results_dir, 'plots')
+        os.makedirs(plots_dir, exist_ok=True)
+        print(f"Plots will be saved to: {plots_dir}")
+
+    for i, solution_file in enumerate(solution_files):
+        print(f"\n{'='*60}")
+        print(f"[{i+1}/{len(solution_files)}] Processing: {os.path.basename(solution_file)}")
+        print('='*60)
 
         fit_virtual_constraints(
-            args.solution,
+            solution_file,
             args.config,
-            output_path=output_path,
-            plot=args.plot
+            plot=args.plot,
+            plot_output_dir=plots_dir
         )
+
+    print(f"\n{'='*60}")
+    print(f"Fitting complete! Processed {len(solution_files)} file(s).")
+    print('='*60)
 
 
 if __name__ == "__main__":
