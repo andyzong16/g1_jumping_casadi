@@ -3,18 +3,22 @@ domains:
   - name: "double_support"
     num_nodes: 3 #5
     force_dof: 6
-    contact_frames: ["right_foot_middle","left_foot_middle"]
+    contact_frames: ["right_ankle_roll_link","left_ankle_roll_link"]
     reference:
-      initial_guess: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
+      initial_guess: [
+        0.0, 0.0, 0.76, 1, 0, 0, 0,
+        -0.1, 0, 0, 0.3, -0.2, 0,
+        -0.1, 0, 0, 0.3, -0.2, 0,
+        0, 0, 0,
+        0.15, 0.7, -0.45, 1.2, 0, 0, 0,
+        0.15, -0.7, 0.45, 1.2, 0, 0, 0
+      ]
+      configuration: [0.0, 0.0, 0.76, 1, 0, 0, 0,
                     -0.1, 0, 0, 0.3, -0.2, 0,
-                    0,
-                    0.15, 0.7, -0.45, 1.2,
-                    0.15, -0.7, 0.45, 1.2]
-      configuration: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
                     -0.1, 0, 0, 0.3, -0.2, 0,
-                    0,
-                    0.15, 0.7, -0.45, 1.2,
-                    0.15, -0.7, 0.45, 1.2]
+                    0, 0, 0,
+                    0.15, 0.7, -0.45, 1.2, 0, 0, 0,
+                    0.15, -0.7, 0.45, 1.2, 0, 0, 0]
       #configuration cost reference
 
     # Constraints to include
@@ -24,7 +28,7 @@ domains:
         active_nodes: "all"
         enabled: true
         relaxation: 0.001
-        frame: "right_foot_middle"
+        frame: "right_ankle_roll_link"
         desired_pos: [0.0, 0.0, 0.0]
         desired_ori: [0.0, 0.0, 0.0]  # Roll and yaw angles
         axes: [0, 1, 2]  # Constrain roll and yaw (0=roll, 1=pitch, 2=yaw)
@@ -34,7 +38,7 @@ domains:
         active_nodes: "all"
         enabled: true
         relaxation: 0.001
-        frame: "left_foot_middle"
+        frame: "left_ankle_roll_link"
         desired_pos: [ 0.0, 0.26, 0.0 ]
         desired_ori: [ 0.0,   0.0, 0.0 ]  # Roll and yaw angles
         axes: [ 0, 1, 2 ]  # Constrain roll and yaw (0=roll, 1=pitch, 2=yaw)
@@ -113,7 +117,7 @@ domains:
         type: "contact_force_limit"
         active_nodes: "all"
         enabled: true
-        contact_frame: "right_foot_middle"
+        contact_frame: "right_ankle_roll_link"
         lower: [-200, -200, 0.0, -10, -10, -10]
         upper: [200, 200, 1000, 10, 10, 10]
 
@@ -121,7 +125,7 @@ domains:
         type: "contact_force_limit"
         active_nodes: "all"
         enabled: true
-        contact_frame: "left_foot_middle"
+        contact_frame: "left_ankle_roll_link"
         lower: [-200, -200, 0.0, -10, -10, -10]
         upper: [200, 200, 2000, 10, 10, 10]
 
@@ -129,7 +133,7 @@ domains:
         type: "frame_orientation"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
         lb: [-0.01,-0.05,0.01]  # Lower bound for yaw (radians)
         ub: [0.01,0.05,0.01]  # Upper bound for yaw (radians) - creates equality constraint
@@ -156,7 +160,7 @@ domains:
         type: "frame_rate"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [0, 1,2,3,4,5]
         lb: [-0.01 , -0.01, -0.01, -0.01, -0.01, -0.01]
         ub: [0.01, 0.01,0.01, 0.01, 0.01, 0.01]
@@ -168,7 +172,7 @@ domains:
           - type: "com_pos"
             axes: [0, 1, 2]
           - type: "ee_ori"
-            frame: "pelvis_link"
+            frame: "pelvis"
             axes: [0, 1, 2]
           - type: "ee_pos"
             frame: "left_ankle_roll_link"

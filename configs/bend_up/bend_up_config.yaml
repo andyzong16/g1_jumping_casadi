@@ -12,17 +12,18 @@ domains:
     contact_bodies: ["right_ankle_roll_link", "left_ankle_roll_link"]  # Only used in the export, not in the traj_opt
 
     reference:
-      initial_guess: [0.0,0.118,0.76,1,0,0,0,
+      initial_guess: [0.0, 0.118, 0.76, 1, 0, 0, 0,
                     -0.1, 0, 0, 0.3, -0.2, 0,
                     -0.1, 0, 0, 0.3, -0.2, 0,
-                    0,
-                    0.1, 0.27, 0, 1.2,
-                    0.1, -0.27, 0, 1.2]
-      configuration: [0.0,0.118,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
+                    0, 0, 0,
+                    0.1, 0.27, 0, 1.2, 0, 0, 0,
+                    0.1, -0.27, 0, 1.2, 0, 0, 0]
+      configuration: [0.0, 0.118, 0.76, 1, 0, 0, 0,
                     -0.1, 0, 0, 0.3, -0.2, 0,
-                    0,
-                    0.1, 0.27, 0, 1.2,
-                    0.1, -0.27, 0, 1.2]
+                    -0.1, 0, 0, 0.3, -0.2, 0,
+                    0, 0, 0,
+                    0.1, 0.27, 0, 1.2, 0, 0, 0,
+                    0.1, -0.27, 0, 1.2, 0, 0, 0]
       #configuration cost reference
 
     # Constraints to include
@@ -81,7 +82,7 @@ domains:
       - name: "pelvis_orientation_start"
         type: "frame_orientation"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         active_nodes: [0]
         axes: [0, 2]
         lb: [0, 0]
@@ -91,7 +92,7 @@ domains:
         type: "frame_rate"
         active_nodes: "all"
         enabled: false
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [0, 1, 2, 3, 4, 5]
         lb: [-0.5, -0.5, -0.5, -1.2, -1.6, -1.0]
         ub: [ 0.5,  0.5,  0.5,  1.2,  1.6,  1.0]
@@ -100,7 +101,7 @@ domains:
         type: "frame_rate"
         active_nodes: [13, 14]
         enabled: true #false    # Only enable on run 2
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [ 0, 1, 2, 3, 4, 5 ]
         lb: [ 0 , 0, 0, 0, 0, 0 ]
         ub: [ 0, 0, 0, 0, 0, 0 ]
@@ -109,7 +110,7 @@ domains:
         type: "frame_rate"
         active_nodes: [ 0 ]
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [ 0, 1, 2, 3, 4, 5 ]
         lb: [ 0 , 0, 0, 0, 0, 0 ]
         ub: [ 0, 0, 0, 0, 0, 0 ]
@@ -157,10 +158,10 @@ domains:
 ##          - type: "com_pos"
 ##            axes: [0, 1,2]
 #          - type: "ee_pos"
-#            frame: "pelvis_link"
+#            frame: "pelvis"
 #            axes: [0, 1, 2]
 #          - type: "ee_ori"
-#            frame: "pelvis_link"
+#            frame: "pelvis"
 #            axes: [0, 1,2]
 #          - type: "ee_pos"
 #            frame: "left_ankle_roll_link"
@@ -277,7 +278,7 @@ domains:
         type: "frame_orientation"
         active_nodes: [0, 1]
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [1]
         lb: [1.4,]
         ub: [1.4]
@@ -327,7 +328,7 @@ domains:
       - name: "cost_of_transport"
         type: "cost_of_transport"
         weight: 0.001
-        movement_frame: "pelvis_link"
+        movement_frame: "pelvis"
         local_movement_dir: "x"
         active_nodes: "all"
         enabled: false # disabling helps with convergence

@@ -7,21 +7,22 @@ domains:
   - name: "double_support"
     num_nodes: 10
     force_dof: 6
-    contact_frames: ["right_foot_middle", "left_foot_middle"]
+    contact_frames: ["right_ankle_roll_link", "left_ankle_roll_link"]
     contact_bodies: ["right_ankle_roll_link", "left_ankle_roll_link"]  # Only used in the export, not in the traj_opt
 
     reference:
-      initial_guess: [0.0,0.118,0.76,1,0,0,0,
+      initial_guess: [0.0, 0.118, 0.76, 1, 0, 0, 0,
                     -0.1, 0, 0, 0.3, -0.2, 0,
                     -0.1, 0, 0, 0.3, -0.2, 0,
-                    0,
-                    0.1, 0.27, 0, 1.2,
-                    0.1, -0.27, 0, 1.2]
-      configuration: [0.0,0.118,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
+                    0, 0, 0,
+                    0.1, 0.27, 0, 1.2, 0, 0, 0,
+                    0.1, -0.27, 0, 1.2, 0, 0, 0]
+      configuration: [0.0, 0.118, 0.76, 1, 0, 0, 0,
                     -0.1, 0, 0, 0.3, -0.2, 0,
-                    0,
-                    0.1, 0.27, 0, 1.2,
-                    0.1, -0.27, 0, 1.2]
+                    -0.1, 0, 0, 0.3, -0.2, 0,
+                    0, 0, 0,
+                    0.1, 0.27, 0, 1.2, 0, 0, 0,
+                    0.1, -0.27, 0, 1.2, 0, 0, 0]
       #configuration cost reference
 
     # Constraints to include
@@ -67,7 +68,7 @@ domains:
         type: "frame_rate"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [0, 1, 2, 3, 4, 5]
         lb: [-0.5 , -0.5, -0.5, -0.2, -0.6, -0.3]
         ub: [0.5, 0.5, 0.5, 0.2, 0.6, 0.3]
@@ -99,7 +100,7 @@ domains:
         active_nodes: "all"
         enabled: true
         relaxation: 0.005
-        frame: "right_foot_middle"
+        frame: "right_ankle_roll_link"
         desired_pos: [0.0, 0.0, 0.0]
         desired_ori: [0.0, 0.0, 0.0]  # Roll and yaw angles
         axes: [0, 1, 2]  # Constrain roll and yaw (0=roll, 1=pitch, 2=yaw)
@@ -109,7 +110,7 @@ domains:
         active_nodes: "all"
         enabled: true
         relaxation: 0.005
-        frame: "left_foot_middle"
+        frame: "left_ankle_roll_link"
         desired_pos: [0.0, 0.26, 0.0]
         desired_ori: [0.0, 0.0, 0.0]  # Roll and yaw angles
         axes: [0, 1, 2]  # Constrain roll and yaw (0=roll, 1=pitch, 2=yaw)
@@ -122,7 +123,7 @@ domains:
 #          - type: "com_pos"
 #            axes: [0, 1,2]
 #          - type: "ee_ori"
-#            frame: "pelvis_link"
+#            frame: "pelvis"
 #            axes: [0, 1,2]
 #          - type: "ee_pos"
 #            frame: "left_ankle_roll_link"
@@ -166,24 +167,24 @@ domains:
 #        type: "frame_orientation"
 #        active_nodes: "all"
 #        enabled: true
-#        frame: "pelvis_link"
+#        frame: "pelvis"
 #        axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
 #        lb: [-0.08,-0.1,-0.05]  # Lower bound for yaw (radians)
 #        ub: [0.08,0.1,0.05]  # Upper bound for yaw (radians) - creates equality constraint
 
-      - name: "right_foot_middle_contact_force"
+      - name: "right_ankle_roll_link_contact_force"
         type: "contact_force_limit"
         active_nodes: "all"
         enabled: true
-        contact_frame: "right_foot_middle"
+        contact_frame: "right_ankle_roll_link"
         lower: [-100, -100, 0.0, -80, -100, -40]
         upper: [100, 100, 1000, 80, 100, 40]
 
-      - name: "left_foot_middle_contact_force"
+      - name: "left_ankle_roll_link_contact_force"
         type: "contact_force_limit"
         active_nodes: "all"
         enabled: true
-        contact_frame: "left_foot_middle"
+        contact_frame: "left_ankle_roll_link"
         lower: [-100, -100, 0.0, -80, -100, -40]
         upper: [100, 100, 1000, 80, 100, 40]
 
@@ -287,7 +288,7 @@ domains:
       - name: "cost_of_transport"
         type: "cost_of_transport"
         weight: 0.001
-        movement_frame: "pelvis_link"
+        movement_frame: "pelvis"
         local_movement_dir: "x"
         active_nodes: "all"
         enabled: false # disabling helps with convergence

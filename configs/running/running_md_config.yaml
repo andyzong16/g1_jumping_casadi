@@ -128,7 +128,7 @@ domains:
         type: "frame_orientation"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [ 0,1,2 ]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
         lb: [ -0.08,-0.05,-0.05 ]  # Lower bound for yaw (radians)
         ub: [ 0.08,0.05,0.05 ]  # Upper bound for yaw (radians) - creates equality constraint
@@ -231,7 +231,7 @@ domains:
         type: "frame_rate"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [0]
         lb: [0.1]
         ub: [3.5]
@@ -285,7 +285,7 @@ domains:
         type: "frame_rate"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [3,4,5]
         lb: [-0.5, -0.5, -0.3]
         ub: [0.5, 0.5, 0.3]
@@ -318,7 +318,7 @@ domains:
 #          - type: "com_pos"
 #            axes: [0, 1,2]
 #          - type: "ee_ori"
-#            frame: "pelvis_link"
+#            frame: "pelvis"
 #            axes: [0, 1,2]
 #          - type: "ee_pos"
 #            frame: "left_ankle_roll_link"
@@ -373,7 +373,7 @@ domains:
 #      - name: "cost_of_transport"
 #        type: "cost_of_transport"
 #        weight: 0.001
-#        movement_frame: "pelvis_link"
+#        movement_frame: "pelvis"
 #        local_movement_dir: "x"
 #        active_nodes: "all"
 #        enabled: true
@@ -513,7 +513,7 @@ domains:
         type: "frame_rate"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [0]
         lb: [0.1]
         ub: [3.5]
@@ -592,7 +592,7 @@ domains:
         type: "frame_rate"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [3,4,5]
         lb: [-0.5, -0.5, -0.3]
         ub: [0.5, 0.5, 0.3]
@@ -881,7 +881,7 @@ domains:
         type: "frame_orientation"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
         lb: [-0.08,-0.05,-0.05]  # Lower bound for yaw (radians)
         ub: [0.08,0.05,0.05]  # Upper bound for yaw (radians) - creates equality constraint
@@ -894,7 +894,7 @@ domains:
         type: "frame_rate"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [ 0, ]
         lb: [ 0.1 ]
         ub: [ 3.5 ]
@@ -921,7 +921,7 @@ domains:
         type: "frame_rate"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [3,4,5]
         lb: [-0.5, -0.5, -0.3]
         ub: [0.5, 0.5, 0.3]
@@ -937,7 +937,7 @@ domains:
 #          - type: "com_pos"
 #            axes: [0, 1, 2]
 #          - type: "ee_ori"
-#            frame: "pelvis_link"
+#            frame: "pelvis"
 #            axes: [0, 1, 2]
 #          - type: "ee_pos"
 #            frame: "left_ankle_roll_link"
@@ -969,7 +969,7 @@ domains:
         type: "average_velocity"
         active_nodes: "last"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [0]  # x-axis only (forward direction)
         lb: [3.0]  # minimum 1.0 m/s
         ub: [3.0]  # maximum 2.5 m/s
@@ -996,7 +996,7 @@ domains:
 #      - name: "cost_of_transport"
 #        type: "cost_of_transport"
 #        weight: 0.001
-#        movement_frame: "pelvis_link"
+#        movement_frame: "pelvis"
 #        local_movement_dir: "x"
 #        active_nodes: "all"
 #        enabled: true

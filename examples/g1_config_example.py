@@ -1,8 +1,12 @@
 import os
+import sys
 import numpy as np
 import logging
 import argparse
 from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from src.g1_robot import G1Robot
 from src.optimizer import TrajectoryOptimizer
 from src.trajectory_manager import TrajectoryManager
@@ -20,24 +24,27 @@ def verify_solution(sol):
 def main():
     """Example using config file to create hybrid system."""
     
+    # Get the repository root directory
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    
     # Parse command line arguments
     parser = argparse.ArgumentParser(
         description='G1 Robot Trajectory Optimization'
     )
     parser.add_argument(
         '--config', '-c',
-        default="configs/single_support_config.yaml",
+        default="configs/standing_running_config.yaml",
         help='Path to configuration file '
              '(default: configs/single_support_config.yaml)'
     )
     args = parser.parse_args()
     
     # Setup robot
-    repo_root = os.environ.get("AMBER_TRAJ_OPT")
-    urdf_path = repo_root + "/rsc/g1/g1_21j.urdf"
-    mesh_dir = repo_root + "/rsc/g1"
+    urdf_path = "/home/nzong8/traj_opt/unitree_ros/robots/g1_description/g1_29dof_rev_1_0.urdf"
+    mesh_dir = "/home/nzong8/traj_opt/unitree_ros/robots/g1_description/"
 
-    config_path = args.config
+    # Make config path relative to repo root
+    config_path = os.path.join(repo_root, args.config)
 
     # Extract config name from config path for use in filenames
     config_name = os.path.splitext(os.path.basename(config_path))[0]
@@ -49,9 +56,9 @@ def main():
     # Build the results directory path with timestamp to avoid overwriting
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     if config_folder:
-        results_dir = f"results/{config_folder}/{timestamp}_{config_name}/"
+        results_dir = os.path.join(repo_root, f"examples/results/{config_folder}/{timestamp}_{config_name}/")
     else:
-        results_dir = f"results/{timestamp}_{config_name}/"
+        results_dir = os.path.join(repo_root, f"examples/results/{timestamp}_{config_name}/")
     os.makedirs(results_dir, exist_ok=True)
     
     # Use G1Robot instead of base Robot class
@@ -61,8 +68,6 @@ def main():
     q0 = pin.neutral(g1.model)
     q0[2] += 0.78686375
     g1.display_configuration(q0)
-
-
 
     # Get relabel matrix from G1Robot
     R = g1.get_relabel_matrix()
@@ -78,7 +83,7 @@ def main():
     desired_ori_rpy = pin.rpy.matrixToRpy(desired_ori)
     print("desired_ori_rpy: ", desired_ori_rpy)
 
-    frame_id = g1.get_frame_id("right_heel")
+    frame_id = g1.get_frame_id("right_ankle_roll_link")
     pin.forwardKinematics(g1.model, g1.data, q0)
     pin.framesForwardKinematics(g1.model, g1.data, q0)
     desired_pos = g1.data.oMf[frame_id].translation
@@ -244,15 +249,14 @@ def main():
         g1.display_configuration(combined_trajectory[:g1.nq, 0])
 
     # Plot the trajectories
-    save_path = repo_root + "/" + results_dir + config_name + "_"
-    traj_manager.plot_from_yaml(repo_root + "/" + yaml_solution_path, hybrid_system_list[0].domain_sequence, save_path)
+    save_path = results_dir + config_name + "_"
+    traj_manager.plot_from_yaml(yaml_solution_path, hybrid_system_list[0].domain_sequence, save_path)
 
     # Display the combined trajectory
     print("\nDisplaying combined trajectory for all domains...")
     g1.display_trajectory(combined_trajectory, combined_dt)
 
     # TODO: Save a video of the trajectory display
-
 
 if __name__ == "__main__":
     main() 

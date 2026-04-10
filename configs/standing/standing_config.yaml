@@ -6,19 +6,21 @@ domains:
   - name: "double_support"
     num_nodes: 5 #5
     force_dof: 6
-    contact_frames: ["right_foot_middle", "left_foot_middle"]
+    contact_frames: ["right_ankle_roll_link", "left_ankle_roll_link"]
     contact_bodies: [ "right_ankle_roll_link", "left_ankle_roll_link" ]  # Only used in the export, not in the traj_opt
     reference:
-      initial_guess: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
+      initial_guess: [0.0, 0.0, 0.76, 1, 0, 0, 0,
                     -0.1, 0, 0, 0.3, -0.2, 0,
-                    0,
-                    0.15, 0.7, -0.45, 1.2,
-                    0.15, -0.7, 0.45, 1.2]
-      configuration: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0,
                     -0.1, 0, 0, 0.3, -0.2, 0,
-                    0,
-                    0.15, 0.7, -0.45, 1.2,
-                    0.15, -0.7, 0.45, 1.2]
+                    0, 0, 0,
+                    0.15, 0.7, -0.45, 1.2, 0, 0, 0,
+                    0.15, -0.7, 0.45, 1.2, 0, 0, 0]
+      configuration: [0.0, 0.0, 0.76, 1, 0, 0, 0,
+                    -0.1, 0, 0, 0.3, -0.2, 0,
+                    -0.1, 0, 0, 0.3, -0.2, 0,
+                    0, 0, 0,
+                    0.15, 0.7, -0.45, 1.2, 0, 0, 0,
+                    0.15, -0.7, 0.45, 1.2, 0, 0, 0]
       #configuration cost reference
 
     # Constraints to include
@@ -132,7 +134,7 @@ domains:
         type: "frame_orientation"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
         lb: [-0.01,-0.05,0.01]  # Lower bound for yaw (radians)
         ub: [0.01,0.05,0.01]  # Upper bound for yaw (radians) - creates equality constraint
@@ -159,7 +161,7 @@ domains:
         type: "frame_rate"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [0, 1,2,3,4,5]
         lb: [-0.01 , -0.01, -0.01, -0.01, -0.01, -0.01]
         ub: [0.01, 0.01,0.01, 0.01, 0.01, 0.01]
@@ -172,10 +174,10 @@ domains:
         stance_foot_frame: "right_ankle_roll_link"
         constraint_specs:
           - type: "ee_pos"
-            frame: "pelvis_link"
+            frame: "pelvis"
             axes: [0, 1, 2]
           - type: "ee_ori"
-            frame: "pelvis_link"
+            frame: "pelvis"
           - type: "ee_pos"
             frame: "left_ankle_roll_link"
             axes: [0, 1,2]

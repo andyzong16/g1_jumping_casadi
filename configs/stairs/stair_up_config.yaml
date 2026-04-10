@@ -27,11 +27,12 @@ domains:
     force_dof: 6
     contact_frames: ["right_foot_middle"]
     reference:
-      initial_guess: [0.0,0.0,0.76,1,0,0,0,-0.1, 0, 0, 0.3, -0.2, 0, #-0.11850645
+      initial_guess: [0.0, 0.0, 0.76, 1, 0, 0, 0,
                     -0.1, 0, 0, 0.3, -0.2, 0,
-                    0,
-                    0.1, 0.27, 0, 1.2,
-                    0.1, -0.27, 0, 1.2]
+                    -0.1, 0, 0, 0.3, -0.2, 0,
+                    0, 0, 0,
+                    0.1, 0.27, 0, 1.2, 0, 0, 0,
+                    0.1, -0.27, 0, 1.2, 0, 0, 0]
 
     # Constraints to include
     constraints:
@@ -74,7 +75,7 @@ domains:
         type: "frame_rate"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [0, 1, 2, 3, 4, 5]
         lb: [0, -0.4, -0.4, -0.2, -0.6, -0.3]
         ub: [1.5, 0.75, 0.75, 0.2, 0.6, 0.3]
@@ -83,7 +84,7 @@ domains:
         type: "frame_position"
         active_nodes: "first"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [0, 2]
         lb: [-0.3, 0.64]  # TODO: New, z limits
         ub: [-0.1, 1.2]
@@ -145,7 +146,7 @@ domains:
 #          - type: "com_pos"
 #            axes: [0, 1,2]
 #          - type: "ee_ori"
-#            frame: "pelvis_link"
+#            frame: "pelvis"
 #            axes: [0, 1,2]
 #          - type: "ee_pos"
 #            frame: "left_foot_middle"
@@ -214,7 +215,7 @@ domains:
         type: "frame_orientation"
         active_nodes: "all"
         enabled: true
-        frame: "pelvis_link"
+        frame: "pelvis"
         axes: [0,1,2]  # [roll, pitch, yaw] - specify which axes to constrain (0=roll, 1=pitch, 2=yaw)
         lb: [-0.1,-0.3,-0.01]  # Lower bound for yaw (radians)
         ub: [0.1,0.3,0.01]  # Upper bound for yaw (radians) - creates equality constraint
@@ -409,7 +410,7 @@ domains:
       - name: "cost_of_transport"
         type: "cost_of_transport"
         weight: 0.001
-        movement_frame: "pelvis_link"
+        movement_frame: "pelvis"
         local_movement_dir: "x"
         active_nodes: "all"
         enabled: false #true

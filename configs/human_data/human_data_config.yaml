@@ -13,10 +13,10 @@ domains:
         stance_foot_frame: "right_ankle_roll_link"
         constraint_specs:
           - type: "ee_pos"
-            frame: "pelvis_link"
+            frame: "pelvis"
             axes: [0, 1, 2]
           - type: "ee_ori"
-            frame: "pelvis_link"
+            frame: "pelvis"
           - type: "ee_pos"
             frame: "left_ankle_roll_link"
             axes: [0, 1,2]
@@ -62,10 +62,10 @@ domains:
         stance_foot_frame: "right_ankle_roll_link"
         constraint_specs:
           - type: "ee_pos"
-            frame: "pelvis_link"
+            frame: "pelvis"
             axes: [0, 1, 2]
           - type: "ee_ori"
-            frame: "pelvis_link"
+            frame: "pelvis"
           - type: "ee_pos"
             frame: "left_ankle_roll_link"
             axes: [0, 1,2]
